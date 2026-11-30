@@ -14,23 +14,27 @@ export const GAIT_TEXTBOOKS = [
   '달리기의 해부',
 ];
 
-// Perry/RLA 보행 8단계 (한 걸음 주기) — 발이 닿는 쪽 다리 기준
+// Perry 보행분석 2판 제2장(p.9~16) — Rancho Los Amigos 보행 8주기. 간격은 보행주기(GC) 대비 %.
+// 입각기 = 초기접지~전유각(0~62%), 유각기 = 초기~말기 유각(62~100%) (p.10 그림 2-1 분류).
 export const GAIT_PHASES = [
-  { key: 'ic',  group: 'weight', name: '초기 접지',   hint: '발이 땅에 처음 닿는 순간' },
-  { key: 'lr',  group: 'weight', name: '하중 반응',   hint: '체중이 실리며 충격을 받는 구간' },
-  { key: 'mst', group: 'single', name: '입각 중기',   hint: '한 발로 서서 몸이 발 위를 지나는 구간' },
-  { key: 'tst', group: 'single', name: '입각 말기',   hint: '발뒤꿈치가 떠오르며 몸이 앞으로 나가는 구간' },
-  { key: 'psw', group: 'advance', name: '전유각기',   hint: '발가락으로 밀고 반대 발로 체중이 넘어가는 구간' },
-  { key: 'isw', group: 'advance', name: '유각 초기',  hint: '발이 땅에서 떨어져 다리가 앞으로 가기 시작' },
-  { key: 'msw', group: 'advance', name: '유각 중기',  hint: '다리가 몸 아래를 지나가는 구간' },
-  { key: 'tsw', group: 'advance', name: '유각 말기',  hint: '다음 접지를 위해 다리를 앞으로 펴는 구간' },
+  { key: 'ic',  group: 'WA',  name: '초기접지기', en: 'Initial Contact', from: 0,  to: 2,   hint: '발이 땅에 처음 닿는 순간', purpose: '뒤꿈치 락커와 함께 입각 시작, 충격 감속' },
+  { key: 'lr',  group: 'WA',  name: '부하반응기', en: 'Loading Response', from: 2,  to: 12,  hint: '체중이 실리며 충격을 받는 구간', purpose: '충격 흡수, 체중 부하 안정성, 진행의 지속성' },
+  { key: 'mst', group: 'SLS', name: '중간입각기', en: 'Mid Stance',      from: 12, to: 31,  hint: '반대쪽 발이 떠 있는 동안 한 발로 서서 몸이 발 위로 지나가는 구간', purpose: '고정된 발을 지나서 진행, 하지와 몸통의 안정성' },
+  { key: 'tst', group: 'SLS', name: '말기입각기', en: 'Terminal Stance', from: 31, to: 50,  hint: '뒤꿈치가 올라가며 몸이 발 앞쪽으로 나가는 구간', purpose: '지지한 발을 지나서 신체를 진행, 하지와 몸통의 안정성' },
+  { key: 'psw', group: 'SLA', name: '전-유각기',  en: 'Pre-Swing',       from: 50, to: 62,  hint: '반대쪽 발이 닿아 체중이 넘어가고, 이 다리는 스윙을 준비하는 구간', purpose: '스윙을 위한 하지의 자세, 가속 진행' },
+  { key: 'isw', group: 'SLA', name: '초기유각기', en: 'Initial Swing',   from: 62, to: 75,  hint: '발이 땅에서 떨어져 앞으로 가기 시작하는 구간', purpose: '지면에서 발 들기, 하지의 진행' },
+  { key: 'msw', group: 'SLA', name: '중간유각기', en: 'Mid Swing',       from: 75, to: 87,  hint: '스윙하는 발이 반대쪽 다리와 나란히 지나가는 구간', purpose: '하지의 진행, 지면에서 발 들기' },
+  { key: 'tsw', group: 'SLA', name: '말기유각기', en: 'Terminal Swing',  from: 87, to: 100, hint: '무릎이 펴지며 다음 접지를 준비하는 구간', purpose: '하지 진행의 완성, 입각기를 위한 하지의 준비' },
 ];
 
+// 3가지 기본 동작(TASK): 체중수용기(WA), 단하지지지기(SLS), 유각기 하지의 진행(SLA)
 export const GAIT_TASKS = [
-  { key: 'weight',  name: '체중 받기',      phases: ['ic', 'lr'] },
-  { key: 'single',  name: '한 발로 버티기', phases: ['mst', 'tst'] },
-  { key: 'advance', name: '다리 앞으로 보내기', phases: ['psw', 'isw', 'msw', 'tsw'] },
+  { key: 'WA',  name: '체중수용기',        en: 'Weight Acceptance',      phases: ['ic', 'lr'] },
+  { key: 'SLS', name: '단하지지지기',      en: 'Single Limb Support',    phases: ['mst', 'tst'] },
+  { key: 'SLA', name: '유각기 하지의 진행', en: 'Swing Limb Advancement', phases: ['psw', 'isw', 'msw', 'tsw'] },
 ];
+
+export const GAIT_STANCE_SWING_NOTE = '입각기는 0~62%(초기접지~전-유각), 유각기는 62~100%. 간격은 한 걸음 주기 대비 %.';
 
 // 이 화면의 측정값이 8단계 중 어디를 보여주는지 (읽는 순서 안내용)
 export const GAIT_METRIC_PHASE_MAP = [

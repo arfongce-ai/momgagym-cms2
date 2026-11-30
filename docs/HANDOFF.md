@@ -50,6 +50,7 @@
 - `core/gaitTextbookRef.js`(Perry/RLA 8단계·3과제·수치↔단계 대응·관찰 순서·교재 목록), `menus/GaitPhaseGuideCard.jsx`(접이식, 계산 없음). `GaitReportDashboard`(4번)·`SprintReportDashboard`(5번)에 삽입.
 - 이미 있던 것(접지·체공·오버스트라이드·팔 스윙·입각/유각 비율·골반·몸통·무릎)은 그대로. 보행속도·보폭(m)은 보정 없이 단일 카메라로 못 구해 미추가.
 - 테스트 `gait_textbook_ref_1130.test.js` 3건. 실기기 확인 못 함.
+- Perry 2판 제2장(p.9~16) 사진 확인 → 8주기 용어·간격(%)·3동작(WA/SLS/SLA)을 책 그대로 반영: 0~2, 2~12, 12~31, 31~50, 50~62, 62~75, 75~87, 87~100. 입각기 0~62%·유각기 62~100%(p.10 그림 2-1). 기존 입각 기준(`GAIT_STANCE_RANGE_WALK` 55~65%)과 모순 없어 코드 값은 그대로.
 
 ### 2026-11-30 · Claude Code · 심폐 리포트 평균 속도·페이스·다음 목표 (feat/cardio-pace-recommend-1130)
 - `cardioTest.js cardioPaceRecommendation`: 거리·시간에서 평균 속도(km/h)·페이스(분/km, 로잉·스키 /500m). 전력(maximal) 테스트만 다음 목표(거리 고정=시간 2% 단축, 시간 고정=거리 2% 증가, `NEXT_GOAL_PCT`).

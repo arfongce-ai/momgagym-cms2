@@ -1,7 +1,7 @@
 // ai-measure/menus/GaitPhaseGuideCard.jsx
 // [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
 import React from 'react';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
 
 export default function GaitPhaseGuideCard() {
   return (
@@ -14,11 +14,12 @@ export default function GaitPhaseGuideCard() {
             <ul className="mt-1 space-y-0.5">
               {t.phases.map((pk) => {
                 const p = GAIT_PHASES.find((x) => x.key === pk);
-                return <li key={pk}><b>{p.name}</b> — {p.hint}</li>;
+                return <li key={pk}><b>{p.name}</b> <span className="text-slate-500">({p.from}~{p.to}%)</span> — {p.hint}</li>;
               })}
             </ul>
           </div>
         ))}
+        <p className="text-[10px] text-slate-500">{GAIT_STANCE_SWING_NOTE}</p>
         <div>
           <p className="font-black text-slate-900 dark:text-white">이 리포트의 수치는 어느 단계?</p>
           <ul className="mt-1 space-y-0.5">
