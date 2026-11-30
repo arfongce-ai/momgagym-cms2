@@ -1,0 +1,38 @@
+// ai-measure/menus/GaitPhaseGuideCard.jsx
+// [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
+import React from 'react';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+
+export default function GaitPhaseGuideCard() {
+  return (
+    <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4" data-testid="gait-phase-guide">
+      <summary className="cursor-pointer text-sm font-black text-slate-900 dark:text-white">걸음 단계 읽는 법 (트레이너 참고)</summary>
+      <div className="mt-3 space-y-3 text-[11px] leading-snug text-slate-700 dark:text-slate-300">
+        {GAIT_TASKS.map((t) => (
+          <div key={t.key}>
+            <p className="font-black text-slate-900 dark:text-white">{t.name}</p>
+            <ul className="mt-1 space-y-0.5">
+              {t.phases.map((pk) => {
+                const p = GAIT_PHASES.find((x) => x.key === pk);
+                return <li key={pk}><b>{p.name}</b> — {p.hint}</li>;
+              })}
+            </ul>
+          </div>
+        ))}
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">이 리포트의 수치는 어느 단계?</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_METRIC_PHASE_MAP.map((r) => <li key={r.metric}><b>{r.metric}</b> → {r.phases} · {r.note}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">눈으로 볼 때 순서 (발 → 위로)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_OBSERVE_ORDER.map((r) => <li key={r.part}><b>{r.part}</b> — {r.look}</li>)}
+          </ul>
+        </div>
+        <p className="text-[10px] text-slate-500">{GAIT_REF_NOTE}<br />참고 교재: {GAIT_TEXTBOOKS.join(' · ')}</p>
+      </div>
+    </details>
+  );
+}
