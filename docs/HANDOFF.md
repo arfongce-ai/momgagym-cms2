@@ -45,6 +45,11 @@
 
 ## 작업 로그
 
+### 2026-11-30 · Claude Code · 심폐 리포트 평균 속도·페이스·다음 목표 (feat/cardio-pace-recommend-1130)
+- `cardioTest.js cardioPaceRecommendation`: 거리·시간에서 평균 속도(km/h)·페이스(분/km, 로잉·스키 /500m). 전력(maximal) 테스트만 다음 목표(거리 고정=시간 2% 단축, 시간 고정=거리 2% 증가, `NEXT_GOAL_PCT`).
+- `CardioReportSheet` 에 "속도·페이스" 섹션(11·12번 공통, 같은 시트). 2% 는 대표값이며 근거 문헌 확인 못 함 → "참고"로 표기.
+- 테스트 `cardio_recalc_1126.test.js` 3건 추가.
+
 ### 2026-11-26 · Claude Code · VBT 궤적·푸시업 카운터·쉬운 해석·촬영 위치 (fix/vbt-trail-pushup-1126)
 - 궤적(`VbtMeasure.jsx`, `barbell.js pushTrailPoint`): 클린·스내치는 5초간 경로 유지, 손목 튐(랙·캐치) 프레임 건너뛰기+평활. 일반 종목은 기존 0.9초.
 - 푸시업 카운터(`papsAutoCounter.js`): 고정 문턱(펴짐≥150/접힘≤100) → 극점 폭(22°) 방식, 두 팔 평균. 영상(6~7회)이 4회로 세어지던 것 대응. 깊이 상한 125°(기존 테스트 '120°는 안 센다'는 145°로 수정). 턱걸이·윗몸·사이드스텝은 그대로.
