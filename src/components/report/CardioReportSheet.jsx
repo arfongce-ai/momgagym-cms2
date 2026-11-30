@@ -11,7 +11,7 @@ import {
 } from './UnifiedReportPrimitives';
 import ReportActions from './ReportActions';
 import ChangeSummaryPanel from './ChangeSummaryPanel';
-import { recomputeCardioRecord, normalizeSex, cardioHistoryMetrics, curvedComparison, cardioChangeSummary, cardioContextLabel, cardioGroupHistory, rpeLabel, formatClock, formatPace } from '../../ai-measure/core/cardioTest';
+import { cardioPaceRecommendation, recomputeCardioRecord, normalizeSex, cardioHistoryMetrics, curvedComparison, cardioChangeSummary, cardioContextLabel, cardioGroupHistory, rpeLabel, formatClock, formatPace } from '../../ai-measure/core/cardioTest';
 import { buildSummaryData } from '../../ai-measure/core/unifiedReport';
 
 const SEX_LABEL = { male: '남', female: '여', m: '남', f: '여' };
@@ -128,6 +128,7 @@ export default function CardioReportSheet({ report, member, previous = null, his
   // 같은 묶음(실내/필드 + 장비 + 테스트)끼리만 모은 과거 기록
   const ctxLabel = cardioContextLabel(p.machineId);
   const groupHist = cardioGroupHistory(p, [...(history || []), previous].filter(Boolean));
+  const pace = cardioPaceRecommendation(p);
   const sinceFirst = groupHist.oldest ? cardioChangeSummary(p, groupHist.oldest) : null;
 
   return (
@@ -182,6 +183,18 @@ export default function CardioReportSheet({ report, member, previous = null, his
               </p>
             )}
           </UnifiedReportSection>
+          )}
+
+          {pace && (
+            <UnifiedReportSection title="속도·페이스" subtitle="평균과 다음 측정 참고 목표" className="mb-4">
+              <div className="grid grid-cols-2 gap-2" data-testid="cardio-pace">
+                <Tile label="평균 속도" value={pace.avg.kmh} unit="km/h" />
+                <Tile label={`평균 페이스 ${pace.avg.paceUnit}`} value={pace.avg.pace ?? '-'} unit="" />
+                {pace.next && <Tile label={pace.next.kind === 'time' ? `다음 목표 시간 (${pace.next.label})` : `다음 목표 거리 (${pace.next.label})`} value={pace.next.kind === 'time' ? formatClock(pace.next.timeSec) : pace.next.distanceM} unit={pace.next.kind === 'time' ? '' : 'm'} accent />}
+                {pace.next && <Tile label="목표 평균 속도" value={pace.next.kmh} unit={`km/h · ${pace.next.pace}${pace.avg.paceUnit}`} accent />}
+              </div>
+              {pace.next && <p className="mt-2 break-keep text-[11px] font-semibold text-slate-500">다음 목표는 이번 기록에서 {pace.next.label}한 참고값입니다. 컨디션·통증에 맞게 트레이너가 조절하세요.</p>}
+            </UnifiedReportSection>
           )}
 
           {!isCurved && (changeSummary

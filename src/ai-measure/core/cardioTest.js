@@ -805,6 +805,37 @@ export function computeCardioResult({ protocolId, machineId, rec, workEndSec, su
   };
 }
 
+// [속도·페이스 2026-11-30] 결과리포트용 평균 속도·페이스와 "다음 측정 참고 목표".
+//  · 평균 속도(km/h)·페이스(분/km, 로잉·스키는 /500m)는 저장된 거리·시간에서 계산한 사실값.
+//  · 다음 목표는 전력(maximal) 테스트에서만: 거리 고정 테스트는 시간을, 시간 고정 테스트는 거리를 NEXT_GOAL_PCT 만큼 개선.
+//    2% 는 대표값(근거 문헌 확인 못 함)이라 "참고"로만 표기하고 트레이너가 조절한다.
+export const NEXT_GOAL_PCT = 2;
+const paceText = (secPerUnit) => (Number.isFinite(secPerUnit) && secPerUnit > 0 ? `${Math.floor(secPerUnit / 60)}:${String(Math.round(secPerUnit % 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (m, a) => `${Number(a) + 1}:00`) : null);
+export function cardioPaceRecommendation(payload) {
+  const p = payload && typeof payload === 'object' ? payload : null;
+  const r = p?.result || {};
+  const dist = Number(r.distanceM); const dur = Number(r.durationSec);
+  if (!(dist > 0) || !(dur > 0)) return null;
+  const proto = getProtocol(p.protocolId);
+  const rowing = p.machineId === 'rower' || p.machineId === 'ski';
+  const kmh = r1((dist / dur) * 3.6);
+  const perKm = (t, d) => paceText(t / (d / 1000));
+  const per500 = (t, d) => paceText(t / (d / 500));
+  const avg = { kmh, pace: rowing ? per500(dur, dist) : perKm(dur, dist), paceUnit: rowing ? '/500m' : '/km' };
+  let next = null;
+  if (proto?.maximal) {
+    const f = 1 - NEXT_GOAL_PCT / 100;
+    if (proto.target?.distanceM) {
+      const t = Math.round(dur * f);
+      next = { kind: 'time', label: `${NEXT_GOAL_PCT}% 단축`, timeSec: t, distanceM: dist, kmh: r1((dist / t) * 3.6), pace: rowing ? per500(t, dist) : perKm(t, dist) };
+    } else if (proto.target?.durationSec) {
+      const d = Math.round((dist * (1 + NEXT_GOAL_PCT / 100)) / 10) * 10;
+      next = { kind: 'distance', label: `${NEXT_GOAL_PCT}% 증가`, timeSec: dur, distanceM: d, kmh: r1((d / dur) * 3.6), pace: rowing ? per500(dur, d) : perKm(dur, d) };
+    }
+  }
+  return { avg, next };
+}
+
 // [재계산 2026-11-26] 저장된 기록의 1초 단위 심박·출력(series)으로 VO2max 등을 다시 계산한다.
 // 체중·성별·나이 입력이 빠져 계산이 안 된 기록을 나중에 채워 넣을 때 쓴다. 원본 series·RPE·메모·확인값은 그대로 두고
 // 계산 결과 필드만 새로 돌려준다(저장 시 patch 로 병합). series 가 없으면 null.
