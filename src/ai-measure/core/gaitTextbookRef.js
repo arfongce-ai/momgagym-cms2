@@ -98,6 +98,39 @@ export const GAIT_TIMING_EXAMPLE = {
   heelRisePct: 32, oppositeInitialContactPct: 50, toeOffPct: 60, feetAdjacentPct: 77, tibiaVerticalPct: 86,
 };
 
+// 인간의 보행(Michaud) 제3장(p.87~123) — 입각기를 착지·중간기립·추진 3구간으로 나누는 방식.
+// 앞 교재의 8단계와 같은 걸음을 다른 눈금으로 본 것. 숫자는 책 본문·그림(그림 3.1·3.2)에서 읽은 값이며 판정 기준이 아님.
+export const GAIT_MICHAUD_EVENTS = [
+  { key: 'hs',  name: '뒤꿈치 착지(HS)',     cyclePct: 0 },
+  { key: 'ffl', name: '전족 전체 부하(FFL)', cyclePct: 18 },
+  { key: 'hl',  name: '뒤꿈치 띄기(HL)',     cyclePct: 42 },
+  { key: 'to',  name: '발가락 띄기(TO)',     cyclePct: 62 },
+];
+export const GAIT_MICHAUD_PERIODS = [
+  { key: 'contact',    name: '착지기간',   from: 'HS', to: 'FFL', stancePctWalk: '처음 27%', stancePctRun: '0~20%',  hint: '발이 닿아 전족 전체가 지면에 닿을 때까지(충격 흡수)' },
+  { key: 'midstance',  name: '중간기립',   from: 'FFL', to: 'HL', stancePctWalk: '27~67%(약 40%)', stancePctRun: '20~45%', hint: '몸의 무게중심이 입각 발 위를 넘어가는 구간(vaulting). 약 0.24초' },
+  { key: 'propulsive', name: '추진기간',   from: 'HL', to: 'TO',  stancePctWalk: '마지막 33%', stancePctRun: '마지막 55%', hint: '뒤꿈치가 떨어진 뒤 발가락이 떨어질 때까지. 약 0.2초' },
+];
+export const GAIT_MICHAUD_FACTS = [
+  '보행주기는 약 1초: 입각 0.6초(약 62%), 유각(이동단계) 0.4초(약 38%)',
+  '평균 분당 걸음수 약 115(여성은 보폭이 약간 짧고 걸음수가 더 많은 경향, 7세 전후 어린이 약 143)',
+  '한걸음(stride) 길이는 키의 약 0.8배(이 번역서는 stride를 보폭이라 부름 — 휘틀·관찰 보행분석 번역서의 보폭=step과 뜻이 다름)',
+  '달리기는 착지·중간기립이 짧아지고 추진기간이 길어짐(입각기의 마지막 55%)',
+  '걷기는 거꾸로 선 진자(inverted pendulum), 달리기는 튀는(bounce) 방식으로 에너지를 씀. 걷기→달리기 전환 속도는 약 2m/초 부근(p.93, 글씨가 작아 확인 필요)',
+  '달리기 선수 415명 조사에서 뒤꿈치 착지 75%, 중족 착지 약 24%, 전족 착지 1.4%(p.94)',
+  '골반은 수평면에서 각 방향 약 3°씩 회전(p.104)',
+];
+
+// 인간의 보행 그림 3.50~3.52(p.124~129) — 걷는 동안 관절 움직임을 HS→FFL→HL→TO→HS 순서로 그린 그래프.
+// 그래프 모양(방향·시기)만 정리. 눈금 값은 그림에서 읽은 추정이라 숫자 기준으로 쓰지 않는다.
+export const GAIT_JOINT_PATTERN = [
+  { joint: '무릎(시상면, p.124)', shape: '뒤꿈치 착지 직후 살짝 굽혔다가 중간기립에서 펴지고, 발가락 띄기 이후 유각기에 크게 굽혔다가 다음 착지 전에 다시 폄' },
+  { joint: '엉덩관절(시상면, p.124)', shape: '착지 때 굽힌 상태 → 입각기 동안 점차 펴짐(신전) → 발가락 띄기 전후 가장 펴짐 → 유각기에 다시 굽힘' },
+  { joint: '발목(시상면, p.124)', shape: '착지 후 약간 발바닥쪽으로 → 중간기립~뒤꿈치 띄기에서 발등쪽으로 → 발가락 띄기에서 발바닥쪽으로 밀어냄' },
+  { joint: '골반(관상면, p.126)', shape: '입각기 동안 한쪽이 위·아래로 오르내리는 작은 움직임(골반 드롭의 정상 범위 안 변화)' },
+  { joint: '골반(수평면, p.128)', shape: '입각기에 걸쳐 내회전↔외회전이 번갈아 나타남. 책 주석: 걸음이 빨라지면 착지 때 골반 회전이 커져 한걸음 길이가 늘어남' },
+];
+
 // 이 화면의 측정값이 8단계 중 어디를 보여주는지 (읽는 순서 안내용)
 export const GAIT_METRIC_PHASE_MAP = [
   { metric: '땅 딛는 · 뜨는 비율', phases: '입각기(초기 접지~전유각기) ↔ 유각기', note: '두 비율의 합은 100%' },

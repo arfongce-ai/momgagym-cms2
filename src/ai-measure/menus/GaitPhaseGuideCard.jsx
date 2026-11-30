@@ -1,7 +1,7 @@
 // ai-measure/menus/GaitPhaseGuideCard.jsx
 // [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
 import React from 'react';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
 
 export default function GaitPhaseGuideCard() {
   return (
@@ -48,6 +48,23 @@ export default function GaitPhaseGuideCard() {
           </ul>
           <p className="mt-1 text-[10px] text-slate-500">{GAIT_SPEED_FORMULA}</p>
           <p className="text-[10px] text-slate-500">책 예시: 디딤기 약 {GAIT_TIMING_EXAMPLE.stancePct}% · 흔들기 약 {GAIT_TIMING_EXAMPLE.swingPct}% · 겹버팀 각각 약 {GAIT_TIMING_EXAMPLE.doubleSupportEachPct}% ({GAIT_TIMING_EXAMPLE.note})</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">입각기를 3구간으로 보는 방식 (인간의 보행)</p>
+          <p className="mt-1">{GAIT_MICHAUD_EVENTS.map((e) => `${e.name} ${e.cyclePct}%`).join(' → ')} → 다음 뒤꿈치 착지 100% (보행주기 대비)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_MICHAUD_PERIODS.map((r) => <li key={r.key}><b>{r.name}</b> ({r.from}→{r.to}) — 걷기: 입각기의 {r.stancePctWalk} · 달리기: {r.stancePctRun}<br /><span className="text-slate-500">{r.hint}</span></li>)}
+          </ul>
+          <ul className="mt-1 space-y-0.5 text-[10px] text-slate-500">
+            {GAIT_MICHAUD_FACTS.map((f) => <li key={f}>· {f}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">걷는 동안 관절 움직임 모양 (책 그래프)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_JOINT_PATTERN.map((j) => <li key={j.joint}><b>{j.joint}</b> — {j.shape}</li>)}
+          </ul>
+          <p className="text-[10px] text-slate-500">모양만 정리했고 숫자 기준은 아닙니다.</p>
         </div>
         <div>
           <p className="font-black text-slate-900 dark:text-white">이 리포트의 수치는 어느 단계?</p>

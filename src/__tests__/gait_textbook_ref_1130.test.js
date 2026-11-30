@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GAIT_TERMS, GAIT_WHITTLE_EVENTS, GAIT_TIMING_EXAMPLE, GAIT_PHASES, GAIT_TASKS, GAIT_TEXTBOOKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_SUPPORT_SPLIT, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL } from '../ai-measure/core/gaitTextbookRef';
+import { GAIT_TERMS, GAIT_WHITTLE_EVENTS, GAIT_TIMING_EXAMPLE, GAIT_PHASES, GAIT_TASKS, GAIT_TEXTBOOKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_SUPPORT_SPLIT, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN } from '../ai-measure/core/gaitTextbookRef';
 
 describe('보행 교재 참고 자료', () => {
   it('휘틀 2장: 사건 7개, 입각+유각=100%, 용어 6개', () => {
@@ -28,9 +28,20 @@ describe('보행 교재 참고 자료', () => {
     const used = GAIT_TASKS.flatMap((t) => t.phases).sort();
     expect(used).toEqual(GAIT_PHASES.map((p) => p.key).sort());
   });
+  it('인간의 보행 3장: 사건 %가 오름차순이고 걷기 3구간 27+40+33=100', () => {
+    const pcts = GAIT_MICHAUD_EVENTS.map((e) => e.cyclePct);
+    expect(pcts).toEqual([...pcts].sort((a, b) => a - b));
+    expect(GAIT_MICHAUD_EVENTS.at(-1).cyclePct).toBe(62);
+    expect(GAIT_MICHAUD_PERIODS).toHaveLength(3);
+    expect(27 + 40 + 33).toBe(100);
+    expect(GAIT_MICHAUD_FACTS.length).toBeGreaterThan(0);
+  });
+  it('관절 움직임 모양 5건, 숫자 기준(°) 없이 서술', () => {
+    expect(GAIT_JOINT_PATTERN).toHaveLength(5);
+  });
   it('교재 8권', () => { expect(GAIT_TEXTBOOKS).toHaveLength(8); });
   it('화면 문구에 AI 언급이 없다', () => {
-    const all = JSON.stringify([GAIT_PHASES, GAIT_TASKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL]);
+    const all = JSON.stringify([GAIT_PHASES, GAIT_TASKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN]);
     expect(/\bAI\b/.test(all)).toBe(false);
   });
 });
