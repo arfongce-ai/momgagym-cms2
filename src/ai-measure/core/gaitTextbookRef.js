@@ -109,7 +109,7 @@ export const GAIT_MICHAUD_EVENTS = [
 ];
 export const GAIT_MICHAUD_PERIODS = [
   { key: 'contact',    name: '착지기간',   from: 'HS', to: 'FFL', stancePctWalk: '처음 27%', stancePctRun: '0~20%',  hint: '발이 닿아 전족 전체가 지면에 닿을 때까지(충격 흡수)' },
-  { key: 'midstance',  name: '중간기립',   from: 'FFL', to: 'HL', stancePctWalk: '27~67%(약 40%)', stancePctRun: '20~45%', hint: '몸의 무게중심이 입각 발 위를 넘어가는 구간(vaulting). 약 0.24초' },
+  { key: 'midstance',  name: '중간기립',   from: 'FFL', to: 'HL', stancePctWalk: '27~67%(약 40%, p.105)', stancePctRun: '20~45%', hint: '몸의 무게중심이 입각 발 위를 넘어가는 구간(vaulting). 약 0.24초' },
   { key: 'propulsive', name: '추진기간',   from: 'HL', to: 'TO',  stancePctWalk: '마지막 33%', stancePctRun: '마지막 55%', hint: '뒤꿈치가 떨어진 뒤 발가락이 떨어질 때까지. 약 0.2초' },
 ];
 export const GAIT_MICHAUD_FACTS = [
@@ -117,9 +117,10 @@ export const GAIT_MICHAUD_FACTS = [
   '평균 분당 걸음수 약 115(여성은 보폭이 약간 짧고 걸음수가 더 많은 경향, 7세 전후 어린이 약 143)',
   '한걸음(stride) 길이는 키의 약 0.8배(이 번역서는 stride를 보폭이라 부름 — 휘틀·관찰 보행분석 번역서의 보폭=step과 뜻이 다름)',
   '달리기는 착지·중간기립이 짧아지고 추진기간이 길어짐(입각기의 마지막 55%)',
-  '걷기는 거꾸로 선 진자(inverted pendulum), 달리기는 튀는(bounce) 방식으로 에너지를 씀. 걷기→달리기 전환 속도는 약 2m/초 부근(p.93, 글씨가 작아 확인 필요)',
+  '걷기는 거꾸로 선 진자(inverted pendulum), 달리기는 튀는(bounce) 방식으로 에너지를 씀. 걷기→달리기 전환 속도는 사람마다 다르며 약 2m/초 부근에서 나타나는 경향(p.93)',
   '달리기 선수 415명 조사에서 뒤꿈치 착지 75%, 중족 착지 약 24%, 전족 착지 1.4%(p.94)',
   '골반은 수평면에서 각 방향 약 3°씩 회전(p.104)',
+  '걸을 때는 착지 기간에 무릎이 약 10~20° 굽고 하지를 비교적 곧게 유지해 중간기립 중간에 무게중심이 가장 높아짐. 달릴 때는 중간기립 내내 무릎·고관절이 굽어 무게중심이 낮아지고, 중간기립이 보행주기의 약 25%로 짧아짐(p.105)',
 ];
 
 // 인간의 보행 그림 3.50~3.52(p.124~129) — 걷는 동안 관절 움직임을 HS→FFL→HL→TO→HS 순서로 그린 그래프.
