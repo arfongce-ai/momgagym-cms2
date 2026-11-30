@@ -1,7 +1,7 @@
 // ai-measure/menus/GaitPhaseGuideCard.jsx
 // [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
 import React from 'react';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
 
 export default function GaitPhaseGuideCard() {
   return (
@@ -20,6 +20,14 @@ export default function GaitPhaseGuideCard() {
           </div>
         ))}
         <p className="text-[10px] text-slate-500">{GAIT_STANCE_SWING_NOTE}</p>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">걸음 용어</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_TERMS.map((t) => <li key={t.name}><b>{t.name}</b> — {t.desc}</li>)}
+          </ul>
+          <p className="mt-1 text-[10px] text-slate-500">{GAIT_SPEED_FORMULA}</p>
+          <p className="text-[10px] text-slate-500">책 예시: 디딤기 약 {GAIT_TIMING_EXAMPLE.stancePct}% · 흔들기 약 {GAIT_TIMING_EXAMPLE.swingPct}% · 겹버팀 각각 약 {GAIT_TIMING_EXAMPLE.doubleSupportEachPct}% ({GAIT_TIMING_EXAMPLE.note})</p>
+        </div>
         <div>
           <p className="font-black text-slate-900 dark:text-white">이 리포트의 수치는 어느 단계?</p>
           <ul className="mt-1 space-y-0.5">

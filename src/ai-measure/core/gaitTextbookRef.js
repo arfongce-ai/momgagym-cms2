@@ -36,6 +36,29 @@ export const GAIT_TASKS = [
 
 export const GAIT_STANCE_SWING_NOTE = '입각기는 0~62%(초기접지~전-유각), 유각기는 62~100%. 간격은 한 걸음 주기 대비 %.';
 
+// 휘틀의 보행분석 5판 제2장(p.36~52) — 용어·공식. 숫자는 책의 그림 예시(1인)이며 속도·개인에 따라 달라진다. 기준 컷오프가 아님.
+export const GAIT_WHITTLE_EVENTS = [
+  '초기 닿기(IC)', '반대 발가락 들기', '뒤꿈치 올리기', '반대 초기 닿기', '발가락 들기', '양발 접근', '정강뼈 수직',
+];
+export const GAIT_WHITTLE_PERIODS = {
+  stance: '디딤기(입각기): 초기 닿기 ~ 발가락 들기 — 체중기, 중간디딤기, 끝디딤기, 앞흔들기',
+  swing: '흔들기(유각기): 발가락 들기 ~ 다음 초기 닿기 — 초기·중간·끝흔들기',
+};
+export const GAIT_TERMS = [
+  { name: '걸음 길이(step length)', desc: '한 발이 닿고 반대 발이 닿을 때까지의 앞뒤 거리' },
+  { name: '한걸음 길이(stride length)', desc: '같은 발이 두 번 연속 닿는 거리(= 걸음 두 번)' },
+  { name: '보폭 너비(step width)', desc: '두 발 사이의 옆 방향 거리(walking base)' },
+  { name: '발 각도(toe out)', desc: '발의 진행 방향과 발 축 사이 각도' },
+  { name: '겹버팀(double support)', desc: '두 발이 모두 땅에 있는 구간. 한 발만 있으면 홀버팀(single support)' },
+  { name: '분당 걸음수(cadence)', desc: '1분 동안의 걸음 수(step/min). 주기시간(초) = 120 ÷ 분당 걸음수' },
+];
+export const GAIT_SPEED_FORMULA = '보행속도(m/s) = 한걸음 길이(m) × 분당 걸음수 ÷ 120  (= 한걸음 길이 ÷ 주기시간)';
+export const GAIT_TIMING_EXAMPLE = {
+  note: '책 그림 예시(1인) 기준 — 속도·개인에 따라 달라짐',
+  stancePct: 60, swingPct: 40, doubleSupportEachPct: 10,
+  heelRisePct: 32, oppositeInitialContactPct: 50, toeOffPct: 60, feetAdjacentPct: 77, tibiaVerticalPct: 86,
+};
+
 // 이 화면의 측정값이 8단계 중 어디를 보여주는지 (읽는 순서 안내용)
 export const GAIT_METRIC_PHASE_MAP = [
   { metric: '땅 딛는 · 뜨는 비율', phases: '입각기(초기 접지~전유각기) ↔ 유각기', note: '두 비율의 합은 100%' },
