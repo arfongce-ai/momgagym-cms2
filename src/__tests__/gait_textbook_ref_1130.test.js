@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GAIT_TERMS, GAIT_WHITTLE_EVENTS, GAIT_TIMING_EXAMPLE, GAIT_PHASES, GAIT_TASKS, GAIT_TEXTBOOKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_SUPPORT_SPLIT, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN } from '../ai-measure/core/gaitTextbookRef';
+import { GAIT_TERMS, GAIT_WHITTLE_EVENTS, GAIT_TIMING_EXAMPLE, GAIT_PHASES, GAIT_TASKS, GAIT_TEXTBOOKS, GAIT_METRIC_PHASE_MAP, GAIT_REF_NOTE, GAIT_SUPPORT_SPLIT, GAIT_OPPOSITE_LEG, GAIT_OLD_TERMS, GAIT_TERMINAL_DETAIL, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_STEP_WIDTH_CM } from '../ai-measure/core/gaitTextbookRef';
 
 describe('보행 교재 참고 자료', () => {
   it('휘틀 2장: 사건 7개, 입각+유각=100%, 용어 6개', () => {
@@ -38,6 +38,11 @@ describe('보행 교재 참고 자료', () => {
   });
   it('관절 움직임 모양 5건, 숫자 기준(°) 없이 서술', () => {
     expect(GAIT_JOINT_PATTERN).toHaveLength(5);
+  });
+  it('보폭 너비 책 표준치 5~13cm, 말기 단계 서술 3+4=7개', () => {
+    expect(GAIT_STEP_WIDTH_CM.min).toBe(5);
+    expect(GAIT_STEP_WIDTH_CM.max).toBe(13);
+    expect(GAIT_TERMINAL_DETAIL.tsw.length + GAIT_TERMINAL_DETAIL.tst.length).toBe(7);
   });
   it('교재 8권', () => { expect(GAIT_TEXTBOOKS).toHaveLength(8); });
   it('화면 문구에 AI 언급이 없다', () => {

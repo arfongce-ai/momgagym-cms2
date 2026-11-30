@@ -32,7 +32,7 @@ export const GAIT_PHASES = [
 export const GAIT_TERMINAL_DETAIL = {
   tsw: ['고관절 굴곡 20° 이하', '슬관절 약간 굴곡 5° 이하(눈으로는 중립 0°)', '골반 정방회전 5° 이하'],
   tst: ['족관절 10° 배굴', '발꿈치 떨어짐', '고관절 20° 신전(trailing limb)', '골반 후방회전 약 5°'],
-  note: '정상적인 보폭(STEP)은 7개 요인으로 실현되며, 3개는 말기 유각기, 4개는 말기 입각기에 나타난다(p.18).',
+  note: '정상적인 보폭(STEP)은 7개 요인으로 실현되며, 3개는 말기 유각기, 4개는 말기 입각기에 나타난다(p.18 — 위 두 목록이 그 7개).',
 };
 
 // 예전 용어(Rancho/란초·로스·아미고 방식)와 8단계 대응(p.11 표 2.1)
@@ -86,11 +86,12 @@ export const GAIT_WHITTLE_PERIODS = {
 export const GAIT_TERMS = [
   { name: '걸음 길이(step length)', desc: '한 발이 닿고 반대 발이 닿을 때까지의 앞뒤 거리' },
   { name: '한걸음 길이(stride length)', desc: '같은 발이 두 번 연속 닿는 거리(= 걸음 두 번). 한걸음은 거리, 보행주기는 시간' },
-  { name: '보폭 너비(step width)', desc: '두 발 사이의 옆 방향 거리(walking base)' },
-  { name: '발 각도(toe out)', desc: '발의 진행 방향과 발 축 사이 각도' },
+  { name: '보폭 너비(step width)', desc: '두 발 뒤꿈치 중심 사이의 옆 방향 거리(walking base). 진행방향에 직각으로 재며 책의 표준치는 5~13cm(Whittle 2001, 관찰 보행분석 p.10)' },
+  { name: '발 각도(toe out)', desc: '발의 진행 방향과 발 축 사이 각도. 조용히 서 있을 때 각 발이 약 7° 바깥으로 돌아 있고 걸을 때도 관찰됨(p.10)' },
   { name: '겹버팀(double support)', desc: '두 발이 모두 땅에 있는 구간. 한 발만 있으면 홀버팀(single support)' },
   { name: '분당 걸음수(cadence)', desc: '1분 동안의 걸음 수(step/min). 주기시간(초) = 120 ÷ 분당 걸음수' },
 ];
+export const GAIT_STEP_WIDTH_CM = { min: 5, max: 13, source: 'Whittle 2001 (관찰을 통한 보행분석 p.10)' };
 export const GAIT_SPEED_FORMULA = '보행속도(m/s) = 한걸음 길이(m) × 분당 걸음수 ÷ 120  (= 한걸음 길이 ÷ 주기시간)';
 export const GAIT_TIMING_EXAMPLE = {
   note: '책 그림 예시(1인) 기준 — 속도·개인에 따라 달라짐',
