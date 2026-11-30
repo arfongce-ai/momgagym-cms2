@@ -50,3 +50,11 @@ describe('보행 교재 참고 자료', () => {
     expect(/\bAI\b/.test(all)).toBe(false);
   });
 });
+
+describe('걸음 근육 → 근육 도감 연결', () => {
+  it('모든 번호가 기존 도감에 있다', async () => {
+    const { GAIT_MUSCLE_ATLAS_NOS } = await import('../ai-measure/core/gaitTextbookRef');
+    const { muscleById } = await import('../ai-measure/core/muscleAtlas');
+    GAIT_MUSCLE_ATLAS_NOS.forEach((g) => g.nos.forEach((n) => expect(muscleById(n)).toBeTruthy()));
+  });
+});

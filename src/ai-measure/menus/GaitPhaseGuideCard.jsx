@@ -1,9 +1,12 @@
 // ai-measure/menus/GaitPhaseGuideCard.jsx
 // [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
-import React from 'react';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+import React, { useState } from 'react';
+import MuscleAtlas from './MuscleAtlas';
+import { muscleById } from '../core/muscleAtlas';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_MUSCLE_NOT_IN_ATLAS } from '../core/gaitTextbookRef';
 
 export default function GaitPhaseGuideCard() {
+  const [atlasNo, setAtlasNo] = useState(null);
   return (
     <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4" data-testid="gait-phase-guide">
       <summary className="cursor-pointer text-sm font-black text-slate-900 dark:text-white">걸음 단계 읽는 법 (트레이너 참고)</summary>
@@ -78,8 +81,18 @@ export default function GaitPhaseGuideCard() {
             {GAIT_OBSERVE_ORDER.map((r) => <li key={r.part}><b>{r.part}</b> — {r.look}</li>)}
           </ul>
         </div>
+        <div data-testid="gait-muscle-links">
+          <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
+          {GAIT_MUSCLE_ATLAS_NOS.map((g) => (
+            <p key={g.group} className="mt-1"><b>{g.group}</b>{' '}
+              {g.nos.map((no) => { const m = muscleById(no); return m ? <button key={no} type="button" onClick={() => setAtlasNo(no)} className="mr-1 mt-0.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{m.name}</button> : null; })}
+            </p>
+          ))}
+          <p className="mt-1 text-[10px] text-slate-500">자세 체형의 근육 경향 그림과 같은 도감입니다. {GAIT_MUSCLE_NOT_IN_ATLAS}</p>
+        </div>
         <p className="text-[10px] text-slate-500">{GAIT_REF_NOTE}<br />참고 교재: {GAIT_TEXTBOOKS.join(' · ')}</p>
       </div>
+      {atlasNo != null && <MuscleAtlas initialNo={atlasNo} onClose={() => setAtlasNo(null)} />}
     </details>
   );
 }
