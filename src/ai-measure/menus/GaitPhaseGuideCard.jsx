@@ -1,7 +1,7 @@
 // ai-measure/menus/GaitPhaseGuideCard.jsx
 // [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
 import React from 'react';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS } from '../core/gaitTextbookRef';
 
 export default function GaitPhaseGuideCard() {
   return (
@@ -14,12 +14,33 @@ export default function GaitPhaseGuideCard() {
             <ul className="mt-1 space-y-0.5">
               {t.phases.map((pk) => {
                 const p = GAIT_PHASES.find((x) => x.key === pk);
-                return <li key={pk}><b>{p.name}</b> <span className="text-slate-500">({p.from}~{p.to}%)</span> — {p.hint}</li>;
+                return <li key={pk}><b>{p.name}</b> <span className="text-slate-500">({p.from === p.to ? `${p.from}%` : `${p.from}~${p.to}%`})</span> — {p.hint}<br /><span className="text-slate-500">역할: {p.purpose} · 구간: {p.edge}</span></li>;
               })}
             </ul>
           </div>
         ))}
         <p className="text-[10px] text-slate-500">{GAIT_STANCE_SWING_NOTE}</p>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">양다리·한쪽 다리 지지 (책 정리)</p>
+          <p className="mt-1">{GAIT_SUPPORT_SPLIT.map((x) => `${x.name} 약 ${x.pct}% (${x.phases})`).join(' · ')}</p>
+          <p className="text-[10px] text-slate-500">{GAIT_SPEED_EFFECT}</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">관찰하는 다리 ↔ 반대쪽 다리</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_OPPOSITE_LEG.map((r) => <li key={r.obs}>{r.obs} ↔ {r.opp}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">말기 단계에서 책이 말하는 모습</p>
+          <p className="mt-1"><b>말기 입각기</b>: {GAIT_TERMINAL_DETAIL.tst.join(' · ')}</p>
+          <p><b>말기 유각기</b>: {GAIT_TERMINAL_DETAIL.tsw.join(' · ')}</p>
+          <p className="text-[10px] text-slate-500">{GAIT_TERMINAL_DETAIL.note} 판정 기준이 아니라 눈으로 볼 때의 참고입니다.</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">예전 용어 ↔ 지금 8단계</p>
+          <p className="mt-1">{GAIT_OLD_TERMS.map((x) => `${x.old} → ${x.now}`).join(' / ')}</p>
+        </div>
         <div>
           <p className="font-black text-slate-900 dark:text-white">걸음 용어</p>
           <ul className="mt-1 space-y-0.5">

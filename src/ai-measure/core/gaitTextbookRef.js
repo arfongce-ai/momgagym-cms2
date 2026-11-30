@@ -14,17 +14,56 @@ export const GAIT_TEXTBOOKS = [
   '달리기의 해부',
 ];
 
-// Perry 보행분석 2판 제2장(p.9~16) — Rancho Los Amigos 보행 8주기. 간격은 보행주기(GC) 대비 %.
-// 입각기 = 초기접지~전유각(0~62%), 유각기 = 초기~말기 유각(62~100%) (p.10 그림 2-1 분류).
+// 관찰을 통한 보행분석 2판 제2장(p.9~18) — RLANRC(Rancho) 보행 8단계. 간격은 보행주기 대비 %.
+// 초기 닿기는 0%의 한 순간, 부하 반응기는 0~12%(p.12). 표 2.4(p.17)의 단계별 역할을 purpose에 옮김.
+// edge = 책이 정의한 단계의 시작 → 마지막 사건(p.12~13).
 export const GAIT_PHASES = [
-  { key: 'ic',  group: 'WA',  name: '초기접지기', en: 'Initial Contact', from: 0,  to: 2,   hint: '발이 땅에 처음 닿는 순간', purpose: '뒤꿈치 락커와 함께 입각 시작, 충격 감속' },
-  { key: 'lr',  group: 'WA',  name: '부하반응기', en: 'Loading Response', from: 2,  to: 12,  hint: '체중이 실리며 충격을 받는 구간', purpose: '충격 흡수, 체중 부하 안정성, 진행의 지속성' },
-  { key: 'mst', group: 'SLS', name: '중간입각기', en: 'Mid Stance',      from: 12, to: 31,  hint: '반대쪽 발이 떠 있는 동안 한 발로 서서 몸이 발 위로 지나가는 구간', purpose: '고정된 발을 지나서 진행, 하지와 몸통의 안정성' },
-  { key: 'tst', group: 'SLS', name: '말기입각기', en: 'Terminal Stance', from: 31, to: 50,  hint: '뒤꿈치가 올라가며 몸이 발 앞쪽으로 나가는 구간', purpose: '지지한 발을 지나서 신체를 진행, 하지와 몸통의 안정성' },
-  { key: 'psw', group: 'SLA', name: '전-유각기',  en: 'Pre-Swing',       from: 50, to: 62,  hint: '반대쪽 발이 닿아 체중이 넘어가고, 이 다리는 스윙을 준비하는 구간', purpose: '스윙을 위한 하지의 자세, 가속 진행' },
-  { key: 'isw', group: 'SLA', name: '초기유각기', en: 'Initial Swing',   from: 62, to: 75,  hint: '발이 땅에서 떨어져 앞으로 가기 시작하는 구간', purpose: '지면에서 발 들기, 하지의 진행' },
-  { key: 'msw', group: 'SLA', name: '중간유각기', en: 'Mid Swing',       from: 75, to: 87,  hint: '스윙하는 발이 반대쪽 다리와 나란히 지나가는 구간', purpose: '하지의 진행, 지면에서 발 들기' },
-  { key: 'tsw', group: 'SLA', name: '말기유각기', en: 'Terminal Swing',  from: 87, to: 100, hint: '무릎이 펴지며 다음 접지를 준비하는 구간', purpose: '하지 진행의 완성, 입각기를 위한 하지의 준비' },
+  { key: 'ic',  group: 'WA',  name: '초기 닿기',   en: 'Initial Contact',  from: 0,  to: 0,   hint: '발이 땅에 처음 닿는 순간(0%)', purpose: '충격 흡수의 준비', edge: '다리가 지면에 닿는 순간' },
+  { key: 'lr',  group: 'WA',  name: '부하 반응기', en: 'Loading Response', from: 0,  to: 12,  hint: '체중이 실리며 충격을 받는 구간(첫 번째 양다리 지지)', purpose: '충격 흡수, 하중 지지하며 안정성 보증, 전방 움직임 유지', edge: '초기 닿기 → 반대쪽 발이 땅에서 떨어질 때' },
+  { key: 'mst', group: 'SLS', name: '중간 입각기', en: 'Mid Stance',       from: 12, to: 31,  hint: '반대쪽 발이 떠 있는 동안 한 발로 서서 몸이 발 위로 지나가는 구간', purpose: '지지하는 발의 전족부 위까지 신체를 가져감, 다리와 체간의 안정성', edge: '반대쪽 발이 떨어질 때 → 발뒤꿈치가 떨어질 때' },
+  { key: 'tst', group: 'SLS', name: '말기 입각기', en: 'Terminal Stance',  from: 31, to: 50,  hint: '뒤꿈치가 올라가며 몸이 발 앞쪽으로 나가는 구간', purpose: '지지하는 발 바로 위를 넘어 신체를 앞으로 가져감', edge: '발뒤꿈치가 떨어질 때 → 반대쪽 초기 닿기' },
+  { key: 'psw', group: 'SLA', name: '전유각기',    en: 'Pre-Swing',        from: 50, to: 62,  hint: '반대쪽 발이 닿아 체중이 넘어가고, 이 다리는 유각을 준비하는 구간(두 번째 양다리 지지)', purpose: '유각기의 준비태세', edge: '반대쪽 초기 닿기 → 발끝이 땅에서 떨어질 때' },
+  { key: 'isw', group: 'SLA', name: '초기 유각기', en: 'Initial Swing',    from: 62, to: 75,  hint: '발이 땅에서 떨어져 앞으로 가기 시작하는 구간', purpose: '발이 바닥에서 떨어짐, 다리를 앞으로 가져감', edge: '발끝이 떨어질 때 → 양쪽 족관절이 시상면에서 교차' },
+  { key: 'msw', group: 'SLA', name: '중간 유각기', en: 'Mid Swing',        from: 75, to: 87,  hint: '스윙하는 발이 반대쪽 다리와 나란히 지나가는 구간', purpose: '다리를 잇달아 앞으로, 발과 바닥의 충분한 클리어런스 확보', edge: '양쪽 하퇴가 교차 → 하퇴가 바닥에 직각' },
+  { key: 'tsw', group: 'SLA', name: '말기 유각기', en: 'Terminal Swing',   from: 87, to: 100, hint: '무릎이 펴지며 다음 접지를 준비하는 구간', purpose: '다리를 앞으로 가져가는 것의 종료, 초기 닿기의 준비', edge: '하퇴가 바닥에 직각 → 발이 바닥에 닿음(초기 닿기)' },
+];
+
+// 책이 말하는 말기 단계의 관절 모습(p.18). 책의 서술이며 판정 기준이 아님.
+export const GAIT_TERMINAL_DETAIL = {
+  tsw: ['고관절 굴곡 20° 이하', '슬관절 약간 굴곡 5° 이하(눈으로는 중립 0°)', '골반 정방회전 5° 이하'],
+  tst: ['족관절 10° 배굴', '발꿈치 떨어짐', '고관절 20° 신전(trailing limb)', '골반 후방회전 약 5°'],
+  note: '정상적인 보폭(STEP)은 7개 요인으로 실현되며, 3개는 말기 유각기, 4개는 말기 입각기에 나타난다(p.18).',
+};
+
+// 예전 용어(Rancho/란초·로스·아미고 방식)와 8단계 대응(p.11 표 2.1)
+export const GAIT_OLD_TERMS = [
+  { old: '발뒤꿈치 닿기(heel strike)', now: '초기 닿기' },
+  { old: '발바닥 닿기(foot flat)', now: '부하 반응기' },
+  { old: '중간 입각기(mid stance)', now: '중간 입각기' },
+  { old: '발뒤꿈치 떼기(heel off)', now: '말기 입각기' },
+  { old: '발끝 떼기(toe off)', now: '전유각기' },
+  { old: '가속기(acceleration)', now: '초기 유각기' },
+  { old: '중간 유각기(mid swing)', now: '중간 유각기' },
+  { old: '감속기(deceleration)', now: '말기 유각기' },
+];
+
+// 양다리 지지 / 한쪽 다리 지지 구분(p.16~18)
+export const GAIT_SUPPORT_SPLIT = [
+  { name: '초기 양다리 지지', pct: 10, phases: '초기 닿기·부하 반응기' },
+  { name: '한쪽 다리 지지', pct: 40, phases: '중간·말기 입각기' },
+  { name: '말기 양다리 지지', pct: 10, phases: '전유각기' },
+];
+export const GAIT_SPEED_EFFECT = '시간 비율은 보행속도에 따라 변한다. 80m/분의 약간 느린 보행은 입각기 62%·유각기 38%, 더 느리면 양다리 지지가 길어지고, 빠르면 짧아지며, 달릴 때는 양다리 지지가 없다(p.18).';
+
+// 관찰하는 다리의 단계 ↔ 반대쪽 다리의 단계(p.18 표 2.6)
+export const GAIT_OPPOSITE_LEG = [
+  { obs: '초기 닿기·부하 반응기', opp: '전유각기' },
+  { obs: '중간 입각기', opp: '초기 유각기·중간 유각기' },
+  { obs: '말기 입각기', opp: '말기 유각기' },
+  { obs: '전유각기', opp: '초기 닿기·부하 반응기' },
+  { obs: '초기 유각기', opp: '중간 입각기' },
+  { obs: '중간 유각기', opp: '중간 입각기' },
+  { obs: '말기 유각기', opp: '말기 입각기' },
 ];
 
 // 3가지 기본 동작(TASK): 체중수용기(WA), 단하지지지기(SLS), 유각기 하지의 진행(SLA)
@@ -34,7 +73,7 @@ export const GAIT_TASKS = [
   { key: 'SLA', name: '유각기 하지의 진행', en: 'Swing Limb Advancement', phases: ['psw', 'isw', 'msw', 'tsw'] },
 ];
 
-export const GAIT_STANCE_SWING_NOTE = '입각기는 0~62%(초기접지~전-유각), 유각기는 62~100%. 간격은 한 걸음 주기 대비 %.';
+export const GAIT_STANCE_SWING_NOTE = '대략 입각기 60%·유각기 40%(책 정리). 단계 구간으로는 입각기가 0~62%(전유각기 끝까지), 유각기가 62~100%. 간격은 한 걸음 주기 대비 %.';
 
 // 휘틀의 보행분석 5판 제2장(p.36~52) — 용어·공식. 숫자는 책의 그림 예시(1인)이며 속도·개인에 따라 달라진다. 기준 컷오프가 아님.
 export const GAIT_WHITTLE_EVENTS = [
@@ -46,7 +85,7 @@ export const GAIT_WHITTLE_PERIODS = {
 };
 export const GAIT_TERMS = [
   { name: '걸음 길이(step length)', desc: '한 발이 닿고 반대 발이 닿을 때까지의 앞뒤 거리' },
-  { name: '한걸음 길이(stride length)', desc: '같은 발이 두 번 연속 닿는 거리(= 걸음 두 번)' },
+  { name: '한걸음 길이(stride length)', desc: '같은 발이 두 번 연속 닿는 거리(= 걸음 두 번). 한걸음은 거리, 보행주기는 시간' },
   { name: '보폭 너비(step width)', desc: '두 발 사이의 옆 방향 거리(walking base)' },
   { name: '발 각도(toe out)', desc: '발의 진행 방향과 발 축 사이 각도' },
   { name: '겹버팀(double support)', desc: '두 발이 모두 땅에 있는 구간. 한 발만 있으면 홀버팀(single support)' },
