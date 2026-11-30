@@ -20,6 +20,7 @@ import ChangeSummaryPanel from '../../components/report/ChangeSummaryPanel.jsx';
 import VideoCompareUpload from '../../components/report/VideoCompareUpload.jsx';
 import ClinicalFlagCard, { buildClinicalFlags } from './ClinicalFlagCard.jsx';
 import RunMechanicsCard from './RunMechanicsCard.jsx';
+import GaitPhaseGuideCard from './GaitPhaseGuideCard.jsx';
 // [측정 결과시트 공용화 2026-11-15] 점수 막대·먼저 볼 것·항목별 눈금(extractKeyMetrics 단일 소스)
 import QuickResultSheet from '../../components/report/QuickResultSheet.jsx';
 
@@ -170,6 +171,7 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
           {clinicalFlags.map((f) => <ClinicalFlagCard key={f.key} flag={f} />)}
           {/* [2026-11-23] 접지·체공·오버스트라이드·팔 스윙 + 쉬운 말 피드백 */}
           <RunMechanicsCard metrics={m} orientation={report?.orientation || null} />
+          <GaitPhaseGuideCard />
           {/* [Axis3 확장 2026-08-08] MomiAutoNote — PostureReport.jsx와 동일 패턴.
               gait_reports 컬렉션을 jump와 공유하므로 updateGaitReport를 그대로 쓴다. */}
           <MomiAutoNote kind="gait" report={report} member={resolvedMember}

@@ -1,0 +1,98 @@
+// ai-measure/menus/GaitPhaseGuideCard.jsx
+// [2026-11-30] 보행 8단계·3가지 과제·관찰 순서 안내(접힘). 계산 없음, 용어 안내만.
+import React, { useState } from 'react';
+import MuscleAtlas from './MuscleAtlas';
+import { muscleById } from '../core/muscleAtlas';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_MUSCLE_NOT_IN_ATLAS } from '../core/gaitTextbookRef';
+
+export default function GaitPhaseGuideCard() {
+  const [atlasNo, setAtlasNo] = useState(null);
+  return (
+    <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4" data-testid="gait-phase-guide">
+      <summary className="cursor-pointer text-sm font-black text-slate-900 dark:text-white">걸음 단계 읽는 법 (트레이너 참고)</summary>
+      <div className="mt-3 space-y-3 text-[11px] leading-snug text-slate-700 dark:text-slate-300">
+        {GAIT_TASKS.map((t) => (
+          <div key={t.key}>
+            <p className="font-black text-slate-900 dark:text-white">{t.name}</p>
+            <ul className="mt-1 space-y-0.5">
+              {t.phases.map((pk) => {
+                const p = GAIT_PHASES.find((x) => x.key === pk);
+                return <li key={pk}><b>{p.name}</b> <span className="text-slate-500">({p.from === p.to ? `${p.from}%` : `${p.from}~${p.to}%`})</span> — {p.hint}<br /><span className="text-slate-500">역할: {p.purpose} · 구간: {p.edge}</span></li>;
+              })}
+            </ul>
+          </div>
+        ))}
+        <p className="text-[10px] text-slate-500">{GAIT_STANCE_SWING_NOTE}</p>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">양다리·한쪽 다리 지지 (책 정리)</p>
+          <p className="mt-1">{GAIT_SUPPORT_SPLIT.map((x) => `${x.name} 약 ${x.pct}% (${x.phases})`).join(' · ')}</p>
+          <p className="text-[10px] text-slate-500">{GAIT_SPEED_EFFECT}</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">관찰하는 다리 ↔ 반대쪽 다리</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_OPPOSITE_LEG.map((r) => <li key={r.obs}>{r.obs} ↔ {r.opp}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">말기 단계에서 책이 말하는 모습</p>
+          <p className="mt-1"><b>말기 입각기</b>: {GAIT_TERMINAL_DETAIL.tst.join(' · ')}</p>
+          <p><b>말기 유각기</b>: {GAIT_TERMINAL_DETAIL.tsw.join(' · ')}</p>
+          <p className="text-[10px] text-slate-500">{GAIT_TERMINAL_DETAIL.note} 판정 기준이 아니라 눈으로 볼 때의 참고입니다.</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">예전 용어 ↔ 지금 8단계</p>
+          <p className="mt-1">{GAIT_OLD_TERMS.map((x) => `${x.old} → ${x.now}`).join(' / ')}</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">걸음 용어</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_TERMS.map((t) => <li key={t.name}><b>{t.name}</b> — {t.desc}</li>)}
+          </ul>
+          <p className="mt-1 text-[10px] text-slate-500">{GAIT_SPEED_FORMULA}</p>
+          <p className="text-[10px] text-slate-500">책 예시: 디딤기 약 {GAIT_TIMING_EXAMPLE.stancePct}% · 흔들기 약 {GAIT_TIMING_EXAMPLE.swingPct}% · 겹버팀 각각 약 {GAIT_TIMING_EXAMPLE.doubleSupportEachPct}% ({GAIT_TIMING_EXAMPLE.note})</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">입각기를 3구간으로 보는 방식 (인간의 보행)</p>
+          <p className="mt-1">{GAIT_MICHAUD_EVENTS.map((e) => `${e.name} ${e.cyclePct}%`).join(' → ')} → 다음 뒤꿈치 착지 100% (보행주기 대비)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_MICHAUD_PERIODS.map((r) => <li key={r.key}><b>{r.name}</b> ({r.from}→{r.to}) — 걷기: 입각기의 {r.stancePctWalk} · 달리기: {r.stancePctRun}<br /><span className="text-slate-500">{r.hint}</span></li>)}
+          </ul>
+          <ul className="mt-1 space-y-0.5 text-[10px] text-slate-500">
+            {GAIT_MICHAUD_FACTS.map((f) => <li key={f}>· {f}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">걷는 동안 관절 움직임 모양 (책 그래프)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_JOINT_PATTERN.map((j) => <li key={j.joint}><b>{j.joint}</b> — {j.shape}</li>)}
+          </ul>
+          <p className="text-[10px] text-slate-500">모양만 정리했고 숫자 기준은 아닙니다.</p>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">이 리포트의 수치는 어느 단계?</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_METRIC_PHASE_MAP.map((r) => <li key={r.metric}><b>{r.metric}</b> → {r.phases} · {r.note}</li>)}
+          </ul>
+        </div>
+        <div>
+          <p className="font-black text-slate-900 dark:text-white">눈으로 볼 때 순서 (발 → 위로)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_OBSERVE_ORDER.map((r) => <li key={r.part}><b>{r.part}</b> — {r.look}</li>)}
+          </ul>
+        </div>
+        <div data-testid="gait-muscle-links">
+          <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
+          {GAIT_MUSCLE_ATLAS_NOS.map((g) => (
+            <p key={g.group} className="mt-1"><b>{g.group}</b>{' '}
+              {g.nos.map((no) => { const m = muscleById(no); return m ? <button key={no} type="button" onClick={() => setAtlasNo(no)} className="mr-1 mt-0.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{m.name}</button> : null; })}
+            </p>
+          ))}
+          <p className="mt-1 text-[10px] text-slate-500">자세 체형의 근육 경향 그림과 같은 도감입니다. {GAIT_MUSCLE_NOT_IN_ATLAS}</p>
+        </div>
+        <p className="text-[10px] text-slate-500">{GAIT_REF_NOTE}<br />참고 교재: {GAIT_TEXTBOOKS.join(' · ')}</p>
+      </div>
+      {atlasNo != null && <MuscleAtlas initialNo={atlasNo} onClose={() => setAtlasNo(null)} />}
+    </details>
+  );
+}
