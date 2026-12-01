@@ -94,6 +94,8 @@ describe('관찰을 통한 보행분석 p.19~53', () => {
     expect(g('msw', '고관절')).toBe('25° 굴곡');
     expect(g('isw', '슬관절')).toBe('60° 굴곡');
     expect(REF_OBS.GAIT_OBS_SPEEDS).toHaveLength(7);
+    expect(g('tst', '발가락')).toBe('30° 신전');
+    expect(REF_OBS.GAIT_OBS_COG.map((x) => x.desc).join()).toMatch(/2.3 cm/);
   });
   it('AI 문구 없음', () => {
     expect(JSON.stringify([REF_OBS.GAIT_OBS_PHASE_TABLE, REF_OBS.GAIT_OBS_PARAMS, REF_OBS.GAIT_OBS_COG])).not.toMatch(/\bAI\b/);
