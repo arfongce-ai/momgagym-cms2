@@ -256,8 +256,8 @@ export const GAIT_OBS_PHASE_TABLE = [
   { key: 'isw', name: '초기 유각기', pct: '62~75%', rows: [
     { joint: '고관절', value: '15° 굴곡', act: '굴근군 활동', muscles: [OBS_M.flex] },
     { joint: '슬관절', value: '60° 굴곡', act: '굴근군(대퇴이두근 단두) 활동', muscles: [OBS_M.ham] },
-    { joint: '족관절', value: '5° 저굴', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '거골하·발가락', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '족관절', value: '5° 굴곡(표 표기, 본문은 저굴 위치)', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하·발가락', value: '중립위', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
   ] },
   { key: 'msw', name: '중간 유각기', pct: '75~87%', rows: [
     { joint: '고관절', value: '25° 굴곡', act: '단계 처음에 굴근군, 마지막에 슬괵근 활동', muscles: [OBS_M.flex, OBS_M.ham] },
