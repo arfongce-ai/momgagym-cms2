@@ -223,7 +223,7 @@ export const GAIT_OBS_PHASE_TABLE = [
     { joint: '고관절', value: '20° 굴곡', act: '신근군 활동', muscles: [OBS_M.glut, OBS_M.ham] },
     { joint: '슬관절', value: '5° 굴곡', act: '대퇴직근 이외의 대퇴사두근 활동', muscles: [OBS_M.quad] },
     { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '거골하·발가락', value: '중립위~약간 내반', act: '앞정강근·발가락 폄근 활동(확인 필요)', muscles: [OBS_M.ta, OBS_M.ext] },
+    { joint: '거골하·발가락', value: '중립위~약간 내반', act: '앞정강근·장지신근·장무지신근 활동', muscles: [OBS_M.ta, OBS_M.ext] },
   ] },
   { key: 'lr', name: '부하 반응기', pct: '0~12%', rows: [
     { joint: '고관절', value: '20° 굴곡', act: '신근군·외전근군 활동', muscles: [OBS_M.glut, OBS_M.abd] },
@@ -270,7 +270,7 @@ export const GAIT_OBS_PHASE_TABLE = [
     { joint: '슬관절', value: '0~5° 굴곡(중립위까지 신전)', act: '대퇴사두근 활동', muscles: [OBS_M.quad] },
     { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
     { joint: '거골하', value: '중립위(약간 내반)', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '발가락', value: '0~25° 신전', act: '앞정강근 활동(확인 필요)', muscles: [OBS_M.ta] },
+    { joint: '발가락', value: '0~25° 신전', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
   ] },
 ];
 
