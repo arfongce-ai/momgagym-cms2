@@ -160,7 +160,6 @@ export const GAIT_REF_NOTE = '교재 목차 기준 용어 안내입니다. 숫�
 export const GAIT_MUSCLE_ATLAS_NOS = [
   { group: '엉덩관절', nos: [18, 19, 20, 21, 23, 24] },
   { group: '넙다리', nos: [25, 26, 27, 29, 30, 31, 33] },
-  { group: '종아리', nos: [34, 35] },
+  { group: '종아리·발', nos: [34, 35, 48, 49, 50, 51, 52, 53] },
   { group: '몸통', nos: [40, 42] },
 ];
-export const GAIT_MUSCLE_NOT_IN_ATLAS = '앞정강근·뒤정강근·긴/짧은종아리근·오금근·발가락 굽힘/폄근은 근육 도감에 아직 없어 연결하지 못했습니다.';

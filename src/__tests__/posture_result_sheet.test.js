@@ -156,7 +156,7 @@ describe('판정 기준이 있는 항목만 단계·근육에 반영 (2026-11-25
   it('근육 경향은 판정된 항목마다 달라지고 원인이 붙는다', async () => {
     const { atlasForItems } = await import('../ai-measure/core/muscleAtlas');
     const a = atlasForItems([{ key: 'shoulder_height', label: '어깨 높이 차이', value: 9.5, unit: 'mm', level: 'caution', side: '오른쪽' }]);
-    expect(a.tight.map((t) => t.no)).toEqual([1, 4]);
+    expect(a.tight.map((t) => t.no)).toEqual([4, 56]);
     expect(a.tight[0].causes[0]).toContain('오른쪽 높음');
     const b = atlasForItems([{ key: 'pelvis_height', label: '골반 높이 차이', value: 20, unit: 'mm', level: 'risk', side: null }]);
     expect(b.tight.map((t) => t.no)).toEqual([40]);

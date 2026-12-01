@@ -1,4 +1,4 @@
-// muscleAtlas.js — 근육 도감(47개) 목록과 자세 부위(region) → 근육 연결 (2026-11-16)
+// muscleAtlas.js — 근육 도감(58개) 목록과 자세 부위(region) → 근육 연결 (2026-11-16)
 // 그림 파일: public/muscles/mNN.webp(빨강=긴장·단축), mNNb.webp(파랑=약화·이완). 520px 투명 배경.
 // 근육 이름 문구(풀어주기/강화 설명)는 postureClinical.buildMuscleMap 한 곳에서 관리하고,
 // 여기는 '어떤 근육 그림을 보여줄지'만 정한다. 추정 표시이며 측정값이 아니다.
@@ -28,6 +28,9 @@ const NAMES = [
   [36, '척주', 'spine_neck'], [37, '흉쇄유돌근', 'spine_neck'], [38, '사각근', 'spine_neck'], [39, '상·하후거근', 'spine_neck'],
   [40, '요방형근', 'spine_neck'], [41, '두판상근·경판상근', 'spine_neck'], [42, '척추기립근', 'spine_neck'], [43, '반극근·다열근', 'spine_neck'],
   [44, '복직근', 'core'], [45, '외복사근', 'core'], [46, '내복사근', 'core'], [47, '복횡근', 'core'],
+  [48, '앞정강근', 'calf'], [49, '뒤정강근', 'calf'], [50, '종아리근', 'calf'], [51, '오금근', 'calf'], [52, '발가락굽힘근', 'calf'], [53, '발가락폄근', 'calf'],
+  [54, '후두하근', 'spine_neck'], [55, '심부경추 굴곡근', 'spine_neck'],
+  [56, '상부승모근', 'shoulder'], [57, '중부승모근', 'shoulder'], [58, '하부승모근', 'shoulder'],
 ];
 
 export const MUSCLE_ATLAS = NAMES.map(([no, name, group]) => ({ no, name, group }));
@@ -42,10 +45,10 @@ export function muscleImageSrc(no, kind = 'tight') {
 
 // 자세 부위 → 긴장(tight)/약화(weak) 근육 번호. postureClinical.buildMuscleMap 의 부위와 1:1.
 export const REGION_ATLAS = {
-  head_neck: { tight: [1, 4, 41], weak: [38, 37] },
-  shoulder_back: { tight: [12, 13], weak: [5, 14] },
+  head_neck: { tight: [56, 54, 4, 41], weak: [55] },
+  shoulder_back: { tight: [12, 13], weak: [57, 58, 5, 14] },
   pelvis_spine: { tight: [40, 23], weak: [19, 44] },
-  foot_leg: { tight: [21, 34], weak: [18, 35] },
+  foot_leg: { tight: [21, 50], weak: [18, 49] },
 };
 
 /** 활성 부위 목록 → { tight:[no...], weak:[no...] } (중복 제거, 긴장 우선) */
@@ -63,8 +66,8 @@ export function atlasForRegions(regions = []) {
 // ── 항목별 근육 경향(개인별) ── 부위 전체를 한꺼번에 칠하지 않고, '주의·위험으로 판정된 항목'마다 연결한다.
 // 판정 기준이 없는 항목(굽은 등·몸통 기울기 등)은 근육에 연결하지 않는다. 자세 패턴에서 흔히 동반되는 경향일 뿐 측정값이 아니다.
 export const ITEM_ATLAS = {
-  forward_head: { tight: [1, 4, 41], weak: [38, 37] },
-  shoulder_height: { tight: [1, 4], weak: [5] },
+  forward_head: { tight: [56, 54, 4, 41], weak: [55] },
+  shoulder_height: { tight: [56, 4], weak: [5] },
   pelvis_height: { tight: [40], weak: [19] },
 };
 
