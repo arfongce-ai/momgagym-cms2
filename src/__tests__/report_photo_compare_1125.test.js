@@ -11,7 +11,7 @@ describe('2026-11-25 결과리포트 사진 비교·근육 항목별', () => {
     ]);
     expect(g.map((x) => x.key)).toEqual(['forward_head', 'shoulder_height']);
     expect(g[1].region).toBe('어깨');
-    expect(g[1].tight).toEqual([1, 4]);
+    expect(g[1].tight).toEqual([56, 4]);
     expect(g[1].weak).toEqual([5]);
   });
   it('촬영 기기가 같을 때만 true, 기록이 없으면 null', () => {

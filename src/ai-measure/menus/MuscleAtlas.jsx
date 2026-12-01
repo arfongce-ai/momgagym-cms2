@@ -1,5 +1,5 @@
 // MuscleAtlas.jsx — 근육 도감 화면 (2026-11-16)
-// 53개 근육 그림(빨강=긴장·단축 / 파랑=약화·이완). 검색·부위 필터·큰 그림 보기.
+// 58개 근육 그림(빨강=긴장·단축 / 파랑=약화·이완). 검색·부위 필터·큰 그림 보기.
 import React, { useMemo, useState } from 'react';
 import { ATLAS_GROUPS, MUSCLE_ATLAS, muscleImageSrc, muscleAnimSrc } from '../core/muscleAtlas';
 
