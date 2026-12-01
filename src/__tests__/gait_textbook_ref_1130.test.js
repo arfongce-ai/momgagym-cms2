@@ -58,3 +58,21 @@ describe('걸음 근육 → 근육 도감 연결', () => {
     GAIT_MUSCLE_ATLAS_NOS.forEach((g) => g.nos.forEach((n) => expect(muscleById(n)).toBeTruthy()));
   });
 });
+
+describe('Perry 3장 기본 기능', () => {
+  it('락커 4개, 연결 근육 번호는 도감에 있다', async () => {
+    const m = await import('../ai-measure/core/gaitTextbookRef');
+    const { muscleById } = await import('../ai-measure/core/muscleAtlas');
+    expect(m.GAIT_PERRY_ROCKERS).toHaveLength(4);
+    expect(m.GAIT_PERRY_UNITS).toHaveLength(2);
+    expect(m.GAIT_PERRY_FUNCTIONS).toHaveLength(4);
+    const all = [...m.GAIT_PERRY_ROCKERS, ...m.GAIT_PERRY_SHOCK].flatMap((x) => x.muscles || []);
+    expect(all.length).toBeGreaterThan(0);
+    all.forEach((x) => [].concat(x.no).forEach((n) => expect(muscleById(n)).toBeTruthy()));
+  });
+  it('11관절 설명과 "AI" 표기 없음', async () => {
+    const m = await import('../ai-measure/core/gaitTextbookRef');
+    expect(JSON.stringify(m.GAIT_PERRY_UNITS)).toContain('11개 관절');
+    expect(JSON.stringify([m.GAIT_PERRY_UNITS, m.GAIT_PERRY_ROCKERS, m.GAIT_PERRY_SHOCK, m.GAIT_PERRY_STABILITY, m.GAIT_PERRY_ENERGY, m.GAIT_PERRY_SELECTIVE])).not.toMatch(/\bAI\b/);
+  });
+});
