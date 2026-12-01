@@ -45,7 +45,7 @@ export default function RunMechanicsCard({ metrics, orientation }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Tile label="발이 땅에 닿은 시간(왼/오)"
             value={ct?.leftMs != null && ct?.rightMs != null ? `${ct.leftMs} / ${ct.rightMs}` : null} unit="ms"
-            level={ct?.asymmetryLevel} note={ct?.leftMs == null ? ct?.reason : (ct?.asymmetryPct != null ? `좌우 차이 ${ct.asymmetryPct}%` : null)} />
+            level={ct?.asymmetryLevel} note={ct?.leftMs == null ? ct?.reason : (ct?.asymmetryPct != null ? `좌우 차이 ${ct.asymmetryPct}%${isRun ? '' : ' · 걷기에서는 발이 바닥 가까이 있는 시간만 재서 실제 디딤보다 짧게 나옴(좌우 비교용)'}` : null)} />
           <Tile label="공중에 떠 있는 시간" value={isRun ? ct?.flightMs ?? null : null} unit="ms"
             note={!isRun ? '달리기에서만 계산' : (ct?.flightMs == null ? (ct?.reason || '체공 장면을 충분히 잡지 못함') : null)} />
           <Tile label="발 닿는 위치(몸보다 앞)" value={os?.avgPct ?? null} unit="%" level={os?.level}

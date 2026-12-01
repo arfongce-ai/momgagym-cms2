@@ -465,6 +465,9 @@ export class GaitCycleTracker {
       averageCadenceSpm: Math.round(spm),
       cadenceSource,
       stepCountCadenceSpm: Math.round(peakSpm),
+      // [2026-12-01] 분당 걸음수 확인용: 주기(자기상관) 기준 값과 첫~마지막 걸음 구간(초)
+      frequencyCadenceSpm: freq && freq.spm > 0 ? freq.spm : null,
+      stepSpanSec: stepSpanMs > 0 ? Math.round(stepSpanMs / 100) / 10 : null,
       signalAmp: Math.round(signalAmp * 100) / 100,
       valid,
       // [보폭 비대칭 판정 2026-09-14] 측면뷰 전용 — 후면/정면뷰에서는 이 발별

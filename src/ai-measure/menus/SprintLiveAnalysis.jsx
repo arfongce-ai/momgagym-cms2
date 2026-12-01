@@ -494,7 +494,7 @@ export default function SprintLiveAnalysis({ member, onBack, onSaveToFirebase, o
       const cyc = gaitCycleRef.current.summary();
       const ang = gaitAngleRef.current.summary();
       gaitPart = {
-        cadence: cyc.averageCadenceSpm, stancePct: cyc.stancePct, swingPct: cyc.swingPct,
+        cadence: cyc.averageCadenceSpm, cadenceSource: cyc.cadenceSource, stepCountCadenceSpm: cyc.stepCountCadenceSpm, frequencyCadenceSpm: cyc.frequencyCadenceSpm, stepSpanSec: cyc.stepSpanSec, stancePct: cyc.stancePct, swingPct: cyc.swingPct,
         totalSteps: cyc.totalSteps, valid: cyc.valid, angles: ang,
         trunkLean: pelvicSummary.trunkLean, kneeFlexion: pelvicSummary.kneeFlexion,
         pelvicDrop: pelvicSummary.pelvicDrop, pelvicDropAbs: pelvicSummary.pelvicDropAbs,

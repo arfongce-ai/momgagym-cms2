@@ -91,6 +91,7 @@ export default function GaitUploadAnalysis({ member, onBack, onComplete }) {
 
       const metrics = {
         cadence: cycleSummary.averageCadenceSpm,
+        cadenceSource: cycleSummary.cadenceSource, stepCountCadenceSpm: cycleSummary.stepCountCadenceSpm, frequencyCadenceSpm: cycleSummary.frequencyCadenceSpm, stepSpanSec: cycleSummary.stepSpanSec,
         stancePct: cycleSummary.stancePct,
         swingPct: cycleSummary.swingPct,
         totalSteps: cycleSummary.totalSteps,
@@ -109,6 +110,7 @@ export default function GaitUploadAnalysis({ member, onBack, onComplete }) {
 
       const reportData = {
         cadence: cycleSummary.averageCadenceSpm,
+        cadenceSource: cycleSummary.cadenceSource, stepCountCadenceSpm: cycleSummary.stepCountCadenceSpm, frequencyCadenceSpm: cycleSummary.frequencyCadenceSpm, stepSpanSec: cycleSummary.stepSpanSec,
         stancePct: cycleSummary.stancePct,
         swingPct: cycleSummary.swingPct,
         totalSteps: cycleSummary.totalSteps,

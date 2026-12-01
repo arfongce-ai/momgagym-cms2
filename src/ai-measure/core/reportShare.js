@@ -87,6 +87,20 @@ export async function loadHtml2Canvas() {
   return _h2cPromise;
 }
 
+// [2026-12-01] 접힌 <details> 안쪽을 캡처 복제본에서 숨긴다.
+//  html2canvas 는 접힌 details 의 내용을 숨기지 않고 그려서 다른 카드 위에 글자가 겹쳤다(저장할 때만 발생).
+//  화면의 실제 DOM 은 건드리지 않고, 복제본에서만 summary 외 자식을 display:none 으로 둔다.
+export function hideClosedDetails(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  let n = 0;
+  root.querySelectorAll('details:not([open])').forEach((d) => {
+    Array.from(d.children).forEach((c) => {
+      if (c.tagName !== 'SUMMARY') { c.style.display = 'none'; n += 1; }
+    });
+  });
+  return n;
+}
+
 // DOM 노드 → JPG File. 실패 시 throw.
 // width 를 주면 html2canvas의 windowWidth로 넘겨, 실제 폰 화면 너비가 좁아도
 // max-width(A4 794px 등) CSS가 캡처 시점엔 그 너비 기준으로 적용되게 한다.
@@ -95,6 +109,7 @@ export async function captureNodeToJpgFile(node, filename, { scale = 2, bg = '#0
   const html2canvas = await loadHtml2Canvas();
   const opts = { backgroundColor: bg, scale, useCORS: true, logging: false };
   if (width) opts.windowWidth = width;
+  opts.onclone = (doc, el) => hideClosedDetails(el);
   const canvas = await html2canvas(node, opts);
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
   if (!blob) throw new Error('이미지 변환 실패');
@@ -127,6 +142,7 @@ function resolveNodeBg(node, fallback) {
 //  · 글자는 html2canvas 가 DOM 보다 살짝 아래에 그리므로 위로 보정한다.
 function prepareCloneForA4(clonedDoc, clonedEl, width, breaks) {
   try {
+    hideClosedDetails(clonedEl);
     const st = clonedEl.style;
     st.width = `${width}px`; st.maxWidth = `${width}px`; st.minWidth = `${width}px`;
     st.margin = '0'; st.boxSizing = 'border-box'; st.transform = 'none';

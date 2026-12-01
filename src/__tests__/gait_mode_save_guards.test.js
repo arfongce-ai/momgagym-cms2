@@ -15,11 +15,12 @@ describe('gaitMode', () => {
     expect(cadenceRangeFor(116).good).toEqual([100, 130]);
     expect(cadenceRangeFor(170).good).toEqual([160, 180]);
     expect(stanceRangeFor(170)).toBeNull();
-    expect(stanceRangeFor(116).good).toEqual([55, 65]);
+    expect(stanceRangeFor(116)).toBeNull(); // [2026-12-01] 근사값이라 걷기도 판정하지 않음
   });
   it('통합 리포트: 걷기 116 은 정상, 달리기 입각기는 판정 없음', () => {
-    const walk = extractKeyMetrics({ kind: 'gait', metrics: { cadence: 116, stancePct: 60 } }, 'gait');
-    expect(walk.find((m) => m.key === 'cadence').status).toBe(walk.find((m) => m.key === 'stancePct').status);
+    const walk = extractKeyMetrics({ kind: 'gait', metrics: { cadence: 116, stancePct: 46 } }, 'gait');
+    expect(walk.find((m) => m.key === 'cadence').status).not.toBe('risk');
+    expect(walk.find((m) => m.key === 'stancePct').status).not.toBe('risk'); // [2026-12-01] 입각기 비율은 근사값이라 걷기도 판정 안 함
     const run = extractKeyMetrics({ kind: 'gait', metrics: { cadence: 170, stancePct: 40 } }, 'gait');
     expect(run.find((m) => m.key === 'stancePct').status).not.toBe('risk');
   });
