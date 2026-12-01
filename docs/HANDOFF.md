@@ -46,6 +46,7 @@
 ## 작업 로그
 
 ### 2026-11-30 · Claude Code · 4·5번 보행 리포트에 교재 목차 기반 "걸음 단계 읽는 법" 카드 (feat/gait-textbook-ref-1130)
+- 12-01 근육 도감 47→53개: 앞정강근(48)·뒤정강근(49)·종아리근(50)·오금근(51)·발가락굽힘근(52)·발가락폄근(53) 추가. 원본 `D:\교육&공부\PNG 근육 파일`(빨강·파랑) → 520px 투명 webp(`public/muscles/m48~m53(b).webp`). 걸음 카드 근육 칩에 연결, '도감에 없음' 문구 제거. 앞·뒤 해부도 SVG(`MuscleAnatomyFigure`)는 변경 없음. 파일 존재 테스트 추가.
 - 근육 연결(대표님 요청): 걸음 카드에 '걸음에 쓰이는 근육' 칩 추가 — 자세 체형 근육 경향 해부도와 같은 근육 도감(`core/muscleAtlas.js`, `MuscleAtlas.jsx`)을 재사용, 새 근육 시스템 없음. 단계별 근육 배정은 교재 쪽을 읽은 뒤 추가(미적용). 도감에 없는 근육(앞·뒤정강근, 종아리근, 오금근, 발가락근)은 미연결.
 - 보행 교재 8권 목차(사진 16장) 확인. 본문·수치 기준은 못 봄 → 숫자 기준은 추가하지 않음.
 - `core/gaitTextbookRef.js`(Perry/RLA 8단계·3과제·수치↔단계 대응·관찰 순서·교재 목록), `menus/GaitPhaseGuideCard.jsx`(접이식, 계산 없음). `GaitReportDashboard`(4번)·`SprintReportDashboard`(5번)에 삽입.

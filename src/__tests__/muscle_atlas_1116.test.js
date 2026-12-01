@@ -3,9 +3,9 @@ import fs from 'fs';
 import { ANIM_MUSCLES, muscleAnimSrc, MUSCLE_ATLAS, REGION_ATLAS, atlasForRegions, muscleImageSrc } from '../ai-measure/core/muscleAtlas';
 
 describe('근육 도감', () => {
-  it('47개 근육, 번호 1~47', () => {
-    expect(MUSCLE_ATLAS).toHaveLength(47);
-    expect(MUSCLE_ATLAS.map((m) => m.no)).toEqual(Array.from({ length: 47 }, (_, i) => i + 1));
+  it('53개 근육, 번호 1~53', () => {
+    expect(MUSCLE_ATLAS).toHaveLength(53);
+    expect(MUSCLE_ATLAS.map((m) => m.no)).toEqual(Array.from({ length: 53 }, (_, i) => i + 1));
   });
   it('모든 근육의 긴장·약화 그림 파일이 있다', () => {
     MUSCLE_ATLAS.forEach((m) => {
@@ -24,5 +24,15 @@ describe('근육 도감', () => {
   it('움직임 영상 파일이 있고, 없는 근육은 null', () => {
     ANIM_MUSCLES.forEach((n) => expect(fs.existsSync(`public${muscleAnimSrc(n)}`)).toBe(true));
     expect(muscleAnimSrc(1)).toBeNull();
+  });
+});
+
+import fs from 'node:fs';
+describe('근육 그림 파일(1201 추가분 포함)', () => {
+  it('모든 번호의 빨강·파랑 webp가 public/muscles에 있다', () => {
+    MUSCLE_ATLAS.forEach((m) => {
+      expect(fs.existsSync(`public${muscleImageSrc(m.no, 'tight')}`)).toBe(true);
+      expect(fs.existsSync(`public${muscleImageSrc(m.no, 'weak')}`)).toBe(true);
+    });
   });
 });

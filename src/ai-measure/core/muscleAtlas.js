@@ -1,4 +1,4 @@
-// muscleAtlas.js — 근육 도감(47개) 목록과 자세 부위(region) → 근육 연결 (2026-11-16)
+// muscleAtlas.js — 근육 도감(53개) 목록과 자세 부위(region) → 근육 연결 (2026-11-16)
 // 그림 파일: public/muscles/mNN.webp(빨강=긴장·단축), mNNb.webp(파랑=약화·이완). 520px 투명 배경.
 // 근육 이름 문구(풀어주기/강화 설명)는 postureClinical.buildMuscleMap 한 곳에서 관리하고,
 // 여기는 '어떤 근육 그림을 보여줄지'만 정한다. 추정 표시이며 측정값이 아니다.
@@ -28,6 +28,7 @@ const NAMES = [
   [36, '척주', 'spine_neck'], [37, '흉쇄유돌근', 'spine_neck'], [38, '사각근', 'spine_neck'], [39, '상·하후거근', 'spine_neck'],
   [40, '요방형근', 'spine_neck'], [41, '두판상근·경판상근', 'spine_neck'], [42, '척추기립근', 'spine_neck'], [43, '반극근·다열근', 'spine_neck'],
   [44, '복직근', 'core'], [45, '외복사근', 'core'], [46, '내복사근', 'core'], [47, '복횡근', 'core'],
+  [48, '앞정강근', 'calf'], [49, '뒤정강근', 'calf'], [50, '종아리근', 'calf'], [51, '오금근', 'calf'], [52, '발가락굽힘근', 'calf'], [53, '발가락폄근', 'calf'],
 ];
 
 export const MUSCLE_ATLAS = NAMES.map(([no, name, group]) => ({ no, name, group }));
