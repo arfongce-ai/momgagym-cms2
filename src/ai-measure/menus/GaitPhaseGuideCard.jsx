@@ -3,7 +3,19 @@
 import React, { useState } from 'react';
 import MuscleAtlas from './MuscleAtlas';
 import { muscleById } from '../core/muscleAtlas';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD } from '../core/gaitTextbookRef';
+
+function MuscleChips({ items, onOpen }) {
+  if (!items || !items.length) return null;
+  return (
+    <span>
+      {items.map((m) => {
+        const nos = Array.isArray(m.no) ? m.no : [m.no];
+        return <button key={m.name} type="button" onClick={() => onOpen(nos[0])} className="mr-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{m.name}{m.role ? ` · ${m.role}` : ''}</button>;
+      })}
+    </span>
+  );
+}
 
 export default function GaitPhaseGuideCard() {
   const [atlasNo, setAtlasNo] = useState(null);
@@ -80,6 +92,48 @@ export default function GaitPhaseGuideCard() {
           <ul className="mt-1 space-y-0.5">
             {GAIT_OBSERVE_ORDER.map((r) => <li key={r.part}><b>{r.part}</b> — {r.look}</li>)}
           </ul>
+        </div>
+        <div data-testid="gait-perry-ch3">
+          <p className="font-black text-slate-900 dark:text-white">걸음의 기본 기능 (Perry 3장)</p>
+          <ul className="mt-1 space-y-0.5">
+            {GAIT_PERRY_UNITS.map((u) => <li key={u.key}><b>{u.name}</b> — {u.desc}</li>)}
+          </ul>
+          <p className="mt-1">이동 단위의 4가지 기능: {GAIT_PERRY_FUNCTIONS.join(' · ')}</p>
+          <p className="text-[10px] text-slate-500">{GAIT_PERRY_FUNCTIONS_NOTE}</p>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">발이 굴러가는 4가지 축 (락커)</p>
+          <ul className="mt-1 space-y-1">
+            {GAIT_PERRY_ROCKERS.map((r) => <li key={r.key}><b>{r.name}</b> <span className="text-slate-500">({r.when})</span> — {r.desc}<br /><MuscleChips items={r.muscles} onOpen={setAtlasNo} /></li>)}
+          </ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">충격 흡수</p>
+          <ul className="mt-1 space-y-1">
+            {GAIT_PERRY_SHOCK.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}<br /><MuscleChips items={x.muscles} onOpen={setAtlasNo} /></li>)}
+          </ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">서 있을 때·걸을 때 안정</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_PERRY_STABILITY.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">에너지 보존</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_PERRY_ENERGY.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">단계별 선택적 근 조절 (그림 3-36·3-37)</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_PERRY_SELECTIVE.map((x) => <li key={x.when}><b>{x.when}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">{GAIT_PERRY_UNREAD}</p>
+        </div>
+        <div data-testid="gait-obs-ch2">
+          <p className="font-black text-slate-900 dark:text-white">단계별 관절 각도·근 활동 (관찰을 통한 보행분석 표 2.8~2.15)</p>
+          {GAIT_OBS_PHASE_TABLE.map((ph) => (
+            <div key={ph.key} className="mt-1">
+              <p><b>{ph.name}</b> <span className="text-slate-500">({ph.pct})</span></p>
+              <ul className="space-y-0.5">
+                {ph.rows.map((r) => <li key={r.joint}>{r.joint} — {r.value}{r.act ? ` · ${r.act}` : ''} <MuscleChips items={r.muscles} onOpen={setAtlasNo} /></li>)}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-2 font-black text-slate-900 dark:text-white">보행속도 예시 (표 2.7)</p>
+          <p className="mt-1">{GAIT_OBS_SPEEDS.map((x) => `${x.what} ${x.mpm}${x.kmh ? ` (${x.kmh})` : ''}`).join(' / ')}</p>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">보행 파라미터</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_OBS_PARAMS.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{GAIT_OBS_AGE.map((x) => <li key={x.who}><b>{x.who}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">몸통(패신저) 움직임과 보행의 결정요인</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_OBS_COG.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_OBS_UNREAD}</p>
         </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
