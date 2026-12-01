@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import MuscleAtlas from './MuscleAtlas';
 import { muscleById } from '../core/muscleAtlas';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD } from '../core/gaitTextbookRef';
+import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD } from '../core/gaitTextbookRef';
 
 function MuscleChips({ items, onOpen }) {
   if (!items || !items.length) return null;
@@ -162,6 +162,22 @@ export default function GaitPhaseGuideCard() {
           <p className="mt-2 font-black text-slate-900 dark:text-white">나이에 따른 보행</p>
           <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_AGE.map((x) => <li key={x.who}><b>{x.who}</b> — {x.desc}</li>)}</ul>
           <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_WHITTLE_UNREAD}</p>
+        </div>
+        <div data-testid="gait-napier-run">
+          <p className="font-black text-slate-900 dark:text-white">달리기의 과학 (p.14~15, 18~19, 46~49)</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_CYCLE.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">4개 단계</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_PHASES.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">근육 수축의 종류</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_CONTRACTION.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <ul className="mt-1 space-y-1">{GAIT_NAP_MUSCLES.map((x) => <li key={x.when}><b>{x.when}</b> — {x.desc}<br /><MuscleChips items={x.muscles} onOpen={setAtlasNo} /></li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">지면반력과 에너지</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_GRF.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">모멘트</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_MOMENT.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">대각선 탄성 지지</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_NAP_DIAGONAL.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_NAP_UNREAD}</p>
         </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
