@@ -213,32 +213,43 @@ export function sameCaptureDevice(report, previousReport) {
 }
 // 결과리포트는 영상 비교보다 사진(썸네일) 비교를 기본으로 한다(2026-11-25).
 // 촬영 기기가 같으면 직전 기록의 사진을 자동으로 불러와 나란히 놓는다. 기기가 다르거나 모르면 현재 사진만 보여준다.
-function SnapshotStrip({ snapshots, previousSnapshots = [], sameDevice = null }) {
+// [2026-12-01] 사진 칸 고정: 사진이 세로로 길어 A4 리포트 글자를 밀어내던 문제.
+//  · 칸 크기를 px 로 고정(120×160)하고 사진은 칸 안에 전부 보이게(contain) 넣는다 → 사진 비율·로딩과 상관없이 높이가 늘 같다.
+//  · 이전/현재를 한 줄에 나란히 놓아 세로 길이를 줄인다. (html2canvas 가 aspect-ratio 를 못 읽어 인라인 px 사용)
+export const SNAPSHOT_SLOT = Object.freeze({ width: 120, height: 160 });
+const slotStyle = { width: SNAPSHOT_SLOT.width, height: SNAPSHOT_SLOT.height, flex: '0 0 auto' };
+export function SnapshotStrip({ snapshots, previousSnapshots = [], sameDevice = null }) {
   if (!snapshots.length) return null;
   const compare = sameDevice === true && previousSnapshots.length > 0;
-  const row = (list, title) => (
-    <div className="flex items-start gap-2">
-      <span className="w-8 shrink-0 pt-1 text-[10px] font-black text-slate-500">{title}</span>
-      {list.map((sn, i) => (
-        <figure key={i} className="m-0 flex-1 max-w-[160px]">
-          <img src={sn.dataUrl} alt={`${title} 측정 사진 ${sn.label || i + 1}`} className="w-full rounded-lg border border-slate-200 dark:border-slate-700" />
-          <figcaption className="mt-0.5 text-center text-[10px] text-slate-500">{sn.label || `사진 ${i + 1}`}</figcaption>
-        </figure>
-      ))}
+  const group = (list, title) => (
+    <div className="flex flex-col gap-1" data-testid={`report-snapshots-${title}`}>
+      <span className="text-[10px] font-black text-slate-500">{title}</span>
+      <div className="flex items-start gap-2">
+        {list.slice(0, 2).map((sn, i) => (
+          <figure key={i} className="m-0" style={{ width: SNAPSHOT_SLOT.width, flex: '0 0 auto' }}>
+            <div style={slotStyle} className="flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-900/60 dark:border-slate-700">
+              <img src={sn.dataUrl} alt={`${title} 측정 사진 ${sn.label || i + 1}`} style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }} />
+            </div>
+            <figcaption className="mt-0.5 text-center text-[10px] text-slate-500">{sn.label || `사진 ${i + 1}`}</figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
   );
   if (compare) {
     return (
       <div className="flex flex-col gap-2" data-testid="report-snapshots">
         <p className="text-[11px] font-black text-slate-700 dark:text-slate-200">전/후 사진 비교 <span className="font-normal text-slate-500">(같은 기기로 촬영)</span></p>
-        {row(previousSnapshots, '이전')}
-        {row(snapshots, '현재')}
+        <div className="flex flex-wrap items-start gap-4">
+          {group(previousSnapshots, '이전')}
+          {group(snapshots, '현재')}
+        </div>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-1" data-testid="report-snapshots">
-      {row(snapshots, '현재')}
+      {group(snapshots, '현재')}
       {sameDevice === false && previousSnapshots.length > 0 && (
         <p className="text-[10px] text-slate-500">이전 측정과 촬영 기기가 달라 자동 비교는 하지 않았습니다.</p>
       )}
