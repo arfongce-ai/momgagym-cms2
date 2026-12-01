@@ -135,6 +135,19 @@ export default function GaitPhaseGuideCard() {
           <ul className="mt-1 space-y-0.5">{GAIT_OBS_COG.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
           <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_OBS_UNREAD}</p>
         </div>
+        <div data-testid="gait-whittle-p52">
+          <p className="font-black text-slate-900 dark:text-white">지면반발력·에너지·보행의 6요소 (휘틀 p.52~66)</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_GRF.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_MOMENT.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_ENERGY.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">보행의 6요소(Saunders)</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_SIX.map((x) => <li key={x.name}><b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">보행 개시와 정지</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_START_STOP.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">나이에 따른 보행</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_WHITTLE_AGE.map((x) => <li key={x.who}><b>{x.who}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_WHITTLE_UNREAD}</p>
+        </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
           {GAIT_MUSCLE_ATLAS_NOS.map((g) => (

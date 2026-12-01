@@ -101,3 +101,16 @@ describe('관찰을 통한 보행분석 p.19~53', () => {
     expect(JSON.stringify([REF_OBS.GAIT_OBS_PHASE_TABLE, REF_OBS.GAIT_OBS_PARAMS, REF_OBS.GAIT_OBS_COG])).not.toMatch(/\bAI\b/);
   });
 });
+
+// ---- 휘틀 p.52~66 ----
+import * as REF_WH from '../ai-measure/core/gaitTextbookRef';
+describe('휘틀 p.52~66', () => {
+  it('6요소 6개 + 효과, 공식 문자열', () => {
+    expect(REF_WH.GAIT_WHITTLE_SIX).toHaveLength(7);
+    expect(REF_WH.GAIT_WHITTLE_MOMENT[0].desc).toMatch(/MH \+ MK \+ MA/);
+    expect(REF_WH.GAIT_WHITTLE_ENERGY[0].desc).toMatch(/2\.23 \+ 1\.26 v²/);
+  });
+  it('AI 문구 없음', () => {
+    expect(JSON.stringify([REF_WH.GAIT_WHITTLE_GRF, REF_WH.GAIT_WHITTLE_ENERGY, REF_WH.GAIT_WHITTLE_AGE])).not.toMatch(/\bAI\b/);
+  });
+});
