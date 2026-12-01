@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import MuscleAtlas from './MuscleAtlas';
 import { muscleById } from '../core/muscleAtlas';
-import { GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD } from '../core/gaitTextbookRef';
+import { GAIT_SPEED_BOOK, GAIT_SPEED_BY_AGE, GAIT_SPEED_BY_PACE, GAIT_SPEED_BOOK_UNREAD, GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD } from '../core/gaitTextbookRef';
 
 function MuscleChips({ items, onOpen }) {
   if (!items || !items.length) return null;
@@ -178,6 +178,31 @@ export default function GaitPhaseGuideCard() {
           <p className="mt-2 font-black text-slate-900 dark:text-white">대각선 탄성 지지</p>
           <ul className="mt-1 space-y-0.5">{GAIT_NAP_DIAGONAL.map((t) => <li key={t}>· {t}</li>)}</ul>
           <p className="mt-1 text-[10px] text-slate-500">책 서술이며 판정 기준이 아닙니다. {GAIT_NAP_UNREAD}</p>
+        </div>
+        <div data-testid="gait-speed-book">
+          <p className="font-black text-slate-900 dark:text-white">{GAIT_SPEED_BOOK.title}</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_SPEED_BOOK.desc.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-1 rounded-lg bg-slate-50 p-2 text-[11px] dark:bg-slate-800">{GAIT_SPEED_BOOK.formula}</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_SPEED_BOOK.notes.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">성별·나이별 평균 보행 속도 (km/h, 95% 범위)</p>
+          <p className="text-[10px] text-slate-500">{GAIT_SPEED_BY_AGE.scope} · {GAIT_SPEED_BY_AGE.source}</p>
+          <table className="mt-1 w-full text-[11px]">
+            <thead><tr className="text-left"><th>나이</th><th>남성</th><th>여성</th></tr></thead>
+            <tbody>{GAIT_SPEED_BY_AGE.rows.map((r) => (
+              <tr key={r.age}><td className="font-bold">{r.age}</td>
+                <td>{r.m.kmh} ({r.m.kmhCi[0]}-{r.m.kmhCi[1]})</td>
+                <td>{r.w.kmh} ({r.w.kmhCi[0]}-{r.w.kmhCi[1]})</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="mt-1">{GAIT_SPEED_BY_AGE.note}</p>
+          <p className="mt-2 font-black text-slate-900 dark:text-white">걷는 강도별 평균</p>
+          <p className="text-[10px] text-slate-500">{GAIT_SPEED_BY_PACE.scope} · {GAIT_SPEED_BY_PACE.source}</p>
+          <ul className="mt-1 space-y-0.5">{GAIT_SPEED_BY_PACE.paces.map((x) => (
+            <li key={x.pace}><b>{x.pace}</b> — {x.kmh} km/h ({x.n}명){x.cadence ? ` · 케이던스 ${x.cadence}` : ''}{x.mets ? ` · ${x.mets} METs` : ''}{x.hrmax ? ` · %HRmax ${x.hrmax}` : ''}{x.vo2 ? ` · 산소 소모량 ${x.vo2} ml/kg/min` : ''}</li>
+          ))}</ul>
+          <p className="mt-1 font-bold">성별 차이(책 정리)</p>
+          <ul className="mt-0.5 space-y-0.5">{GAIT_SPEED_BY_PACE.sex.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">건강한 사람의 평균 참고값이며 개인 판정 기준이 아닙니다. {GAIT_SPEED_BOOK_UNREAD}</p>
         </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>

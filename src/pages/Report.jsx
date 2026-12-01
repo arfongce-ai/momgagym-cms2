@@ -2099,7 +2099,10 @@ export default function Report() {
                 <SeniorReportSheet report={sessionViewer.session.data} member={member} previous={sessionViewer.previous?.data || null} history={sessionViewer.history || []} onMessage={setMsg} />
               </div>
             )}
-            <SessionDataSheet session={sessionViewer.session} previous={sessionViewer.previous} member={member} onClose={() => setSessionViewer(null)} />
+            {/* [2026-12-01] 심폐지구력(VO2max)은 전용 리포트가 있으므로 원본 숫자 표(hrSource·protocolId 등)를 같이 보여주지 않는다. */}
+            {!(sessionViewer.session.menu === 'cardio' && sessionViewer.session.data?.kind === 'cardio_test') && (
+              <SessionDataSheet session={sessionViewer.session} previous={sessionViewer.previous} member={member} onClose={() => setSessionViewer(null)} />
+            )}
           </Suspense>
         </div>
       )}

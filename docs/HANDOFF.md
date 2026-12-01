@@ -985,3 +985,9 @@
 - 원인: ① 시트는 사진을 뼈대 크기에 맞춰 확대(`<image>`가 viewBox 밖으로 넘침 → A4 캡처에서 겹침) ② Ghosting은 사진을 3:4 칸에 contain으로 넣고 뼈대는 사진 전체 기준 0~100으로 그려 비율이 다르면 어긋남.
 - 수정: `menus/PhotoFrame.jsx` 신규(고정 3:4 칸 + 사진 비율 그대로 맞춘 안쪽 박스, 뼈대는 같은 박스에). `PostureResultSheet.jsx` 사진 모드는 사진 전체 기준 좌표, `PostureReport.jsx` GhostingViewer를 [나란히/겹쳐보기]·Before 진하기 슬라이더·뼈대 켬/끔으로 개편. 사진 없는 뼈대만 보기는 기존 그대로.
 - 테스트 +2(`posture_photo_frame_1201`). 4136 통과, 빌드 통과. 실제 회원 사진 화면은 확인 못 함.
+
+## 2026-12-01 — VO2 원자료 표 숨김 + 보행 근육 해부도 + 보행 속도 교재 자료 (fix/vo2-raw-muscle-1201, Claude)
+- VO2(cardio_test) 세션 보기에서 원자료 표(`SessionDataSheet`) 숨김. PAPS·시니어는 그대로(미결정).
+- 보행 결과리포트에 근육 경향 해부도 연결: `MuscleBodyMap.jsx` 분리(자세 시트와 공용), `gaitMuscleItems(report)`. 현재 근거 있는 연결은 골반 들어짐 → 중둔근(19, Magee 14장 p.1003–1004) 하나뿐. 다른 항목은 책 근거 확보 후 `muscleAtlas.js ITEM_ATLAS`에 추가.
+- 운동의 정석 보행분석 '보행 속도' 단원 자료 추가(`gaitTextbookRef.js` GAIT_SPEED_*, 카드 `gait-speed-book`): 공식, 성별·나이별 표(Bohannon 2011), 강도별 표(Murtagh 2020). 참고용이며 판정·점수에 쓰지 않음. 쪽번호는 사진에 없어 미기재.
+- 테스트 +2 파일(`gait_muscle_map_vo2_raw_1201`, `gait_speed_book_1201`). 전체 통과, 빌드 통과. 실기기·저장 이미지 확인 못 함.

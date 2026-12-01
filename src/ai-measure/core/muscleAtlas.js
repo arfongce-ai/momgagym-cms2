@@ -69,6 +69,8 @@ export const ITEM_ATLAS = {
   forward_head: { tight: [56, 54, 4, 41], weak: [55] },
   shoulder_height: { tight: [56, 4], weak: [5] },
   pelvis_height: { tight: [40], weak: [19] },
+  // [2026-12-01] 보행(걸음) 골반 드롭 — 패턴 참고 자료(patternInsights pelvic_drop_gait: 중둔근 약화 경향)와 같은 연결만 둔다.
+  pelvicDrop: { tight: [], weak: [19] },
 };
 
 const LEVEL_RANK = { risk: 2, caution: 1 };
@@ -103,6 +105,7 @@ export const ITEM_REGION_LABEL = {
   forward_head: '머리·목',
   shoulder_height: '어깨',
   pelvis_height: '골반·허리',
+  pelvicDrop: '걸을 때 골반',
 };
 
 /**
