@@ -566,6 +566,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
         : null;
       const metrics = {
         cadence: cycleSummary.averageCadenceSpm,
+        cadenceSource: cycleSummary.cadenceSource, stepCountCadenceSpm: cycleSummary.stepCountCadenceSpm, frequencyCadenceSpm: cycleSummary.frequencyCadenceSpm, stepSpanSec: cycleSummary.stepSpanSec,
         stancePct: cycleSummary.stancePct,
         swingPct: cycleSummary.swingPct,
         totalSteps: cycleSummary.totalSteps,
@@ -630,6 +631,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
 
       setReportData({
         cadence: cycleSummary.averageCadenceSpm,
+        cadenceSource: cycleSummary.cadenceSource, stepCountCadenceSpm: cycleSummary.stepCountCadenceSpm, frequencyCadenceSpm: cycleSummary.frequencyCadenceSpm, stepSpanSec: cycleSummary.stepSpanSec,
         stancePct: cycleSummary.stancePct,
         swingPct: cycleSummary.swingPct,
         totalSteps: cycleSummary.totalSteps,

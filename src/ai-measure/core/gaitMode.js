@@ -43,9 +43,13 @@ export function cadenceRangeFor(cadence, explicit) {
   return GAIT_CADENCE_RANGES[resolveGaitMode(cadence, explicit) || 'run'];
 }
 
-/** 입각기 기준범위. 걷기만 있고, 달리기는 null(판정하지 않음). */
+/** 입각기 기준범위. [2026-12-01] 걷기·달리기 모두 null(판정·점수에 쓰지 않음).
+ *  입각기 비율은 '발이 몸쪽으로 향하는 프레임 비율'로 재는 근사값이라 구조상 50% 근처로 나온다.
+ *  책 기준(약 60%)과 직접 비교하면 정상 걸음도 '위험'으로 뜨므로 참고값으로만 보여준다.
+ *  (GAIT_STANCE_RANGE_WALK 상수는 책 근거 기록용으로 남긴다.) */
 export function stanceRangeFor(cadence, explicit) {
-  return resolveGaitMode(cadence, explicit) === 'run' ? null : GAIT_STANCE_RANGE_WALK;
+  void cadence; void explicit;
+  return null;
 }
 
 // ── 수직 진폭(골반 높이 위아래 움직임) 기준 (2026-10) ──

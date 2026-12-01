@@ -183,10 +183,10 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
           {/* ① 상단 요약 */}
           <section className="grid grid-cols-4 gap-2.5">
             <MetricCard metric={{ key:'cadence', label:'분당 걸음수', displayValue:m.cadence, unit:'spm',
-              description:`${GAIT_MODE_LABEL[resolveGaitMode(m.cadence, m.gaitMode)] || '달리기'} 기준 ${cadenceRangeFor(m.cadence, m.gaitMode).good[0]}~${cadenceRangeFor(m.cadence, m.gaitMode).good[1]}`,
+              description:`${GAIT_MODE_LABEL[resolveGaitMode(m.cadence, m.gaitMode)] || '달리기'} 기준 ${cadenceRangeFor(m.cadence, m.gaitMode).good[0]}~${cadenceRangeFor(m.cadence, m.gaitMode).good[1]}${cadenceCheckText(m)}`,
               status: rangeToStatus(m.cadence, cadenceRangeFor(m.cadence, m.gaitMode)) }} />
             <MetricCard metric={{ key:'stance', label:'땅 딛는 · 뜨는 비율', displayValue: m.stancePct != null ? `${m.stancePct}/${m.swingPct}` : '—', unit:'%',
-              description: stanceRangeFor(m.cadence, m.gaitMode) ? `걷기 기준 ${stanceRangeFor(m.cadence, m.gaitMode).good[0]}~${stanceRangeFor(m.cadence, m.gaitMode).good[1]}%` : '달리기는 기준 없음(참고값)',
+              description: stanceRangeFor(m.cadence, m.gaitMode) ? `걷기 기준 ${stanceRangeFor(m.cadence, m.gaitMode).good[0]}~${stanceRangeFor(m.cadence, m.gaitMode).good[1]}%` : '발 높이 변화로 잰 근사값 · 기준 없음(참고값)',
               status: rangeToStatus(m.stancePct, stanceRangeFor(m.cadence, m.gaitMode)) }} />
             <MetricCard metric={{ key:'steps', label:'총 스텝', displayValue:m.totalSteps, unit:'회',
               description:'측정 구간 누적' }} />
@@ -365,6 +365,16 @@ function GaugeRow({ name, value, unit, range, max }) {
 
 // [안전장치 2026-11-16] 리포트 데이터가 아직 없거나(null) 불러오기 실패한 상태로 열려도
 // 화면 전체가 죽지 않고 안내 문구를 보여준다. (훅 규칙 때문에 바깥 껍데기에서 먼저 걸러낸다)
+// [2026-12-01] 분당 걸음수 확인용 문구: 걸음 수 기준·주기 기준 값과 구간(초). 없으면 빈 문자열(구버전 리포트).
+export function cadenceCheckText(m) {
+  if (!m || (m.stepCountCadenceSpm == null && m.frequencyCadenceSpm == null)) return '';
+  const parts = [];
+  if (m.stepCountCadenceSpm != null) parts.push(`걸음수 기준 ${m.stepCountCadenceSpm}`);
+  if (m.frequencyCadenceSpm != null) parts.push(`주기 기준 ${m.frequencyCadenceSpm}`);
+  if (m.stepSpanSec != null) parts.push(`구간 ${m.stepSpanSec}초`);
+  return ` · 확인용: ${parts.join(' / ')}${m.cadenceSource === 'frequency' ? ' (주기 값 사용)' : ''}`;
+}
+
 export default function GaitReportDashboard(props) {
   if (!props?.report) return <UnifiedEmptyState onClose={props?.onClose}>리포트 데이터가 없습니다.</UnifiedEmptyState>;
   return <GaitReportDashboardInner {...props} />;
