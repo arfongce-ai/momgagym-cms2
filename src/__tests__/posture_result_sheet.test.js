@@ -114,7 +114,9 @@ describe('자세 리포트 화면 연결', () => {
 
   it('측정하지 않는 장기·신경·림프·악화 시뮬레이션 문구를 넣지 않는다', () => {
     expect(sheet).not.toMatch(/WORSENED|>악화|>장기<|>신경<|>림프</);
-    expect(sheet).toContain('추정 · 측정값 아님');
+    // [2026-12-01] 근육 경향 해부도는 MuscleBodyMap.jsx 로 분리됨(자세·보행 공용)
+    expect(read('ai-measure/menus/MuscleBodyMap.jsx')).toContain('추정 · 측정값 아님');
+    expect(sheet).toContain('MuscleBodyMap');
   });
 });
 

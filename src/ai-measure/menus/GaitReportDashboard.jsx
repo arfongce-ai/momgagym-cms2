@@ -12,6 +12,7 @@ import { aiStore } from '../../demoData';
 import ReportActions from '../../components/report/ReportActions';
 import { MetricCard, UnifiedReportCanvas, UnifiedReportHeader, UnifiedReportPage, UnifiedEmptyState } from '../../components/report/UnifiedReportPrimitives';
 import { rangeToStatus } from '../core/unifiedReport';
+import { extractKeyMetrics } from '../core/unifiedReport';
 import { cadenceRangeFor, stanceRangeFor, verticalOscRangeFor, resolveGaitMode, GAIT_MODE_LABEL } from '../core/gaitMode';
 import { buildSummaryData } from '../core/unifiedReport';
 import { GAIT_RANGES, normalizeGaitMetrics as normalizeMetrics, computeGaitScore as computeScore } from '../core/scoring';
@@ -23,6 +24,7 @@ import RunMechanicsCard from './RunMechanicsCard.jsx';
 import GaitPhaseGuideCard from './GaitPhaseGuideCard.jsx';
 // [측정 결과시트 공용화 2026-11-15] 점수 막대·먼저 볼 것·항목별 눈금(extractKeyMetrics 단일 소스)
 import QuickResultSheet from '../../components/report/QuickResultSheet.jsx';
+import MuscleBodyMap from './MuscleBodyMap.jsx';
 
 const rangeCenter = (r) => (r.good[0] + r.good[1]) / 2;
 
@@ -93,6 +95,7 @@ const statusText = (v, r) => {
 };
 function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, member, previousReport }) {
   const m = useMemo(() => normalizeMetrics(report), [report]);
+  const muscleItems = useMemo(() => gaitMuscleItems(report), [report]);
   const score = useMemo(() => computeScore(m, report?.orientation), [m, report?.orientation]);
   const [comment, setComment] = useState(report?.trainerComment || '');
   const [saved, setSaved] = useState(false);
@@ -162,7 +165,7 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
           compact
           member={resolvedMember}
         />
-        <QuickResultSheet report={report} reportType="gait" score={score} previousReport={previousReport} />
+        <QuickResultSheet report={report} reportType="gait" score={score} previousReport={previousReport} after={<MuscleBodyMap items={muscleItems} />} />
 
         {/* ── 본문: 4분할 ── */}
         <div className="grid gap-3">
@@ -373,6 +376,15 @@ export function cadenceCheckText(m) {
   if (m.frequencyCadenceSpm != null) parts.push(`주기 기준 ${m.frequencyCadenceSpm}`);
   if (m.stepSpanSec != null) parts.push(`구간 ${m.stepSpanSec}초`);
   return ` · 확인용: ${parts.join(' / ')}${m.cadenceSource === 'frequency' ? ' (주기 값 사용)' : ''}`;
+}
+
+// [2026-12-01] 근육 경향 해부도용 항목: 주의·위험으로 판정된 지표만 (status → level)
+export function gaitMuscleItems(report) {
+  let list = [];
+  try { list = extractKeyMetrics(report || {}, 'gait'); } catch { list = []; }
+  return list
+    .filter((x) => x && x.value != null && (x.status === 'risk' || x.status === 'caution'))
+    .map((x) => ({ key: x.key, label: x.label, value: x.value, unit: x.unit || '', side: null, level: x.status }));
 }
 
 export default function GaitReportDashboard(props) {
