@@ -17,6 +17,7 @@ import {
 } from '../core/postureResultSheet';
 import { zonesFromRange } from '../core/quickResultSheet';
 import QuickResultSheet from '../../components/report/QuickResultSheet.jsx';
+import PhotoFrame, { usePhotoAspect } from './PhotoFrame.jsx';
 
 const LM = POSE_LANDMARKS;
 
@@ -73,13 +74,18 @@ function visible(p) {
 }
 
 // aspect = 사진 가로/세로 비율. 사진이 있으면 실제 비율로 그려야 사진과 뼈대가 겹친다.
-function useFigure(landmarks, aspect = 1) {
+function useFigure(landmarks, aspect = 1, photoMode = false) {
   return useMemo(() => {
     const pts = landmarks.filter(visible);
     if (pts.length < 8) return null;
     const xs = pts.map((p) => p.x); const ys = pts.map((p) => p.y);
     const minX = Math.min(...xs); const maxX = Math.max(...xs);
     const minY = Math.min(...ys); const maxY = Math.max(...ys);
+    if (photoMode) {
+      // [사진 고정 2026-12-01] 사진 전체를 그대로 보여주므로 뼈대도 사진 전체 기준(0~1)으로 놓는다.
+      const W = 100; const H = 100 / aspect;
+      return { map: (p) => ({ x: p.x * W, y: p.y * H }), W, H, photo: null };
+    }
     const h = Math.max(1e-6, maxY - minY);
     const W = 100; const H = 160; const pad = 14;
     const s = (H - pad * 2) / h;
@@ -88,22 +94,7 @@ function useFigure(landmarks, aspect = 1) {
     // 사진 전체(정규화 0~1)를 같은 변환으로 놓을 위치
     const photo = { x: W / 2 - cx * s * aspect, y: pad - minY * s, w: s * aspect, h: s };
     return { map, W, H, photo };
-  }, [landmarks, aspect]);
-}
-
-// [스켈레톤+사진 2026-11-16] 촬영 사진의 가로/세로 비율 읽기
-function usePhotoAspect(url) {
-  const [aspect, setAspect] = useState(null);
-  useEffect(() => {
-    if (!url) { setAspect(null); return undefined; }
-    let alive = true;
-    const img = new Image();
-    img.onload = () => { if (alive && img.naturalWidth && img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight); };
-    img.onerror = () => { if (alive) setAspect(null); };
-    img.src = url;
-    return () => { alive = false; };
-  }, [url]);
-  return aspect;
+  }, [landmarks, aspect, photoMode]);
 }
 
 function Badge({ x, y, text, level, anchor = 'start' }) {
@@ -121,7 +112,7 @@ function Badge({ x, y, text, level, anchor = 'start' }) {
 function SkeletonFigure({ viewKey, label, landmarks, itemsByKey, photoUrl, showPhoto }) {
   const aspect = usePhotoAspect(showPhoto ? photoUrl : null);
   const withPhoto = !!(showPhoto && photoUrl && aspect);
-  const fig = useFigure(landmarks, withPhoto ? aspect : 1);
+  const fig = useFigure(landmarks, withPhoto ? aspect : 1, withPhoto);
   if (!fig) {
     return (
       <div className="flex aspect-[5/8] items-center justify-center rounded-lg bg-slate-50 text-[11px] text-slate-500 dark:bg-slate-950">
@@ -129,7 +120,7 @@ function SkeletonFigure({ viewKey, label, landmarks, itemsByKey, photoUrl, showP
       </div>
     );
   }
-  const { map, W, H, photo } = fig;
+  const { map, W, H } = fig;
   const P = (i) => (visible(landmarks[i]) ? map(landmarks[i]) : null);
   const isSide = viewKey === 'left' || viewKey === 'right';
   const la = P(LM.LEFT_ANKLE); const ra = P(LM.RIGHT_ANKLE);
@@ -157,32 +148,41 @@ function SkeletonFigure({ viewKey, label, landmarks, itemsByKey, photoUrl, showP
     if (shoulderItem && (shoulderItem.source || 'front') === viewKey) add('shoulder_height', rightMost(ls, rs), 'start');
     if (pelvisItem && (pelvisItem.source || 'front') === viewKey) add('pelvis_height', rightMost(lh, rh), 'start');
   }
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-950" role="img" aria-label={`${label} 스켈레톤${withPhoto ? ' (촬영 사진)' : ''}`}>
-      {withPhoto && (
-        <>
-          <image href={photoUrl} x={photo.x} y={photo.y} width={photo.w} height={photo.h} preserveAspectRatio="none" />
-          <rect x="0" y="0" width={W} height={H} fill="#000" fillOpacity="0.18" />
-        </>
-      )}
+  const overlay = (
+    <>
       {!withPhoto && [20, 40, 60, 80].map((x) => <line key={`v${x}`} x1={x} y1="0" x2={x} y2={H} stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeWidth="0.4" />)}
       {!withPhoto && [40, 80, 120].map((y) => <line key={`h${y}`} x1="0" y1={y} x2={W} y2={y} stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeWidth="0.4" />)}
       <line x1={plumbX} y1="4" x2={plumbX} y2={H - 4} stroke="#3b82f6" strokeWidth="0.8" strokeDasharray="2 2" />
       {!isSide && ls && rs && <line x1={ls.x} y1={ls.y} x2={rs.x} y2={rs.y} stroke="#3b82f6" strokeWidth="0.6" />}
       {!isSide && lh && rh && <line x1={lh.x} y1={lh.y} x2={rh.x} y2={rh.y} stroke="#3b82f6" strokeWidth="0.6" />}
-      <g stroke={withPhoto ? '#22d3ee' : 'currentColor'} className={withPhoto ? '' : 'text-slate-500 dark:text-slate-400'} strokeWidth={withPhoto ? 1.6 : 2.2} strokeLinecap="round">
+      <g stroke={withPhoto ? '#22d3ee' : 'currentColor'} className={withPhoto ? '' : 'text-slate-500 dark:text-slate-400'} strokeWidth={withPhoto ? 1.2 : 2.2} strokeLinecap="round">
         {BONES.map(([a, b]) => {
           const A = P(a); const B = P(b);
           return A && B ? <line key={`${a}-${b}`} x1={A.x} y1={A.y} x2={B.x} y2={B.y} /> : null;
         })}
-        {isSide && ear && (ls || rs) && <line x1={ear.x} y1={ear.y} x2={(ls || rs).x} y2={(ls || rs).y} strokeDasharray="1.5 1.5" strokeWidth="1.2" />}
+        {isSide && ear && (ls || rs) && <line x1={ear.x} y1={ear.y} x2={(ls || rs).x} y2={(ls || rs).y} strokeDasharray="1.5 1.5" strokeWidth="1" />}
       </g>
       {head && !withPhoto && <circle cx={head.x} cy={head.y - 2} r="7" fill="none" stroke="currentColor" className="text-slate-500 dark:text-slate-400" strokeWidth="1.8" />}
       {withPhoto && BONES.flat().filter((v, i, a) => a.indexOf(v) === i).map((i) => {
         const pt = P(i);
-        return pt ? <circle key={`j${i}`} cx={pt.x} cy={pt.y} r="1.6" fill="#fff" stroke="#0891b2" strokeWidth="0.6" /> : null;
+        return pt ? <circle key={`j${i}`} cx={pt.x} cy={pt.y} r="1.3" fill="#fff" stroke="#0891b2" strokeWidth="0.5" /> : null;
       })}
       {badges}
+    </>
+  );
+  if (withPhoto) {
+    // 사진 칸 고정(3:4) + 같은 크기의 안쪽 박스에 뼈대 — 4장을 나란히 놓아도 겹치지 않는다.
+    return (
+      <PhotoFrame url={photoUrl} aspect={aspect} label={`${label} 사진`}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full" style={{ overflow: 'hidden' }} role="img" aria-label={`${label} 스켈레톤 (촬영 사진)`}>
+          {overlay}
+        </svg>
+      </PhotoFrame>
+    );
+  }
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-950" role="img" aria-label={`${label} 스켈레톤`}>
+      {overlay}
     </svg>
   );
 }
