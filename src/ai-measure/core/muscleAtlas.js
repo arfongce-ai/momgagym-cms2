@@ -46,7 +46,7 @@ export const REGION_ATLAS = {
   head_neck: { tight: [1, 4, 41], weak: [38, 37] },
   shoulder_back: { tight: [12, 13], weak: [5, 14] },
   pelvis_spine: { tight: [40, 23], weak: [19, 44] },
-  foot_leg: { tight: [21, 34], weak: [18, 35] },
+  foot_leg: { tight: [21, 50], weak: [18, 49] },
 };
 
 /** 활성 부위 목록 → { tight:[no...], weak:[no...] } (중복 제거, 긴장 우선) */
