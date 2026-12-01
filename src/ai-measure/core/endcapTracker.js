@@ -213,6 +213,14 @@ export function createMultiTracker() {
     },
 
     isSeeded() { return points.length > 0; },
+    /** [2026-12-01] 색 추적이 엉뚱한 곳(천장 조명 등)으로 흘렀을 때, 학습색은 처음 탭한 색으로 되돌리고 위치만 옮긴다. */
+    relocate(nx, ny) {
+      if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+      points.forEach((p) => {
+        p.target = p.origColor; p.pos = { x: nx, y: ny }; p.prev = null; p.ema = { x: nx, y: ny }; p.alive = true;
+      });
+      this._rep = { x: nx, y: ny };
+    },
     pointCount() { return points.length; },
     activeCount() { return lastActive; },
 
