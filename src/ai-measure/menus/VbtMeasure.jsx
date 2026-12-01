@@ -6,7 +6,8 @@
 import { resolveBodyMetrics } from '../../services/bodyMetrics';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { usePoseEngine } from '../core/usePoseEngine';
-import { personHeightRatio, barbellPoint, pushTrailPoint } from '../core/barbell';
+import { personHeightRatio, bodyLengthRatio, barbellPoint, pushTrailPoint } from '../core/barbell';
+import { getFrameAspect } from '../core/geometry';
 import { velocityZone } from '../core/performance';
 import {
   detectPlatesFromVideo, suggestSidePlates, totalWeight,
@@ -130,7 +131,10 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     // 없어(위 주석 참고) raw/보정 분리 없이 여기서 한 번만 보정하면 된다.
     const lms = rotateLandmarksNormalized(rawLms, rotationDeg);
 
-    const ph = personHeightRatio(lms);
+    // 벤치(누운 자세)는 세로 차이가 아니라 코~발목 직선거리로 키 환산(수직이동 과대 방지).
+    const ph = exerciseTypeRef.current === 'bench_press'
+      ? (bodyLengthRatio(lms, getFrameAspect()) || personHeightRatio(lms))
+      : personHeightRatio(lms);
     if (ph) {
       // 원시값을 그대로 스케일에 쓰면, 코·발목 랜드마크가 한 프레임만 튀어도
       // (정면 오버헤드 동작에서 바가 머리 근처를 지날 때 흔함) cmPerRatio가
@@ -197,6 +201,11 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
         const cap = capRef.current;
         const sleevePt = cap.isSeeded() && _video ? cap.update(_video) : null;
         const pt = anchorRef.current.resolve({ sleeve: sleevePt, active: cap.activeCount() > 0, wrist: rawBar });
+        // 슬리브 색 추적이 손목에서 계속 벗어나 있으면(천장 조명 등으로 드리프트) 손목 기준 위치로 되돌린다.
+        if (pt?.rejected && anchorRef.current.rejectedStreak() >= 8) {
+          cap.relocate(pt.x, pt.y);
+          anchorRef.current.clearStreak();
+        }
         // 튄 점(랙·캐치 구간의 손목 순간이동)은 main 의 pushTrailPoint 게이트로 거른다
         if (pt && pushTrailPoint(trailGateRef.current, trailStateRef.current, pt, ts, { keepMs: 1000 })) {
           const sm = euroRef.current.filter(pt, ts);

@@ -45,11 +45,22 @@ export function createOneEuro({ minCutoff = 0.8, beta = 7, dCutoff = 1.0 } = {})
  * 추적이 끊기면 "손목 + 마지막 오프셋"으로 이어가 손목↔슬리브 사이 점프를 막는다.
  * 슬리브를 지정하지 않았으면(sleeve==null && 오프셋 없음) 손목을 그대로 쓴다.
  */
-export function createSleeveAnchor() {
+export function createSleeveAnchor({ maxDev = 0.12 } = {}) {
   let offset = null; // {x,y}
+  let streak = 0;    // 슬리브 추적이 손목 기준에서 연속으로 크게 벗어난 프레임 수
   return {
     resolve({ sleeve, active, wrist }) {
       if (sleeve && active) {
+        // [2026-12-01] 색 추적이 천장 조명·배경으로 흘러가면(슬리브와 비슷한 밝은 색) 궤적이 화면 밖으로 튄다.
+        // 손목+학습 오프셋 위치에서 maxDev(화면비율) 이상 벗어난 슬리브 점은 버리고 손목 기준으로 잇는다.
+        if (wrist && offset) {
+          const ex = wrist.x + offset.x, ey = wrist.y + offset.y;
+          if (Math.hypot(sleeve.x - ex, sleeve.y - ey) > maxDev) {
+            streak += 1;
+            return { x: ex, y: ey, source: 'wrist+offset', rejected: true };
+          }
+        }
+        streak = 0;
         if (wrist) {
           const o = { x: sleeve.x - wrist.x, y: sleeve.y - wrist.y };
           offset = offset ? { x: offset.x + (o.x - offset.x) * 0.1, y: offset.y + (o.y - offset.y) * 0.1 } : o;
@@ -62,7 +73,9 @@ export function createSleeveAnchor() {
       return null;
     },
     hasOffset() { return !!offset; },
-    reset() { offset = null; },
+    rejectedStreak() { return streak; },
+    clearStreak() { streak = 0; },
+    reset() { offset = null; streak = 0; },
   };
 }
 

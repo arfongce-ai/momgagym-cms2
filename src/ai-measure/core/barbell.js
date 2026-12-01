@@ -152,6 +152,21 @@ export function trimPathToRange(samples, startMs, endMs) {
 }
 
 /** 사람 화면상 신장(머리~발목 y폭, 0~1) */
+/**
+ * [2026-12-01] 누운 자세(벤치) 신체 길이 비율 — 코~발목 직선거리(프레임 높이 기준, 가로 보정).
+ * personHeightRatio 는 세로 차이만 써서 누우면 값이 작아져 cm 환산이 폭증한다(수직이동 100cm대 오류).
+ * 사람 신장 = 코~발목 길이로 근사하므로 같은 키 환산식(heightCm / ratio)에 그대로 쓴다.
+ */
+export function bodyLengthRatio(lms, aspect = 1) {
+  if (!lms) return null;
+  const top = lms[LM.NOSE] || lms[LM.LEFT_EAR] || lms[LM.RIGHT_EAR];
+  const ankles = [lms[LM.LEFT_ANKLE], lms[LM.RIGHT_ANKLE]].filter(Boolean);
+  if (!top || !ankles.length) return null;
+  const A = Number(aspect) > 0 ? Number(aspect) : 1;
+  const d = Math.max(...ankles.map(a => Math.hypot((a.x - top.x) * A, a.y - top.y)));
+  return d > 0 ? d : null;
+}
+
 export function personHeightRatio(lms) {
   if (!lms) return null;
   const top = lms[LM.NOSE] || lms[LM.LEFT_EAR] || lms[LM.RIGHT_EAR];
