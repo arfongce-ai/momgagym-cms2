@@ -979,3 +979,8 @@
 - `VbtMeasure.jsx`: 화면을 누르면 그 지점(슬리브)을 `createMultiTracker`로 추적, [슬리브 해제] 버튼. 미지정 시 기존 손목. 표시(화면·녹화) 전용 — `fusedRef.push(bar, ts)` 판정·속도는 손목 그대로.
 - 이전 결정(탭 색추적 제거, "현장에서 바벨 놓침") 때문에 판정에는 쓰지 않음. 가드 테스트 `barbell_tracking_plates`를 "표시 전용"으로 조정, `oly_lift_1124` 문자열 갱신.
 - 테스트 +5(`bar_trail_1128`). 기존 실패 `momi_voice.test.js:119` 외 통과, 빌드 통과. 실기기 미확인.
+## 2026-12-01 — 자세 리포트 사진·뼈대 위치 고정 + Before/After 레이아웃 (fix/posture-photo-frame-1201, Claude)
+- 증상: 스켈레톤 시트 4장 사진이 서로 겹침·뼈대 어긋남, Before&After 사진이 잘리고 뼈대가 엉뚱한 곳에 그려짐.
+- 원인: ① 시트는 사진을 뼈대 크기에 맞춰 확대(`<image>`가 viewBox 밖으로 넘침 → A4 캡처에서 겹침) ② Ghosting은 사진을 3:4 칸에 contain으로 넣고 뼈대는 사진 전체 기준 0~100으로 그려 비율이 다르면 어긋남.
+- 수정: `menus/PhotoFrame.jsx` 신규(고정 3:4 칸 + 사진 비율 그대로 맞춘 안쪽 박스, 뼈대는 같은 박스에). `PostureResultSheet.jsx` 사진 모드는 사진 전체 기준 좌표, `PostureReport.jsx` GhostingViewer를 [나란히/겹쳐보기]·Before 진하기 슬라이더·뼈대 켬/끔으로 개편. 사진 없는 뼈대만 보기는 기존 그대로.
+- 테스트 +2(`posture_photo_frame_1201`). 4136 통과, 빌드 통과. 실제 회원 사진 화면은 확인 못 함.

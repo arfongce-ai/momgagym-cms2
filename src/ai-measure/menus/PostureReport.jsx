@@ -28,6 +28,7 @@ import { scoreToStatus, buildSummaryData } from '../core/unifiedReport';
 // 결과(화면 표시)는 100% 동일하게 유지하는 순수 리팩터링.
 import { computeChangeRow, summarizeChanges, reportDateOnly } from '../core/measurementComparison';
 import ChangeSummaryPanel from '../../components/report/ChangeSummaryPanel.jsx';
+import PhotoFrame, { usePhotoAspect } from './PhotoFrame.jsx';
 // [자세 결과시트 UI 2026-11-15] motiphysio·exbody 결과지 구성을 참고한 상단 요약 영역.
 import PostureResultSheet from './PostureResultSheet.jsx';
 import { buildPostureSheetItems, overallSheetLevel } from '../core/postureResultSheet';
@@ -914,40 +915,93 @@ function GhostingViewer({
     setUploadedPreviousUrl(URL.createObjectURL(file));
   };
 
+  // [레이아웃 2026-12-01] 겹쳐보기 / 나란히 보기. 사진은 비율 그대로 3:4 고정 칸에 넣고
+  // 뼈대는 사진과 같은 크기의 박스에 그려 위치가 어긋나지 않는다.
+  const hasBefore = !!effectivePreviousImageUrl;
+  const [mode, setMode] = useState(hasBefore ? 'side' : 'overlay');
+  const [beforeOpacity, setBeforeOpacity] = useState(45);
+  const [showBones, setShowBones] = useState(true);
+  const currentAspect = usePhotoAspect(currentImageUrl);
+  const beforeAspect = usePhotoAspect(effectivePreviousImageUrl);
+  const view = hasBefore ? mode : 'overlay';
+  const tabCls = (on) => `rounded-md px-2 py-1 text-[11px] font-bold ${on ? 'bg-amber-400 text-slate-950' : 'border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`;
+
+  const renderSkeleton = (lm, { before = false } = {}) => (
+    showBones && lm ? (
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ overflow: 'hidden' }}>
+        <SkeletonLayer landmarks={lm} stroke={before ? '#7dd3fc' : '#34d399'} opacity={before ? 0.7 : 0.95} dashed={before} />
+      </svg>
+    ) : null
+  );
+
   return (
     <section className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
         <div>
-          <h2 className="text-sm font-black text-slate-900 dark:text-white">Before & After Ghosting</h2>
+          <h2 className="text-sm font-black text-slate-900 dark:text-white">Before & After</h2>
           <p className="text-xs text-slate-500">과거 스켈레톤은 점선, 현재 스켈레톤은 실선으로 표시됩니다.</p>
         </div>
-        <div className="flex items-center gap-3 text-xs font-bold text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-5 border-t-2 border-dashed border-sky-300" /> Before</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-5 border-t-2 border-emerald-300" /> Today</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+          {hasBefore && (
+            <>
+              <button type="button" className={tabCls(view === 'side')} onClick={() => setMode('side')}>나란히</button>
+              <button type="button" className={tabCls(view === 'overlay')} onClick={() => setMode('overlay')}>겹쳐보기</button>
+            </>
+          )}
+          <button type="button" className={tabCls(showBones)} onClick={() => setShowBones((v) => !v)}>뼈대 {showBones ? '켬' : '끔'}</button>
           <label className="cursor-pointer rounded-md border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:border-amber-500">
             📷 이전 사진 업로드
             <input type="file" accept="image/*" hidden onChange={(e) => handleUploadPrevious(e.target.files[0])} />
           </label>
         </div>
       </div>
-      <div className="relative aspect-[3/4] w-full bg-slate-50 dark:bg-slate-950">
-        {effectivePreviousImageUrl && (
-          <img src={effectivePreviousImageUrl} alt="" className="absolute inset-0 h-full w-full object-contain opacity-25" />
-        )}
-        {currentImageUrl && (
-          <img src={currentImageUrl} alt="" className="absolute inset-0 h-full w-full object-contain opacity-80" />
-        )}
-        {!currentImageUrl && !effectivePreviousImageUrl && (
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(148,163,184,0.08)_1px,transparent_1px),linear-gradient(0deg,rgba(148,163,184,0.08)_1px,transparent_1px)] bg-[size:32px_32px]" />
-        )}
-        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-          {normalizedPreviousLandmarks && <SkeletonLayer landmarks={normalizedPreviousLandmarks} stroke="#7dd3fc" opacity={0.38} dashed />}
-          {currentLandmarks && <SkeletonLayer landmarks={currentLandmarks} stroke="#34d399" opacity={0.95} />}
-          {cog?.available && (
-            <CoGLayer cog={cog} stroke={style.stroke} />
+
+      {view === 'side' ? (
+        <div className="grid grid-cols-2 gap-2 p-3">
+          <figure>
+            <PhotoFrame url={effectivePreviousImageUrl} aspect={beforeAspect} label="Before">
+              {renderSkeleton(previousLandmarks, { before: true })}
+            </PhotoFrame>
+            <figcaption className="mt-1 text-center text-[11px] font-bold text-sky-500">Before</figcaption>
+          </figure>
+          <figure>
+            <PhotoFrame url={currentImageUrl} aspect={currentAspect} label="Today">
+              {renderSkeleton(currentLandmarks)}
+              {showBones && cog?.available && (
+                <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ overflow: 'hidden' }}><CoGLayer cog={cog} stroke={style.stroke} /></svg>
+              )}
+            </PhotoFrame>
+            <figcaption className="mt-1 text-center text-[11px] font-bold text-emerald-500">Today</figcaption>
+          </figure>
+        </div>
+      ) : (
+        <div className="p-3">
+          <div className="mx-auto w-full max-w-[520px]">
+            <PhotoFrame url={currentImageUrl} aspect={currentAspect} opacity={0.85} label="Today">
+              {hasBefore && (
+                <img src={effectivePreviousImageUrl} alt="Before" className="absolute inset-0 h-full w-full" style={{ objectFit: 'contain', opacity: beforeOpacity / 100 }} />
+              )}
+              {!currentImageUrl && !hasBefore && (
+                <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(148,163,184,0.08)_1px,transparent_1px),linear-gradient(0deg,rgba(148,163,184,0.08)_1px,transparent_1px)] bg-[size:32px_32px]" />
+              )}
+              {showBones && (
+                <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ overflow: 'hidden' }}>
+                  {normalizedPreviousLandmarks && <SkeletonLayer landmarks={normalizedPreviousLandmarks} stroke="#7dd3fc" opacity={0.6} dashed />}
+                  {currentLandmarks && <SkeletonLayer landmarks={currentLandmarks} stroke="#34d399" opacity={0.95} />}
+                  {cog?.available && <CoGLayer cog={cog} stroke={style.stroke} />}
+                </svg>
+              )}
+            </PhotoFrame>
+          </div>
+          {hasBefore && (
+            <label className="mx-auto mt-2 flex max-w-[520px] items-center gap-2 text-[11px] font-bold text-slate-500">
+              Before 진하기
+              <input type="range" min="0" max="100" value={beforeOpacity} onChange={(e) => setBeforeOpacity(Number(e.target.value))} className="flex-1" />
+              {beforeOpacity}%
+            </label>
           )}
-        </svg>
-      </div>
+        </div>
+      )}
       {!previousImageUrl && !uploadedPreviousUrl && (
         <p className="px-4 py-2 text-[11px] text-slate-500">
           이전 측정 사진은 클라우드에 저장되지 않습니다 — 트레이너 폰/갤러리에 저장해둔 지난 측정 사진을 위 버튼으로 업로드하면 바로 비교할 수 있어요.
