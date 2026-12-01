@@ -76,3 +76,26 @@ describe('Perry 3장 기본 기능', () => {
     expect(JSON.stringify([m.GAIT_PERRY_UNITS, m.GAIT_PERRY_ROCKERS, m.GAIT_PERRY_SHOCK, m.GAIT_PERRY_STABILITY, m.GAIT_PERRY_ENERGY, m.GAIT_PERRY_SELECTIVE])).not.toMatch(/\bAI\b/);
   });
 });
+
+// ---- 관찰을 통한 보행분석 p.19~53 ----
+import * as REF_OBS from '../ai-measure/core/gaitTextbookRef';
+import { muscleById as obsMuscleById } from '../ai-measure/core/muscleAtlas';
+describe('관찰을 통한 보행분석 p.19~53', () => {
+  it('8단계 표가 GAIT_PHASES와 같은 키', () => {
+    expect(REF_OBS.GAIT_OBS_PHASE_TABLE.map((p) => p.key)).toEqual(REF_OBS.GAIT_PHASES.map((p) => p.key));
+  });
+  it('표의 근육 번호가 도감에 있다', () => {
+    REF_OBS.GAIT_OBS_PHASE_TABLE.forEach((p) => p.rows.forEach((r) => r.muscles.forEach((m) => [].concat(m.no).forEach((n) => expect(obsMuscleById(n)).toBeTruthy()))));
+  });
+  it('핵심 값', () => {
+    const g = (k, j) => REF_OBS.GAIT_OBS_PHASE_TABLE.find((p) => p.key === k).rows.find((r) => r.joint === j).value;
+    expect(g('ic', '고관절')).toBe('20° 굴곡');
+    expect(g('lr', '슬관절')).toBe('15° 굴곡');
+    expect(g('msw', '고관절')).toBe('25° 굴곡');
+    expect(g('isw', '슬관절')).toBe('60° 굴곡');
+    expect(REF_OBS.GAIT_OBS_SPEEDS).toHaveLength(7);
+  });
+  it('AI 문구 없음', () => {
+    expect(JSON.stringify([REF_OBS.GAIT_OBS_PHASE_TABLE, REF_OBS.GAIT_OBS_PARAMS, REF_OBS.GAIT_OBS_COG])).not.toMatch(/\bAI\b/);
+  });
+});

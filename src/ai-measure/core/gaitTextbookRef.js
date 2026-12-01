@@ -209,3 +209,103 @@ export const GAIT_PERRY_SELECTIVE = [
   { when: '말기유각기', desc: '엉덩·무릎은 신전근, 발목은 굴곡(배측굴곡)근이 함께 필요합니다(그림 3-37).' },
 ];
 export const GAIT_PERRY_UNREAD = '본문 단계별 근육 배정 일부(p.43~44), 정적 기립 힘측정판 수치(p.27), 속도별 근 활동 강도(p.28)는 사진이 흐려 담지 않았습니다.';
+
+// 관찰을 통한 보행분석 2판 제2장 p.19~53 — 책의 표 2.7~2.15와 본문에서 읽은 값. 눈으로 볼 때의 참고이며 판정 기준이 아니다.
+// 흐리게 찍힌 칸은 text 끝에 '(확인 필요)'로 표시했다. 근육 번호는 근육 도감(muscleAtlas) 번호.
+const OBS_M = {
+  ta: { name: '앞정강근(전경골근)', no: 48 }, tp: { name: '뒤정강근(후경골근)', no: 49 }, per: { name: '종아리근(비골근)', no: 50 },
+  sol: { name: '가자미근', no: 35 }, gas: { name: '비복근', no: 34 }, fl: { name: '발가락 굽힘근', no: 52 }, ext: { name: '발가락 폄근', no: 53 },
+  quad: { name: '대퇴사두근(대퇴직근 제외)', no: [26, 27] }, ham: { name: '슬괵근', no: 33 }, glut: { name: '대둔근(신근군)', no: 18 },
+  abd: { name: '중둔근(외전근)', no: 19 }, add: { name: '내전근', no: [29, 30, 31] }, flex: { name: '엉덩관절 굴근', no: [23, 24, 25] },
+};
+export const GAIT_OBS_PHASE_TABLE = [
+  { key: 'ic', name: '초기 닿기', pct: '0%', rows: [
+    { joint: '고관절', value: '20° 굴곡', act: '신근군 활동', muscles: [OBS_M.glut, OBS_M.ham] },
+    { joint: '슬관절', value: '5° 굴곡', act: '대퇴직근 이외의 대퇴사두근 활동', muscles: [OBS_M.quad] },
+    { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하·발가락', value: '중립위~약간 내반', act: '앞정강근·발가락 폄근 활동(확인 필요)', muscles: [OBS_M.ta, OBS_M.ext] },
+  ] },
+  { key: 'lr', name: '부하 반응기', pct: '0~12%', rows: [
+    { joint: '고관절', value: '20° 굴곡', act: '신근군·외전근군 활동', muscles: [OBS_M.glut, OBS_M.abd] },
+    { joint: '슬관절', value: '15° 굴곡', act: '대퇴직근 이외의 대퇴사두근 활동', muscles: [OBS_M.quad] },
+    { joint: '족관절', value: '5° 저굴', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하', value: '종골 5° 외반(회내의 원인)', act: '뒤정강근·앞정강근 활동', muscles: [OBS_M.tp, OBS_M.ta] },
+    { joint: '발가락', value: '중립위', act: '', muscles: [] },
+  ] },
+  { key: 'mst', name: '중간 입각기', pct: '12~31%', rows: [
+    { joint: '고관절', value: '중립위', act: '외전근 활동', muscles: [OBS_M.abd] },
+    { joint: '슬관절', value: '5° 굴곡', act: '대퇴사두근은 이 단계 초기에만 활동, 마지막에는 근활동 없음', muscles: [OBS_M.quad] },
+    { joint: '족관절', value: '5° 배굴', act: '저굴근군의 원심성 수축', muscles: [OBS_M.sol, OBS_M.gas] },
+    { joint: '거골하', value: '외반 감소', act: '내번근군(가자미근·뒤정강근·발가락 굽힘근) 활동, 측방 안정을 위해 종아리근 활동', muscles: [OBS_M.sol, OBS_M.tp, OBS_M.fl, OBS_M.per] },
+    { joint: '발가락', value: '중립위', act: '', muscles: [] },
+  ] },
+  { key: 'tst', name: '말기 입각기', pct: '31~50%', rows: [
+    { joint: '고관절', value: '20° 신전', act: '근활동 없음', muscles: [] },
+    { joint: '슬관절', value: '5° 굴곡', act: '근활동 없음', muscles: [] },
+    { joint: '족관절', value: '10° 배굴', act: '저굴근군 최대 활동(확인 필요)', muscles: [OBS_M.sol, OBS_M.gas] },
+    { joint: '거골하', value: '외번 2° 감소', act: '내번근군 최대 활동, 측방 안정을 위해 종아리근 활동(확인 필요)', muscles: [OBS_M.tp, OBS_M.fl, OBS_M.per] },
+    { joint: '발가락', value: '30° 신전', act: '발가락 굽힘근 활동', muscles: [OBS_M.fl] },
+  ] },
+  { key: 'psw', name: '전유각기', pct: '50~62%', rows: [
+    { joint: '고관절', value: '10° 신전(교재 표기 확인 필요)', act: '내전근 활동 시작', muscles: [OBS_M.add] },
+    { joint: '슬관절', value: '40° 굴곡', act: '근활동 없음(주로 수동적 굴곡)', muscles: [] },
+    { joint: '족관절', value: '15° 저굴', act: '저굴근은 잔존 활동만(확인 필요)', muscles: [OBS_M.gas, OBS_M.sol] },
+    { joint: '거골하', value: '중립위', act: '', muscles: [] },
+    { joint: '발가락', value: '60° 신전', act: '발가락 굽힘근은 단계 초에 잠깐 활동 후 휴지(확인 필요)', muscles: [OBS_M.fl] },
+  ] },
+  { key: 'isw', name: '초기 유각기', pct: '62~75%', rows: [
+    { joint: '고관절', value: '15° 굴곡', act: '굴근군 활동', muscles: [OBS_M.flex] },
+    { joint: '슬관절', value: '60° 굴곡', act: '굴근군(대퇴이두근 단두) 활동', muscles: [OBS_M.ham] },
+    { joint: '족관절', value: '5° 저굴', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하·발가락', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+  ] },
+  { key: 'msw', name: '중간 유각기', pct: '75~87%', rows: [
+    { joint: '고관절', value: '25° 굴곡', act: '단계 처음에 굴근군, 마지막에 슬괵근 활동', muscles: [OBS_M.flex, OBS_M.ham] },
+    { joint: '슬관절', value: '25° 굴곡', act: '단계 처음에만 대퇴이두근 단두 활동', muscles: [OBS_M.ham] },
+    { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하·발가락', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+  ] },
+  { key: 'tsw', name: '말기 유각기', pct: '87~100%', rows: [
+    { joint: '고관절', value: '20° 굴곡', act: '슬괵근 활동', muscles: [OBS_M.ham] },
+    { joint: '슬관절', value: '0~5° 굴곡(중립위까지 신전)', act: '대퇴사두근 활동', muscles: [OBS_M.quad] },
+    { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하', value: '중립위(약간 내반)', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '발가락', value: '0~25° 신전', act: '앞정강근 활동(확인 필요)', muscles: [OBS_M.ta] },
+  ] },
+];
+
+// 표 2.7 다양한 보행속도(p.18)
+export const GAIT_OBS_SPEEDS = [
+  { what: '발(신발)을 질질 끌듯 걷기', mpm: '약 30 m/분', kmh: '약 1.8 km/시' },
+  { what: '어슬렁거리기', mpm: '약 60 m/분', kmh: '' },
+  { what: '보통의 속도', mpm: '약 84 m/분', kmh: '약 5 km/시' },
+  { what: '부산하게 걷기·빠른 걸음', mpm: '약 100 m/분', kmh: '' },
+  { what: '조깅', mpm: '약 200 m/분', kmh: '약 12 km/시' },
+  { what: '구보(뛰어감)', mpm: '약 300 m/분', kmh: '' },
+  { what: '100 m 세계기록', mpm: '약 600 m/분', kmh: '약 36 km/시' },
+];
+
+// 보행 파라미터(p.19~23). 값은 책 서술이며 개인·속도에 따라 달라진다.
+export const GAIT_OBS_PARAMS = [
+  { name: '보폭(STEP)과 한걸음(STRIDE)', desc: '한걸음의 폭(stride)은 같은 발이 두 번 닿는 거리, 보폭(step)은 한 발이 닿고 반대 발이 닿는 거리. 한걸음 폭 = 보행한 거리 ÷ 소요된 보수 × 2' },
+  { name: '분당 보폭수(cadence)', desc: '1분 동안의 보수. 분당 보폭수 = 센 보수 × 60 ÷ 소요 시간(초). 표준은 약 120보/분이고 기본은 100~130보/분 정도로 성별·나이에 따라 폭넓게 변한다' },
+  { name: '보행속도', desc: '보행속도(m/초) = 거리(m) ÷ 시간(초), m/분 = m/초 × 60. 분당 보폭수 × 한걸음 폭 ÷ 2 로도 구한다' },
+  { name: '자유보행 속도', desc: '성인 평균 약 82~84 m/분(남성 약 86, 여성 약 77). 자유보행 속도가 60 m/분 이하면 고도의 보행 장애 가능성(Kirtley 1998)' },
+  { name: '측정 방법', desc: '10 m 보행로 중 가속·감속을 빼고 가운데 구간(5~6 m)을 스톱워치로 재며, 분당 보폭수는 10초 이상 걸음을 센다' },
+];
+export const GAIT_OBS_AGE = [
+  { who: '어린이', desc: '생후 12~15개월에 걷기 시작. 다리가 짧아 분당 보폭수가 높다(1세 약 170 → 7세 약 140 보/분, 확인 필요). 신장 약 0.6 m 어린이의 한걸음 폭도 약 0.6 m, 보행속도 약 0.6 m/초' },
+  { who: '고령자', desc: '보행 변화는 60~70세 무렵 시작. 한걸음 폭이 짧아지고 분당 보폭수가 증가하며 보행간격이 좁아진다. 나이 자체와 관절 변형·근력 저하 등이 함께 작용' },
+  { who: '달리기', desc: '입각기 비율이 줄고 양다리 지지가 없어 보행주기가 짧아지며, 걷기와 달리 두 다리가 모두 공중에 뜨는 시기가 생긴다' },
+];
+
+// 패신저(HAT) 움직임·보행의 결정요인(p.24~42)
+export const GAIT_OBS_COG = [
+  { name: '패신저(HAT)', desc: '머리·팔·몸통. 체중의 약 70%이고 중력중심은 제10흉추 앞에 있다. 이동 단위(로코모터)는 나머지 약 30%' },
+  { name: 'HAT의 상하 움직임', desc: '1보행주기에 상하 움직임이 2번(사인 곡선). 평균 약 2.5 cm, 중간 입각기에 가장 높고 부하 반응기·반대 부하 반응기에 가장 낮다' },
+  { name: 'HAT의 좌우 움직임', desc: '1보행주기에 좌우로 한 번 움직이며 평균 약 4.5 cm. 한쪽 다리 지지기에 그 다리 쪽으로 가장 치우친다' },
+  { name: '충격 흡수 3가지', desc: '발목(발바닥 굴림, 앞정강근)·무릎(대퇴사두근 굴곡 제어)·고관절(반대측 골반 약 4° 하강, 외전근)이 닿을 때의 충격을 나눠 받는다' },
+  { name: '보행의 결정요인 6가지', desc: '반대측 골반 측방경사(약 4°) · 수평면 골반 회전(한쪽 약 5°, 전체 약 10°) · 골반의 측방 이동과 무릎의 생리적 외반 · 발목과 무릎의 협동운동 · 입각기 무릎 굴곡(약 15°) · 말기 입각기 발의 움직임(마지막 두 항목 확인 필요)' },
+  { name: '중력중심 동요', desc: '결정요인이 없으면 상하 약 9.5 cm·좌우 약 8 cm 움직이지만, 6가지가 조합되면 상하 약 2.3 cm·좌우 약 4.6 cm로 줄어 에너지 소비가 크게 준다(확인 필요)' },
+];
+export const GAIT_OBS_UNREAD = '관찰을 통한 보행분석 p.19~53: HAT 측방 속도(cm/초), 지면반발력 위치(p.29), 체중 부하·충격 흡수 그림 설명 일부는 담지 않았고, 흐리게 읽힌 칸은 \'확인 필요\'로 표시했습니다.';
