@@ -223,7 +223,7 @@ export const GAIT_OBS_PHASE_TABLE = [
     { joint: '고관절', value: '20° 굴곡', act: '신근군 활동', muscles: [OBS_M.glut, OBS_M.ham] },
     { joint: '슬관절', value: '5° 굴곡', act: '대퇴직근 이외의 대퇴사두근 활동', muscles: [OBS_M.quad] },
     { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '거골하·발가락', value: '중립위~약간 내반', act: '앞정강근·발가락 폄근 활동(확인 필요)', muscles: [OBS_M.ta, OBS_M.ext] },
+    { joint: '거골하·발가락', value: '중립위~약간 내반', act: '앞정강근·장지신근·장무지신근 활동', muscles: [OBS_M.ta, OBS_M.ext] },
   ] },
   { key: 'lr', name: '부하 반응기', pct: '0~12%', rows: [
     { joint: '고관절', value: '20° 굴곡', act: '신근군·외전근군 활동', muscles: [OBS_M.glut, OBS_M.abd] },
@@ -242,22 +242,22 @@ export const GAIT_OBS_PHASE_TABLE = [
   { key: 'tst', name: '말기 입각기', pct: '31~50%', rows: [
     { joint: '고관절', value: '20° 신전', act: '근활동 없음', muscles: [] },
     { joint: '슬관절', value: '5° 굴곡', act: '근활동 없음', muscles: [] },
-    { joint: '족관절', value: '10° 배굴', act: '저굴근군 최대 활동(확인 필요)', muscles: [OBS_M.sol, OBS_M.gas] },
-    { joint: '거골하', value: '외번 2° 감소', act: '내번근군 최대 활동, 측방 안정을 위해 종아리근 활동(확인 필요)', muscles: [OBS_M.tp, OBS_M.fl, OBS_M.per] },
-    { joint: '발가락', value: '30° 신전', act: '발가락 굽힘근 활동', muscles: [OBS_M.fl] },
+    { joint: '족관절', value: '10° 배굴 · 외반 2°로 감소', act: '저굴근군 최대 활동', muscles: [OBS_M.sol, OBS_M.gas] },
+    { joint: '거골하', value: '', act: '내번근군 최대 활동(가자미근·뒤정강근·발가락 굽힘근), 측방 안정을 위해 종아리근 활동', muscles: [OBS_M.sol, OBS_M.tp, OBS_M.fl, OBS_M.per] },
+    { joint: '발가락', value: '30° 신전', act: '장무지굴근·장지굴근 활동', muscles: [OBS_M.fl] },
   ] },
   { key: 'psw', name: '전유각기', pct: '50~62%', rows: [
-    { joint: '고관절', value: '10° 신전(교재 표기 확인 필요)', act: '내전근 활동 시작', muscles: [OBS_M.add] },
-    { joint: '슬관절', value: '40° 굴곡', act: '근활동 없음(주로 수동적 굴곡)', muscles: [] },
-    { joint: '족관절', value: '15° 저굴', act: '저굴근은 잔존 활동만(확인 필요)', muscles: [OBS_M.gas, OBS_M.sol] },
+    { joint: '고관절', value: '10° 신전(표 표기 "관찰 가능한 신전")', act: '내전근군 활동 시작', muscles: [OBS_M.add] },
+    { joint: '슬관절', value: '40° 굴곡', act: '근활동 없음(본문: 수동적 굴곡). 표 슬관절 칸에 "15° 굴곡"도 인쇄됨 — 족관절 저굴 값일 수 있어 책 배치 확인 필요', muscles: [] },
+    { joint: '족관절', value: '저굴(본문 "족관절 저굴")', act: '저굴근군은 잔존 활동만 하고, 단계 시작 직후에는 근활동 휴지', muscles: [OBS_M.gas, OBS_M.sol] },
     { joint: '거골하', value: '중립위', act: '', muscles: [] },
-    { joint: '발가락', value: '60° 신전', act: '발가락 굽힘근은 단계 초에 잠깐 활동 후 휴지(확인 필요)', muscles: [OBS_M.fl] },
+    { joint: '발가락', value: '60° 신전(표에서는 거골하 칸 아래 인쇄)', act: '장무지굴근·장지굴근은 단계 처음에 잔존 활동, 시작 직후 휴지', muscles: [OBS_M.fl] },
   ] },
   { key: 'isw', name: '초기 유각기', pct: '62~75%', rows: [
     { joint: '고관절', value: '15° 굴곡', act: '굴근군 활동', muscles: [OBS_M.flex] },
     { joint: '슬관절', value: '60° 굴곡', act: '굴근군(대퇴이두근 단두) 활동', muscles: [OBS_M.ham] },
-    { joint: '족관절', value: '5° 저굴', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '거골하·발가락', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
+    { joint: '족관절', value: '5° 굴곡(표 표기, 본문은 저굴 위치)', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
+    { joint: '거골하·발가락', value: '중립위', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
   ] },
   { key: 'msw', name: '중간 유각기', pct: '75~87%', rows: [
     { joint: '고관절', value: '25° 굴곡', act: '단계 처음에 굴근군, 마지막에 슬괵근 활동', muscles: [OBS_M.flex, OBS_M.ham] },
@@ -270,7 +270,7 @@ export const GAIT_OBS_PHASE_TABLE = [
     { joint: '슬관절', value: '0~5° 굴곡(중립위까지 신전)', act: '대퇴사두근 활동', muscles: [OBS_M.quad] },
     { joint: '족관절', value: '중립위', act: '앞정강근 활동', muscles: [OBS_M.ta] },
     { joint: '거골하', value: '중립위(약간 내반)', act: '앞정강근 활동', muscles: [OBS_M.ta] },
-    { joint: '발가락', value: '0~25° 신전', act: '앞정강근 활동(확인 필요)', muscles: [OBS_M.ta] },
+    { joint: '발가락', value: '0~25° 신전', act: '앞정강근군 활동', muscles: [OBS_M.ta] },
   ] },
 ];
 
@@ -294,7 +294,7 @@ export const GAIT_OBS_PARAMS = [
   { name: '측정 방법', desc: '10 m 보행로 중 가속·감속을 빼고 가운데 구간(5~6 m)을 스톱워치로 재며, 분당 보폭수는 10초 이상 걸음을 센다' },
 ];
 export const GAIT_OBS_AGE = [
-  { who: '어린이', desc: '생후 12~15개월에 걷기 시작. 다리가 짧아 분당 보폭수가 높다(1세 약 170 → 7세 약 140 보/분, 확인 필요). 신장 약 0.6 m 어린이의 한걸음 폭도 약 0.6 m, 보행속도 약 0.6 m/초' },
+  { who: '어린이', desc: '생후 12~15개월에 걷기 시작. 다리가 짧아 분당 보폭수가 높다(1세 약 170 → 7세 약 140 보/분). 한걸음 폭은 거의 신장과 같아 신장 약 0.6 m 어린이는 한걸음 폭 약 0.6 m, 보행속도 약 0.6 m/초. 초기 닿기는 발바닥 전체나 전족부로 하고 팔 흔들기가 없으며, 7세쯤 고관절·무릎 굴곡각이 어른에 가까워지고 16~18세 무렵 보행 파라미터가 안정된다' },
   { who: '고령자', desc: '보행 변화는 60~70세 무렵 시작. 한걸음 폭이 짧아지고 분당 보폭수가 증가하며 보행간격이 좁아진다. 나이 자체와 관절 변형·근력 저하 등이 함께 작용' },
   { who: '달리기', desc: '입각기 비율이 줄고 양다리 지지가 없어 보행주기가 짧아지며, 걷기와 달리 두 다리가 모두 공중에 뜨는 시기가 생긴다' },
 ];
@@ -305,7 +305,8 @@ export const GAIT_OBS_COG = [
   { name: 'HAT의 상하 움직임', desc: '1보행주기에 상하 움직임이 2번(사인 곡선). 평균 약 2.5 cm, 중간 입각기에 가장 높고 부하 반응기·반대 부하 반응기에 가장 낮다' },
   { name: 'HAT의 좌우 움직임', desc: '1보행주기에 좌우로 한 번 움직이며 평균 약 4.5 cm. 한쪽 다리 지지기에 그 다리 쪽으로 가장 치우친다' },
   { name: '충격 흡수 3가지', desc: '발목(발바닥 굴림, 앞정강근)·무릎(대퇴사두근 굴곡 제어)·고관절(반대측 골반 약 4° 하강, 외전근)이 닿을 때의 충격을 나눠 받는다' },
-  { name: '보행의 결정요인 6가지', desc: '반대측 골반 측방경사(약 4°) · 수평면 골반 회전(한쪽 약 5°, 전체 약 10°) · 골반의 측방 이동과 무릎의 생리적 외반 · 발목과 무릎의 협동운동 · 입각기 무릎 굴곡(약 15°) · 말기 입각기 발의 움직임(마지막 두 항목 확인 필요)' },
-  { name: '중력중심 동요', desc: '결정요인이 없으면 상하 약 9.5 cm·좌우 약 8 cm 움직이지만, 6가지가 조합되면 상하 약 2.3 cm·좌우 약 4.6 cm로 줄어 에너지 소비가 크게 준다(확인 필요)' },
+  { name: '보행의 결정요인 6가지', desc: '① 반대측 골반의 측방경사(유각측으로 4~7°) ② 수평면 골반 회전(전체 약 10°: 말기 입각기에 후방 5°, 유각에 따라 전방 5°) ③ 골반의 측방 이동과 무릎의 생리적 외반 ④ 발목과 무릎의 협동운동 ⑤ 중간 입각기의 제어된 발의 배굴 ⑥ 말기 입각기의 발꿈치 들고 걷기와 초기 닿기의 발꿈치 닿기(Saunders 1953). 앞 3개는 골반 움직임과 이어져 수동적으로 일어나고, 4~6은 다리 운동 패턴과 이어진다. 한쪽 다리 지지기에 골반이 4° 전경하는 것도 중력중심 상승을 줄인다' },
+  { name: '결정요인의 효과', desc: '중력중심의 상승·하강·좌우 동요를 줄이고 방향전환을 원활하게 한다. 일부 논문(Gard/Childress 1997)은 입각기 골반 측방경사와 무릎 굴곡이 에너지 소비에는 별로 기여하지 않을 수 있다고 보고했으나, 책은 Saunders 개념이 진단·보행 효율 개선에 여전히 유효하다고 적었다' },
+  { name: '중력중심 동요', desc: '결정요인이 없으면 고관절 상하 동요 약 9.5 cm·신체 좌우 동요 약 8 cm이지만, 6가지가 조합되면 상하 약 2.3 cm·좌우 약 4.6 cm로 줄고(그림 2.26) 수평·수직 동요가 약 50% 이하로 억제되어 에너지 소비가 크게 준다' },
 ];
-export const GAIT_OBS_UNREAD = '관찰을 통한 보행분석 p.19~53: HAT 측방 속도(cm/초), 지면반발력 위치(p.29), 체중 부하·충격 흡수 그림 설명 일부는 담지 않았고, 흐리게 읽힌 칸은 \'확인 필요\'로 표시했습니다.';
+export const GAIT_OBS_UNREAD = '관찰을 통한 보행분석 p.19~53: HAT 측방 속도(cm/초), 지면반발력 위치(p.29)는 담지 않았습니다. 표 2.12(전유각기)는 책 표의 칸 배치가 어색한 두 값(15° 굴곡, 60° 신전)을 인쇄된 대로 적었습니다.';

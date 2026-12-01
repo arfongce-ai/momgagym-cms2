@@ -122,7 +122,7 @@ export default function GaitPhaseGuideCard() {
             <div key={ph.key} className="mt-1">
               <p><b>{ph.name}</b> <span className="text-slate-500">({ph.pct})</span></p>
               <ul className="space-y-0.5">
-                {ph.rows.map((r) => <li key={r.joint}>{r.joint} — {r.value}{r.act ? ` · ${r.act}` : ''} <MuscleChips items={r.muscles} onOpen={setAtlasNo} /></li>)}
+                {ph.rows.map((r) => <li key={r.joint}>{r.joint} —{r.value ? ` ${r.value}` : ''}{r.act ? ` · ${r.act}` : ''} <MuscleChips items={r.muscles} onOpen={setAtlasNo} /></li>)}
               </ul>
             </div>
           ))}
