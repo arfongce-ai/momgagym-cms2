@@ -127,3 +127,17 @@ describe('휘틀 p.52~66', () => {
     expect(JSON.stringify([REF_WH.GAIT_WHITTLE_GRF, REF_WH.GAIT_WHITTLE_ENERGY, REF_WH.GAIT_WHITTLE_AGE])).not.toMatch(/\bAI\b/);
   });
 });
+
+// ---- 달리기의 과학 ----
+import * as REF_NAP from '../ai-measure/core/gaitTextbookRef';
+import { muscleById as napMuscleById } from '../ai-measure/core/muscleAtlas';
+describe('달리기의 과학', () => {
+  it('4개 단계, 수축 3종, 도감 근육 번호', () => {
+    expect(REF_NAP.GAIT_NAP_PHASES).toHaveLength(4);
+    expect(REF_NAP.GAIT_NAP_CONTRACTION).toHaveLength(3);
+    REF_NAP.GAIT_NAP_MUSCLES.forEach((x) => x.muscles.forEach((m) => [].concat(m.no).forEach((n) => expect(napMuscleById(n)).toBeTruthy())));
+  });
+  it('AI 문구 없음', () => {
+    expect(JSON.stringify([REF_NAP.GAIT_NAP_CYCLE, REF_NAP.GAIT_NAP_PHASES, REF_NAP.GAIT_NAP_MOMENT, REF_NAP.GAIT_NAP_GRF])).not.toMatch(/\bAI\b/);
+  });
+});
