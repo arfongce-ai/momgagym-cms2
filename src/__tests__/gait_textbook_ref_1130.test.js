@@ -102,6 +102,19 @@ describe('관찰을 통한 보행분석 p.19~53', () => {
   });
 });
 
+// ---- Perry 18장 달리기 ----
+import * as REF_RUN from '../ai-measure/core/gaitTextbookRef';
+import { muscleById as runMuscleById } from '../ai-measure/core/muscleAtlas';
+describe('Perry 18장 달리기', () => {
+  it('4개 시기와 도감 근육 번호', () => {
+    expect(REF_RUN.GAIT_RUN_PHASES).toHaveLength(4);
+    REF_RUN.GAIT_RUN_MUSCLES.forEach((x) => x.muscles.forEach((m) => [].concat(m.no).forEach((n) => expect(runMuscleById(n)).toBeTruthy())));
+  });
+  it('AI 문구 없음', () => {
+    expect(JSON.stringify([REF_RUN.GAIT_RUN_MOTION, REF_RUN.GAIT_RUN_MUSCLES, REF_RUN.GAIT_RUN_CLINICAL])).not.toMatch(/\bAI\b/);
+  });
+});
+
 // ---- 휘틀 p.52~66 ----
 import * as REF_WH from '../ai-measure/core/gaitTextbookRef';
 describe('휘틀 p.52~66', () => {
