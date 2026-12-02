@@ -217,7 +217,7 @@ describe('crossMeasureContext', () => {
       },
       closed: {
         left: { trial1: { valid: true, holdTimeMs: 15000 } },
-        right: { trial1: { valid: true, balanceLoss: true, holdTimeMs: 2000 } },
+        right: { trial1: { valid: true, balanceLoss: true, holdTimeMs: 1000 } },
       },
     });
     const focus = buildProblemFocus('stance', stanceReport);

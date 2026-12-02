@@ -35,9 +35,9 @@ import { capScoreByStatus } from './scoreCap';
 
 export const SLST_TUNING = {
   // ── 목표/최소 유지 시간(ms) ──
-  targetHoldMs: 30000,          // 목표 유지시간(일반 성인 기준, 참고치)
+  targetHoldMs: 45000,          // 정상 기준(45초 상한 검사, 대표님 지정 2026-12-02)
   minAcceptableHoldMs: 10000,   // 이보다 짧으면 즉시확정 실패(테스트 자체가 무의미)
-  cautionHoldMs: 20000,         // 최소는 넘겼지만 목표에는 못 미친 경계 구간 기준선
+  cautionHoldMs: 24300,         // 이보다 짧으면 주의(양호 하한)
 
   // ── 골반 기울기(Trendelenburg pattern, deg) ──
   pelvicTiltCautionDeg: 5,
@@ -86,8 +86,8 @@ function closedThresholdsForAge(ageYears) {
   const meanS = row ? row.mean : SLST_CLOSED_ALL_AGES_MEAN_S;
   return {
     targetMs: Math.round(meanS * 1000),
-    cautionMs: Math.round((meanS * 1000 * 2) / 3),
-    minMs: Math.round((meanS * 1000) / 3),
+    cautionMs: Math.round((meanS * 1000 * 24.3) / 45),
+    minMs: Math.round((meanS * 1000 * 10) / 45),
     ageGroup: row ? row.label : '전체 평균',
     referenceMeanS: meanS,
     eyes: 'closed',
@@ -106,7 +106,8 @@ export function holdThresholdsForAge(ageYears, { eyes = 'open' } = {}) {
   const age = Number(ageYears);
   if (!Number.isFinite(age) || age < 18) return base;
   const row = SLST_AGE_REFERENCE_MEAN_S.find((r) => age <= r.maxAge);
-  const ratio = Math.min(1, row.mean / (SLST_TUNING.targetHoldMs / 1000));
+  // 평균이 40초 이상(45초 상한에 가까운 젊은·중년층)은 기준을 낮추지 않고 45초 그대로 쓴다.
+  const ratio = row.mean >= 40 ? 1 : Math.min(1, row.mean / (SLST_TUNING.targetHoldMs / 1000));
   if (ratio >= 1) return { ...base, ageGroup: row.label, referenceMeanS: row.mean };
   return {
     targetMs: Math.round(SLST_TUNING.targetHoldMs * ratio),
@@ -122,14 +123,31 @@ const STATUS_RANK = { normal: 0, caution: 1, risk: 2, unknown: 3 };
 // 재현성확정된 소프트 플래그가 어떤 등급으로 확정되는지 명시적으로 정의.
 // (플래그 이름 규칙에 암묵적으로 의존하지 않도록 - 새 플래그 추가 시 여기 함께 추가)
 const FLAG_SEVERITY = {
-  early_end_balance_loss: 'caution',
-  early_end_step_out: 'caution',
   hold_time_borderline: 'caution',
   pelvic_tilt_borderline: 'caution',
   pelvic_tilt_high: 'risk',
   knee_valgus_borderline: 'caution',
   knee_valgus_high: 'risk',
 };
+
+// [2026-12-02] 유지시간 등급(대표님 지정, 눈뜨고 45초 기준 · 눈감고/연령별은 목표 대비 같은 비율).
+//  정상 45~ / 안전 34~45 / 양호 24.3~34 / 주의 16.7~24.3 / 경계 10~16.7 / 심각 5~10 / 재평가 ~5초
+export const STANCE_STAGE_KO = { normal: '정상', safe: '안전', good: '양호', attention: '주의', watch: '경계', severe: '심각', reassess: '재평가 필요함' };
+export const STANCE_STAGE_SCORE = { normal: 100, safe: 90, good: 80, attention: 70, watch: 60, severe: 40, reassess: 20 };
+const STAGE_ORDER = ['normal', 'safe', 'good', 'attention', 'watch', 'severe', 'reassess']; // 앞쪽이 좋음
+const STAGE_BOUNDS_S = [['reassess', 5], ['severe', 10], ['watch', 16.7], ['attention', 24.3], ['good', 34]];
+export function holdStage(holdMs, th) {
+  const r = (holdMs ?? 0) / th.targetMs * 45; // 45초 기준 환산 초
+  for (const [name, upper] of STAGE_BOUNDS_S) if (r < upper) return name;
+  return r < 45 ? 'safe' : 'normal';
+}
+export const earlyEndStage = holdStage;
+// 최소 유지 시간(심각 하한)의 절반 미만 = 재평가 필요함
+export function needsReassess(holdMs, th) {
+  return holdStage(holdMs, th) === 'reassess';
+}
+const stageStatus = (st) => (st === 'severe' || st === 'reassess' ? 'risk' : st === 'attention' || st === 'watch' ? 'caution' : 'normal');
+const worseStage = (a, b) => (!a ? b : !b ? a : STAGE_ORDER.indexOf(b) > STAGE_ORDER.indexOf(a) ? b : a);
 
 function worse(a, b) {
   return (STATUS_RANK[b] ?? 0) > (STATUS_RANK[a] ?? 0) ? b : a;
@@ -169,13 +187,8 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
   //   · 최소~목표 사이에 발닿음/휘청임      → 주의(조기 종료로 기록, 재현 여부와 무관하게 확정)
   //   · 목표 이상                           → 정상(검사의 정상적인 끝)
   const holdMs = trial.holdTimeMs ?? 0;
-  const earlyFlags = [];
-  if (trial.balanceLoss && !reachedTarget) {
-    if (holdMs < th.minMs) immediateReasons.push('balance_loss'); else earlyFlags.push('early_end_balance_loss');
-  }
-  if (trial.stepOut && !reachedTarget) {
-    if (holdMs < th.minMs) immediateReasons.push('step_out'); else earlyFlags.push('early_end_step_out');
-  }
+  if (trial.balanceLoss && !reachedTarget && holdMs < th.minMs) immediateReasons.push('balance_loss');
+  if (trial.stepOut && !reachedTarget && holdMs < th.minMs) immediateReasons.push('step_out');
   if (holdMs < th.minMs) immediateReasons.push('hold_time_insufficient');
 
   const base = {
@@ -185,13 +198,12 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
   };
 
   if (immediateReasons.length) {
-    return { valid: true, status: 'risk', immediateFail: true, immediateReasons, softFlags: [], ...base };
+    return { valid: true, status: 'risk', immediateFail: true, immediateReasons, softFlags: [], reassess: needsReassess(holdMs, th), stage: holdStage(holdMs, th), ...base };
   }
 
   // ── 2) 재현성확정 대상: 경계성 소프트 신호 수집(이 시행 자체는 RISK가 아님) ──
   let status = 'normal';
-  const softFlags = [...earlyFlags];
-  if (earlyFlags.length) status = worse(status, 'caution');
+  const softFlags = [];
 
   if ((trial.holdTimeMs ?? 0) < th.cautionMs) {
     softFlags.push('hold_time_borderline');
@@ -206,7 +218,7 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
     else if (trial.kneeValgusDeg >= SLST_TUNING.kneeValgusCautionDeg) { softFlags.push('knee_valgus_borderline'); status = worse(status, 'caution'); }
   }
 
-  return { valid: true, status, immediateFail: false, softFlags, ...base };
+  return { valid: true, status, immediateFail: false, softFlags, stage: holdStage(holdMs, th), ...base };
 }
 
 /**
@@ -223,7 +235,9 @@ function combineLegTrials(trial1, trial2, th) {
 
   if (t1.immediateFail || t2.immediateFail) {
     const failed = t1.immediateFail ? t1 : t2;
-    return { status: 'risk', confirmed: true, basis: 'immediate', immediateReasons: failed.immediateReasons, trials: [t1, t2] };
+    const reassess = [t1, t2].filter((t) => t.immediateFail).every((t) => t.reassess);
+    const stage = [t1, t2].filter((t) => t.valid).reduce((acc, t) => worseStage(acc, t.stage), null);
+    return { status: 'risk', confirmed: true, basis: 'immediate', immediateReasons: failed.immediateReasons, reassess, stage, trials: [t1, t2] };
   }
 
   if (!t1.valid && !t2.valid) {
@@ -231,7 +245,7 @@ function combineLegTrials(trial1, trial2, th) {
   }
   if (t1.valid !== t2.valid) {
     const only = t1.valid ? t1 : t2;
-    return { status: only.status, confirmed: false, basis: 'single_trial_only', needsRetest: only.status !== 'normal', trials: [t1, t2] };
+    return { status: only.status, confirmed: false, basis: 'single_trial_only', needsRetest: only.status !== 'normal', stage: only.stage || null, trials: [t1, t2] };
   }
 
   // 조기 종료(발닿음·휘청임)는 명백한 사건이라 한 번만 나와도 확정(재현성 확인 대상 아님)
@@ -243,7 +257,8 @@ function combineLegTrials(trial1, trial2, th) {
   let status = 'normal';
   repeated.forEach((f) => { status = worse(status, FLAG_SEVERITY[f] || 'caution'); });
 
-  return { status, confirmed: true, basis: 'reproducibility', repeatedFlags: repeated, unconfirmedFlags: unconfirmed, trials: [t1, t2] };
+  const stage = [t1, t2].reduce((acc, t) => worseStage(acc, t.stage), null);
+  return { status, confirmed: true, basis: 'reproducibility', repeatedFlags: repeated, unconfirmedFlags: unconfirmed, stage, trials: [t1, t2] };
 }
 
 /**
@@ -377,7 +392,8 @@ export function computeStanceScore(report) {
     if (!cond?.valid) return;
     [cond.left, cond.right].forEach((leg) => {
       if (!leg || leg.status === 'unknown') return;
-      scores.push(leg.status === 'normal' ? 100 : leg.status === 'risk' ? 35 : 65);
+      const cap = leg.status === 'normal' ? 100 : leg.status === 'risk' ? 40 : 70;
+      scores.push(Math.min(cap, (leg.stage && STANCE_STAGE_SCORE[leg.stage]) ?? cap));
     });
   });
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
@@ -388,7 +404,7 @@ export function computeStanceScore(report) {
 const REASON_KO = {
   balance_loss: '버티는 중 몸이 크게 휘청이거나 몸이 돌아감',
   step_out: '들었던 발이 중간에 바닥에 닿음',
-  hold_time_insufficient: '유지 시간이 최소 기준보다 짧음',
+  hold_time_insufficient: '유지 시간이 최소 기준보다 짧음(기록은 저장됨)',
   early_end_step_out: '목표 시간 전에 들었던 발이 바닥에 닿음(조기 종료)',
   early_end_balance_loss: '목표 시간 전에 몸이 크게 휘청이거나 돌아감(조기 종료)',
   hold_time_borderline: '유지 시간이 목표에 못 미침',
@@ -414,6 +430,8 @@ export function explainLegStatus(leg) {
     const t = (leg.trials || []).find((x) => x?.reason);
     out.push(REASON_KO[t?.reason] || '유효한 시행 없음');
   }
+  if (leg.reassess) out.push('너무 짧게 끝나 재평가 필요함');
+  if (leg.stage) out.push(`유지 시간 등급: ${STANCE_STAGE_KO[leg.stage]}`);
   if (!out.length) out.push(leg.status === 'normal' ? '기준 이내' : '판정 근거 없음');
   return out;
 }
