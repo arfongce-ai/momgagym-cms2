@@ -706,7 +706,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
           </span>
         )}
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${referenceScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
-          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm)` : (calMsg || (referenceScale ? `기준물 ${referenceLengthCm}cm 보정 ✓` : '키로 환산 중 (원판 지름을 눌러 보정하면 더 정확)'))}
+          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm${referenceLengthCm === 45 ? '=450mm 원판' : ''})` : (calMsg || (referenceScale ? `기준물 ${referenceLengthCm}cm 보정 ✓` : '키로 환산 중 (원판 지름을 눌러 보정하면 더 정확)'))}
         </span>
         {fps && (fps.stream || fps.proc) ? (
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${fpsLevel(fps.stream, fps.proc) === 'good' ? 'bg-emerald-500/85 text-slate-950' : fpsLevel(fps.stream, fps.proc) === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
@@ -845,7 +845,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
               {detected.length > 0 && <span className="text-cyan-700 dark:text-cyan-300">{detected.map(d => d.label).join(', ')}</span>}
             </div>
             <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-slate-600 dark:text-slate-300">
-              <span>기준 길이</span>
+              <span>기준 길이(원판 지름 450mm = 45cm, 전 원판 동일)</span>
               <input
                 type="number"
                 min="5"

@@ -5,7 +5,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const r4 = (x) => Math.round(x * 10000) / 10000;
 
 export const CALIBRATION_PRESETS = Object.freeze([
-  { key: 'iwf_45_plate', label: 'IWF 45cm plate', lengthCm: 45 },
+  { key: 'iwf_45_plate', label: '올림픽 원판 지름 450mm(현장 전 원판 동일)', lengthCm: 45 },
   { key: 'olympic_sleeve', label: 'Olympic sleeve 41.5cm', lengthCm: 41.5 },
   { key: 'calibration_bar_50', label: 'Calibration bar 50cm', lengthCm: 50 },
 ]);
