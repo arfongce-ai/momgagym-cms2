@@ -45,6 +45,10 @@
 
 ## 작업 로그
 
+### 2026-12-02 · Claude Code · 여러 명 인식 시 맨 앞 1명 우선 (브랜치 feat/front-person-1202)
+- `core/frontPerson.js` 신설: 포즈 엔진 3곳(`poseBackend.js`·`usePoseEngine.js`·`poseImageBackend.js`)이 최대 3명까지 검출(`numPoses` 1→3)하고, 보이는 관절 박스 대각선이 가장 큰(=카메라에 가장 가까운) 사람을 선택. 한 번 고른 사람은 이전 위치 기준으로 유지(sticky), 다른 사람이 1.3배 넘게 커지면 전환. 한 명이면 기존과 동일.
+- 주의: numPoses 증가로 처리 fps가 떨어질 수 있음 → VBT 화면 fps 칩(카메라/처리)으로 현장 확인. 실기기 미확인.
+
 ### 2026-12-02 · Claude Code · SLST 유지시간 7단계 등급·점수 (브랜치 feat/slst-stages-1202)
 - 대표님 지정(눈뜨고 45초 기준): 정상 45↑ / 안전 34~45 / 양호 24.3~34 / 주의 16.7~24.3 / 경계 10~16.7 / 심각 5~10 / 재평가 필요함 5 미만. 점수 100/90/80/70/60/40/20.
 - `singleLegStance.js`: `holdStage`, `STANCE_STAGE_KO/SCORE`; 레그·시행에 `stage`. status 매핑 정상·안전·양호=normal, 주의·경계=caution, 심각·재평가=risk(10초 미만 즉시확정, 값은 기록). 점수는 min(등급 점수, status 상한 100/70/40).

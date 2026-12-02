@@ -1,6 +1,7 @@
 import { recordRecognitionFrame } from './recognitionStats';
 import { recordCaptureFrame, setCaptureDelegate } from './captureQuality';
-import { setFrameAspect } from './geometry';
+import { setFrameAspect, getFrameAspect } from './geometry';
+import { FRONT_PERSON_MAX_POSES, createFrontPersonPicker } from './frontPerson';
 // ai-measure/core/poseBackend.js
 // MediaPipe PoseLandmarker(Tasks Vision)를 CDN에서 런타임 로드해 1회 초기화한다.
 // xlsx(loadXlsx.js)와 동일한 전략: package.json 의존성으로 넣지 않아 Cloudflare
@@ -18,6 +19,7 @@ import { setFrameAspect } from './geometry';
 
 let _visionPromise = null;
 let _landmarker = null;
+const _frontPicker = createFrontPersonPicker();
 
 // 버전 핀 고정 (production 안전). 패키지 '루트'에서 import.
 const TV_VERSION = '0.10.14';
@@ -39,7 +41,7 @@ async function _createWithDelegate(PoseLandmarker, FilesetResolver, numPoses, de
   return PoseLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: modelUrl, delegate },
     runningMode: 'VIDEO',
-    numPoses,
+    numPoses: Math.max(numPoses, FRONT_PERSON_MAX_POSES), // 여러 명이 잡히면 맨 앞 1명만 쓴다(frontPerson.js)
     // 검출/추적 신뢰도 하한 — 너무 낮으면 노이즈, 너무 높으면 미검출.
     minPoseDetectionConfidence: 0.5,
     minPosePresenceConfidence: 0.5,
@@ -108,7 +110,7 @@ export async function loadPoseLandmarker(opts = {}) {
 export function detectPoseFrame(video, timestampMs) {
   if (!_landmarker || !video || video.readyState < 2) return null;
   const result = _landmarker.detectForVideo(video, timestampMs);
-  const lm = result?.landmarks?.[0];
+  const lm = _frontPicker.pick(result?.landmarks, getFrameAspect());
   // 측정 인식률 집계(2026-10): 검출 성공/실패를 프레임마다 센다. 판정 로직에는 영향 없음.
   try { recordRecognitionFrame(lm && lm.length ? lm : null); } catch (e) { /* 집계 실패는 무시 */ }
   // [촬영 품질 2026-11-16] 전신·거리·화질·프레임 속도 집계(화면 신호등·저장 품질 등급용). 판정 로직 영향 없음.

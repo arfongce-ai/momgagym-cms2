@@ -20,6 +20,7 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
 import { openMainCameraStream, lockCameraCapture, unlockCameraCapture, readStreamFps } from './cameraSelect';
 import { createFpsMeter } from './fpsMeter';
+import { FRONT_PERSON_MAX_POSES, createFrontPersonPicker } from './frontPerson';
 import { recordRecognitionFrame } from './recognitionStats';
 import { recordCaptureFrame, setCaptureDelegate } from './captureQuality';
 
@@ -49,6 +50,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
   const [error, setError] = useState(null);
   // [fps 확인 2026-12-02] 카메라가 실제로 몇 fps로 열렸는지(stream)와 포즈 인식이 실제로 처리하는 fps(proc).
   const fpsMeterRef = useRef(createFpsMeter());
+  const frontPickerRef = useRef(createFrontPersonPicker());
   const streamFpsRef = useRef(null);
   const [fps, setFps] = useState({ stream: null, proc: null });
 
@@ -65,7 +67,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
       const buildOpts = (delegate, tier = modelTier) => ({
         baseOptions: { modelAssetPath: MODEL_URLS[tier] || MODEL_URLS.full, delegate },
         runningMode: 'VIDEO',
-        numPoses: 1,
+        numPoses: FRONT_PERSON_MAX_POSES, // 여러 명이면 맨 앞 1명(frontPerson.js)
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -129,7 +131,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
         fpsMeterRef.current.tick(ts);
         try {
           const res = landmarkerRef.current.detectForVideo(video, ts);
-          const lms = res?.landmarks?.[0] || null;
+          const lms = frontPickerRef.current.pick(res?.landmarks, video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 1) || null;
           // [인식률·촬영 품질 2026-11-16] 이 엔진은 그동안 인식률을 집계하지 않아 자세·ROM·스쿼트·
           //  한다리서기·바벨 기록에 측정 인식률이 비어 있었다. poseBackend 와 같은 집계로 보고한다.
           try { recordRecognitionFrame(lms && lms.length ? lms : null); } catch (e) { /* 집계 실패 무시 */ }
