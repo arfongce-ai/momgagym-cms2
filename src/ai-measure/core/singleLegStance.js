@@ -122,6 +122,8 @@ const STATUS_RANK = { normal: 0, caution: 1, risk: 2, unknown: 3 };
 // 재현성확정된 소프트 플래그가 어떤 등급으로 확정되는지 명시적으로 정의.
 // (플래그 이름 규칙에 암묵적으로 의존하지 않도록 - 새 플래그 추가 시 여기 함께 추가)
 const FLAG_SEVERITY = {
+  early_end_balance_loss: 'caution',
+  early_end_step_out: 'caution',
   hold_time_borderline: 'caution',
   pelvic_tilt_borderline: 'caution',
   pelvic_tilt_high: 'risk',
@@ -158,9 +160,23 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
 
   // ── 1) 즉시확정: 균형 상실 / 스텝아웃 / 최소 유지시간 미달 ──
   const immediateReasons = [];
-  if (trial.balanceLoss) immediateReasons.push('balance_loss');
-  if (trial.stepOut) immediateReasons.push('step_out');
-  if ((trial.holdTimeMs ?? 0) < th.minMs) immediateReasons.push('hold_time_insufficient');
+  // [2026-12-02] 목표 유지시간을 채운 뒤의 발내림·휘청임은 "실패"가 아니라 검사의 정상적인 끝이다.
+  //  (43.9초 버텼는데 마지막에 발을 내리는 순간이 '스텝아웃'·'균형 상실'로 잡혀 전부 위험으로 나왔음)
+  //  목표 시간 전에 일어난 경우만 즉시확정 실패로 본다.
+  const reachedTarget = (trial.holdTimeMs ?? 0) >= th.targetMs;
+  // [2026-12-02] 중간 종료는 무조건 위험이 아니라 "얼마나 버텼는가"로 단계를 나눈다.
+  //   · 최소 유지시간 미만(눈뜨고 10초)     → 위험(즉시확정)
+  //   · 최소~목표 사이에 발닿음/휘청임      → 주의(조기 종료로 기록, 재현 여부와 무관하게 확정)
+  //   · 목표 이상                           → 정상(검사의 정상적인 끝)
+  const holdMs = trial.holdTimeMs ?? 0;
+  const earlyFlags = [];
+  if (trial.balanceLoss && !reachedTarget) {
+    if (holdMs < th.minMs) immediateReasons.push('balance_loss'); else earlyFlags.push('early_end_balance_loss');
+  }
+  if (trial.stepOut && !reachedTarget) {
+    if (holdMs < th.minMs) immediateReasons.push('step_out'); else earlyFlags.push('early_end_step_out');
+  }
+  if (holdMs < th.minMs) immediateReasons.push('hold_time_insufficient');
 
   const base = {
     holdTimeMs: trial.holdTimeMs ?? null,
@@ -174,7 +190,8 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
 
   // ── 2) 재현성확정 대상: 경계성 소프트 신호 수집(이 시행 자체는 RISK가 아님) ──
   let status = 'normal';
-  const softFlags = [];
+  const softFlags = [...earlyFlags];
+  if (earlyFlags.length) status = worse(status, 'caution');
 
   if ((trial.holdTimeMs ?? 0) < th.cautionMs) {
     softFlags.push('hold_time_borderline');
@@ -217,7 +234,10 @@ function combineLegTrials(trial1, trial2, th) {
     return { status: only.status, confirmed: false, basis: 'single_trial_only', needsRetest: only.status !== 'normal', trials: [t1, t2] };
   }
 
-  const repeated = t1.softFlags.filter((f) => t2.softFlags.includes(f));
+  // 조기 종료(발닿음·휘청임)는 명백한 사건이라 한 번만 나와도 확정(재현성 확인 대상 아님)
+  const isEarly = (f) => f.startsWith('early_end_');
+  const earlyAll = [...new Set([...t1.softFlags, ...t2.softFlags].filter(isEarly))];
+  const repeated = [...new Set([...t1.softFlags.filter((f) => t2.softFlags.includes(f)), ...earlyAll])];
   const unconfirmed = [...new Set([...t1.softFlags, ...t2.softFlags])].filter((f) => !repeated.includes(f));
 
   let status = 'normal';
@@ -321,6 +341,12 @@ export function stanceMetricStatus(leg, flagPrefix, immediateKey) {
   if (leg.basis === 'immediate') {
     return immediateKey && leg.immediateReasons?.includes(immediateKey) ? 'risk' : 'unknown';
   }
+  if (leg.basis === 'single_trial_only') {
+    const t = (leg.trials || []).find((x) => x?.valid);
+    const f = (t?.softFlags || []).find((x) => x.startsWith(flagPrefix));
+    if (f) return f.endsWith('_high') ? 'risk' : 'caution';
+    return 'normal';
+  }
   const confirmed = (leg.repeatedFlags || []).find((f) => f.startsWith(flagPrefix));
   if (confirmed) return confirmed.endsWith('_high') ? 'risk' : 'caution';
   const unconfirmed = (leg.unconfirmedFlags || []).some((f) => f.startsWith(flagPrefix));
@@ -363,6 +389,8 @@ const REASON_KO = {
   balance_loss: '버티는 중 몸이 크게 휘청이거나 몸이 돌아감',
   step_out: '들었던 발이 중간에 바닥에 닿음',
   hold_time_insufficient: '유지 시간이 최소 기준보다 짧음',
+  early_end_step_out: '목표 시간 전에 들었던 발이 바닥에 닿음(조기 종료)',
+  early_end_balance_loss: '목표 시간 전에 몸이 크게 휘청이거나 돌아감(조기 종료)',
   hold_time_borderline: '유지 시간이 목표에 못 미침',
   pelvic_tilt_borderline: '골반이 한쪽으로 처짐(5° 이상)',
   pelvic_tilt_high: '골반이 한쪽으로 크게 처짐(10° 이상)',

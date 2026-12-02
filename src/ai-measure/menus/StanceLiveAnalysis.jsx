@@ -17,6 +17,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { usePoseEngine } from '../core/usePoseEngine';
 import { StandingCalibrator, SingleLegStanceTracker } from '../core/singleLegStanceTracker';
+import { holdThresholdsForAge } from '../core/singleLegStance';
 import { pickRecorderMime } from '../core/recordSink';
 import { DEFAULT_ASPECT, outputSize, drawVideoCover, coverTransform, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
@@ -82,6 +83,8 @@ function drawSkeleton(canvas, video, landmarks, locked, mapper, clearFirst = tru
 }
 
 export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBack, onComplete }) {
+  // 목표 유지시간(ms) — 이 시간을 채운 뒤의 발내림·휘청임은 실패로 안 본다(연령·눈뜸/감음 기준)
+  const liveTargetMs = () => holdThresholdsForAge(Number(member?.age) || null, { eyes: eyesClosed ? 'closed' : 'open' }).targetMs;
   // calibrating | low_visibility | ready | holding | trial_done | finished
   const [uiPhase, setUiPhase] = useState('calibrating');
   const [calibProgress, setCalibProgress] = useState(0);
@@ -263,7 +266,7 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
         setUiPhase('ready'); // 캘리브레이션 완료
         if (measureStartedRef.current && !trackerRef.current) {
           // 버튼을 캘리브레이션보다 먼저 눌러둔 경우 — 지금 트래커 생성.
-          trackerRef.current = new SingleLegStanceTracker(calib.result, stanceLeg, { maxTrials: SLST_LIVE_MAX_TRIALS });
+          trackerRef.current = new SingleLegStanceTracker(calib.result, stanceLeg, { maxTrials: SLST_LIVE_MAX_TRIALS, targetMs: liveTargetMs() });
         }
       } else if (st.reason === 'low_visibility') {
         setUiPhase('low_visibility');
@@ -278,7 +281,7 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
 
     if (!trackerRef.current) {
       // 캘리브레이션이 버튼보다 먼저 끝난 일반적인 경우 — 여기서 트래커 생성.
-      trackerRef.current = new SingleLegStanceTracker(calib.result, stanceLeg, { maxTrials: SLST_LIVE_MAX_TRIALS });
+      trackerRef.current = new SingleLegStanceTracker(calib.result, stanceLeg, { maxTrials: SLST_LIVE_MAX_TRIALS, targetMs: liveTargetMs() });
     }
     const tracker = trackerRef.current;
     if (!tracker || tracker.trials.length >= tracker.maxTrials) return;

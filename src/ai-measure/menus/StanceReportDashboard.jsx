@@ -295,7 +295,7 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
           <UnifiedReportSection title="측정 한계">
             <ul className="list-disc pl-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 space-y-1">
               <li>같은 신호가 2회 반복돼야 주의/위험으로 확정합니다. 1회만 관찰된 항목은 "1회만 관찰(재현 안 됨)"으로 별도 표시됩니다.</li>
-              <li>균형 상실·스텝아웃·최소 유지시간 미달은 1회만 나와도 즉시 위험으로 확정하며, 이 경우 다른 지표는 별도로 재보지 않아 "측정 안 됨"으로 남을 수 있습니다.</li>
+              <li>중간에 발이 닿거나 크게 휘청여 검사가 끝난 경우, 버틴 시간으로 단계를 나눕니다: 최소 유지시간 미만 = 위험(이때 다른 지표는 별도로 재보지 않아 "측정 안 됨"으로 남을 수 있음), 최소~목표 사이 = 주의(조기 종료), 목표 이상 = 정상(마지막에 발을 내리는 것은 실패가 아님).</li>
               <li>좌우 비대칭은 질환으로 진단하지 않습니다. 측정된 패턴만 보여주며, 임상 해석은 전문가와 상의하세요.</li>
             </ul>
           </UnifiedReportSection>
