@@ -21,7 +21,8 @@ import { usePoseEngine } from '../core/usePoseEngine';
 import { assessFraming, FRAMING_PRESETS, MIN_CAMERA_DISTANCE_MM } from '../core/framingGuide';
 import { personHeightRatio, bodyLengthRatio, barbellPoint } from '../core/barbell';
 import { getFrameAspect } from '../core/geometry';
-import { scanPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
+import { autoReferenceFromPlate } from '../core/plateDisc';
+import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing } from '../core/plateTracker';
 import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../core/calibration';
 import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
 import { beepRep } from '../core/audioCue';
@@ -113,10 +114,13 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
   // 바벨 추적(실시간 렙 카운팅 + 세트 평균속도 — 생체역학 엔진)
   const accRef = useRef(new BarbellAccumulator());
   const phRef = useRef(null);                 // 사람 화면상 신장(cm 환산 스케일)
-  // [2026-12-02] 원판(450mm) 자동 인식 → 거리 기준(cm 환산). 1RM은 탭 색 추적을 쓰지 않는다(손목 중점 기반 유지).
-  const discAccRef = useRef(createPlateDiscAccumulator());
-  const discHolderRef = useRef({ canvas: null });
-  const discTsRef = useRef(0);
+  // [2026-12-02 밤] 원판(450mm) 원형 추적 → 바 위치 + 거리 기준(cm 환산). VBT 와 같은 방식(plateTracker.js).
+  //  예전 색 덩어리 자동 인식은 랙에 세워 둔 원판을 골라 거리 기준이 틀어졌다. 1RM은 탭 지정 없이 자동만 쓴다.
+  const plateTrRef = useRef(createPlateTracker());
+  const grayRef = useRef({});
+  const plateScanTsRef = useRef(-1e9);
+  const plateScaleTsRef = useRef(-1e9);
+  const barSelRef = useRef(createBarSourceSelector());
   const plateScaleRef = useRef(null);
   const phAllRef = useRef([]);
   const [plateScale, setPlateScale] = useState(null);
@@ -224,26 +228,36 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 원판 자동 인식(대기 중 약 3회/초): 지름 450mm → 거리 기준(cm 환산)
-    if (_video && !countingRef.current && ts - discTsRef.current > 330) {
-      discTsRef.current = ts;
-      try {
-        const rb = rawLms ? barbellPoint(rawLms) : null;
-        const st = discAccRef.current.push(scanPlateDisc(_video, discHolderRef.current, rb));
-        if (st) {
-          const vw = _video.videoWidth, vh = _video.videoHeight;
-          const rd = rotationDegRef.current;
-          const swapped = rd === 90 || rd === 270;
-          const ratioRot = st.diameterRatio * vh / (swapped ? vw : vh);
-          const H = heightRef.current;
-          const body = H && phRef.current ? bodyHeightScale(phRef.current, H, NOSE_ANKLE_FRACTION) : null;
-          const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null, tag: st.tag });
-          const cur = plateScaleRef.current;
-          if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.03)) {
-            plateScaleRef.current = ref; setPlateScale(ref);
-          }
+    // 원판 원형 추적(매 프레임, 축소 흑백 1장): 움직이는 원판만 바벨 원판으로 확정 → 중심 = 바 위치, 지름 450mm = 거리 기준
+    const tr = plateTrRef.current;
+    let plate = null;
+    let gf = null;
+    if (_video) {
+      gf = grabGrayFrame(_video, grayRef.current, 288);
+      if (gf) {
+        const cur0 = tr.current();
+        if ((!tr.isLocked() || cur0?.lost) && ts - plateScanTsRef.current > 400) {
+          plateScanTsRef.current = ts;
+          const rb = rawLms ? barbellPoint(rawLms) : null;
+          tr.scan(gf.gray, gf.w, gf.h, rb ? { x: rb.x, y: rb.y } : null);
         }
-      } catch (e) { /* 자동 인식 실패 → 키 환산 */ }
+        plate = tr.update(gf.gray, gf.w, gf.h, ts);
+      }
+    }
+    if (canvas && plate && gf) {
+      drawPlateRing(canvas.getContext('2d'), canvas.width, canvas.height,
+        { x: plate.x, y: plate.y, rx: plate.r / gf.w, ry: plate.r / gf.h, locked: plate.locked, lost: plate.lost });
+    }
+    if (plate?.locked && !plate.lost && gf && ts - plateScaleTsRef.current > 500) {
+      plateScaleTsRef.current = ts;
+      const rd = rotationDegRef.current;
+      const swapped = rd === 90 || rd === 270;
+      const ratioRot = (2 * plate.r) / (swapped ? gf.w : gf.h);
+      const ref = autoReferenceFromPlate(ratioRot, { tag: 'track' });
+      const cur = plateScaleRef.current;
+      if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.02)) {
+        plateScaleRef.current = ref; setPlateScale(ref);
+      }
     }
 
     // 바 속도(핵심 지표)는 "수직" 변위 기반이라 회전 보정 없이는 완전히
@@ -269,16 +283,27 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
       phRef.current = liftRef.current === 'bench' ? ph : (uprightHeightRatio(all) || ph);
     }
 
-    // 바 위치 = 양 손목 중점(스켈레톤). 별도 추적점 지정 없이 반복을 자동 인식.
+    // 바 위치 = 원판 추적(확정된 원판) 우선, 없으면 양 손목 중점(스켈레톤). 한 세트 안에서는 출처를 섞지 않는다.
     if (!countingRef.current) return;
     // [벤치프레스 렙 카운트 과민반응 2026-08-19] 세트가 끝나고 사람이 프레임을
     // 완전히 벗어나도(전신 미검출) 손목 랜드마크만 남아있으면 그 위치 변화가
-    // 그대로 "가짜 렙"으로 잡혔다. fr.fullBody(머리+발목이 화면 안에 보임)가
-    // 아니면 좌표 축적 자체를 건너뛴다.
-    if (!fr.fullBody) return;
-    const bar = barbellPoint(lms);
-    if (!bar) return;
-    accRef.current.push(bar, ts);
+    // 그대로 "가짜 렙"으로 잡혔다. 손목은 fr.fullBody(머리+발목이 화면 안에 보임)일 때만 후보로 쓴다.
+    const usePlate = !!plate && plate.locked && !plate.lost;
+    const toMeasure = (p) => rotateLandmarksNormalized([{ x: p.x, y: p.y }], rotationDegRef.current)[0];
+    const wristBar = fr.fullBody ? barbellPoint(lms) : null;
+    const step = barSelRef.current.step(ts, {
+      plateLocked: tr.isLocked(),
+      plateBar: usePlate ? toMeasure(plate) : null,
+      plateRaw: usePlate ? { x: plate.x, y: plate.y } : null,
+      plateHistory: (since) => tr.history(since),
+      toMeasure,
+      hasCandidates: tr.hasCandidates(),
+      wristBar,
+      wristRaw: wristBar,
+    });
+    if (step.waiting || step.lost) return;
+    if (step.reset) accRef.current.reset();
+    step.points.forEach(({ bar, ts }) => accRef.current.push(bar, ts));
     const cmPerRatio = scaleFnRef.current?.() ?? null;
     const lv = accRef.current.live(cmPerRatio);
     setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; });
@@ -295,6 +320,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     if (!counting) {
       runStartCountdown(() => {
         accRef.current.reset();
+        barSelRef.current.begin(performance.now());
         setLiveReps(0);
         setLiveHud(null);
         setVelocityCheck(null);
@@ -462,6 +488,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     setLiveReps(0);
     setVideoBlob(null); videoBlobRef.current = null; setVideoSavedMsg('');
     camOpenedOnceRef.current = true;
+    plateTrRef.current.reset();
     start();
   }, [start]);
 
@@ -597,7 +624,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
           {framing.level === 'good' ? '✓ ' : '⚠ '}{framing.message}
         </span>
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${plateScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
-          {plateScale ? `원판 450mm 자동 보정 ✓ (신뢰도 ${plateScale.autoTag === 'black' ? 78 : 84}%)` : '원판 자동 인식 중… (안 되면 키로 환산)'}
+          {plateScale ? `원판 450mm 자동 보정 ✓ (신뢰도 ${plateScale.autoTag === 'track' ? 90 : plateScale.autoTag === 'black' ? 78 : 84}%)` : '원판 찾는 중… 바를 한 번 내렸다 올리면 자동 확정 (안 되면 키로 환산)'}
         </span>
         <div className="pointer-events-auto flex gap-0.5 rounded-full bg-black/55 backdrop-blur p-0.5 border border-white/10">
           {['3/4', '1/1'].map((r) => (

@@ -31,10 +31,10 @@ describe('createSleeveAnchor 드리프트 거부', () => {
   });
 });
 
-describe('VbtMeasure 드리프트 복구 연결', () => {
+describe('VbtMeasure 드리프트 방지(2026-12-02 밤: 색 추적 → 원판 원형 추적)', () => {
   const src = readFileSync('src/ai-measure/menus/VbtMeasure.jsx', 'utf8');
-  it('연속 거부 시 추적점을 손목 기준 위치로 되돌린다', () => {
-    expect(src).toContain('rejectedStreak() >= 8');
-    expect(src).toContain('cap.relocate(pt.x, pt.y)');
+  it('색 추적(조명으로 흐르던 방식) 대신 원판 추적을 쓴다 — 다른 원으로 옮겨붙는 것은 plateTracker 의 반지름·밝기 지문 검사가 막는다', () => {
+    expect(src).not.toContain('cap.update(');
+    expect(src).toContain('tr.update(gf.gray, gf.w, gf.h, ts)');
   });
 });

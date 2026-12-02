@@ -94,7 +94,18 @@ describe('리프팅 데이터 HUD · 대형 시인성(측정값만 번인 · 장
     expect(txt).toContain('#1');
     expect(txt).toContain('0.72');
     expect(txt).toContain('#2');
-    expect(txt).toContain('-8%');
+    expect(txt).toContain('저하 8%');   // [2026-12-02] '-8%' → '저하 8%'(무슨 숫자인지 바로 보이게)
+  });
+  it('[2026-12-02] VBT: 게이지 우상단 배치 + 속도 구간 칩 + 기준 설명 한 줄', () => {
+    const ctx = mockCtx();
+    drawLiftingDataHud(ctx, 1080, 1440, {
+      title: 'VBT', romCm: 38, meanVelocity: 0.62, elapsedSec: 5, recording: true,
+      zone: { label: '근비대·근력', color: 'orange' }, gaugePlacement: 'corner',
+      legend: '평균속도 = 바를 올리는 구간의 평균\n저하 = 이 세트 가장 빠른 렙보다 느려진 비율',
+    });
+    const txt = ctx._calls.fillText.join('|');
+    expect(txt).toContain('근비대·근력');
+    expect(txt).toContain('저하 = 이 세트 가장 빠른 렙보다 느려진 비율');
   });
 });
 

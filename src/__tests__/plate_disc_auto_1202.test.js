@@ -51,11 +51,12 @@ describe('원판 자동 인식', () => {
     expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 112 })).not.toBeNull();
     expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 250 })).toBeNull();
   });
-  it('VbtMeasure 배선: 자동 기준·슬리브 자동 지정, 직접 지정은 우선', () => {
+  it('VbtMeasure 배선: 원판 추적 자동 기준, 직접 지정은 우선(색 덩어리 슬리브 자동 지정은 2026-12-02 밤 제거)', () => {
     const s = fs.readFileSync(new URL('../ai-measure/menus/VbtMeasure.jsx', import.meta.url), 'utf8');
     expect(s).toMatch(/autoReferenceFromPlate/);
     expect(s).toMatch(/!cur \|\| cur\.auto/);
-    expect(s).toMatch(/autoSleeveOffRef/);
+    expect(s).toMatch(/autoReferenceFromPlate\(ratioRot, \{ tag: 'track' \}\)/);
+    expect(s).not.toMatch(/scanPlateDisc/);
   });
 });
 
@@ -77,9 +78,10 @@ describe('검정(5kg) 원판·1RM 적용', () => {
     expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 160, tag: 'black' })).toBeNull();
     expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 160, tag: 'yellow' })).not.toBeNull();
   });
-  it('1RM 화면: 원판 자동 기준 우선, 탭 색 추적은 쓰지 않음', () => {
+  it('1RM 화면: 원판 자동 기준 우선(2026-12-02 밤 원판 원형 추적으로 교체), 탭 색 추적은 쓰지 않음', () => {
     const s = fs.readFileSync(new URL('../ai-measure/menus/OneRMEstimate.jsx', import.meta.url), 'utf8');
-    expect(s).toMatch(/scanPlateDisc/);
+    expect(s).toMatch(/createPlateTracker/);
+    expect(s).not.toMatch(/scanPlateDisc/);
     expect(s).toMatch(/plateScaleRef\.current/);
     expect(s).not.toContain('cap.update(');
   });

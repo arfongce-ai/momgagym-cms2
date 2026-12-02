@@ -42,10 +42,11 @@ describe('barTrail 1128', () => {
     expect(t.isFinished()).toBe(false);
     expect(t.points().length).toBeLessThan(15);
   });
-  it('VbtMeasure: 사라지는 잔상 대신 고정 궤적·슬리브 지정을 쓴다', () => {
+  it('VbtMeasure: 사라지는 잔상 대신 고정 궤적, 화면을 누르면 그 원판으로 고정(2026-12-02 원판 추적으로 교체)', () => {
     const src = fs.readFileSync('src/ai-measure/menus/VbtMeasure.jsx', 'utf8');
     expect(src).not.toMatch(/drawFadingBarPath/);
     expect(src).toMatch(/drawSolidBarTrail/);
-    expect(src).toMatch(/capRef\.current\.seed\(v, nx, ny\)/);
+    expect(src).toMatch(/plateTrRef\.current\.forceLock\(hit\)/);
+    expect(src).not.toMatch(/capRef/);
   });
 });

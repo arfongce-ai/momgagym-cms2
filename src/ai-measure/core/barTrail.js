@@ -139,15 +139,25 @@ export function drawSolidBarTrail(ctx, path, width, height, opts = {}) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const tracePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(P[0].x, P[0].y);
+    for (let i = 1; i < P.length - 1; i++) {
+      const mx = (P[i].x + P[i + 1].x) / 2, my = (P[i].y + P[i + 1].y) / 2;
+      ctx.quadraticCurveTo(P[i].x, P[i].y, mx, my);
+    }
+    ctx.lineTo(P[P.length - 1].x, P[P.length - 1].y);
+  };
+  // [2026-12-02] 어두운 외곽선을 먼저 깔아 밝은 벽·검정 원판 어느 배경에서도 선이 보이게(시인성)
+  if (opts.outline !== false) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = lineWidth + Math.max(3, lineWidth * 0.6);
+    tracePath();
+    ctx.stroke();
+  }
   ctx.strokeStyle = `rgba(${rgb},${alpha})`;
   ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.moveTo(P[0].x, P[0].y);
-  for (let i = 1; i < P.length - 1; i++) {
-    const mx = (P[i].x + P[i + 1].x) / 2, my = (P[i].y + P[i + 1].y) / 2;
-    ctx.quadraticCurveTo(P[i].x, P[i].y, mx, my);
-  }
-  ctx.lineTo(P[P.length - 1].x, P[P.length - 1].y);
+  tracePath();
   ctx.stroke();
   // 시작점(작은 흰 점) · 현재점(채운 원)
   ctx.fillStyle = 'rgba(255,255,255,0.9)';

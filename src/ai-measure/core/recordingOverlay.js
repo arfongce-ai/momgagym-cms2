@@ -108,6 +108,9 @@ export function drawGaugeHud(ctx, width, height, opts = {}) {
   const {
     title = '', status = '', recording = false, elapsedSec = null,
     gauge = null, stats = [], cards = null, accent = '#22d3ee',
+    // [2026-12-02] gaugePlacement: 'center'(기본) | 'corner'(우상단 작게 — VBT: 가운데 바 궤적을 가리지 않게)
+    // legend: 하단 카드 바로 위 한 줄 설명(숫자 기준). gauge.sub: 값 아래 작은 글(예: 속도 구간 이름)
+    gaugePlacement = 'center', legend = '',
   } = opts;
   if (!title && !gauge && (!stats || !stats.length) && elapsedSec == null) return;
 
@@ -198,6 +201,27 @@ export function drawGaugeHud(ctx, width, height, opts = {}) {
     ctx.textAlign = 'left';
     bottomReserve = cH + pad * 2;
   }
+  // ── 기준 설명 한 줄(카드 바로 위) — 숫자가 무엇을 뜻하는지 영상만 봐도 알게 ──
+  if (legend) {
+    const lines = String(legend).split('\n').slice(0, 3);
+    // 가장 긴 줄이 화면 폭에 들어가도록 글자 크기를 맞춘다(잘림 방지)
+    let lfs = Math.max(12, Math.round(width / 44));
+    ctx.font = `700 ${lfs}px system-ui, sans-serif`;
+    const maxW = Math.max(...lines.map((ln) => measureW(ln)));
+    const avail = width - pad * 2 - lfs * 1.2;
+    if (maxW > avail) { lfs = Math.max(10, Math.floor(lfs * avail / maxW)); ctx.font = `700 ${lfs}px system-ui, sans-serif`; }
+    const lh = Math.round(lfs * 1.35);
+    const boxH = lh * lines.length + Math.round(lfs * 0.6);
+    const y0 = height - bottomReserve - boxH + Math.round(pad * 0.4);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    roundRectPath(ctx, pad, y0, width - pad * 2, boxH, Math.round(lfs * 0.4));
+    ctx.fill();
+    ctx.fillStyle = 'rgba(241,245,249,0.95)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    lines.forEach((ln, i) => ctx.fillText(ln, pad + Math.round(lfs * 0.6), y0 + Math.round(lfs * 0.3) + i * lh));
+    bottomReserve += boxH + Math.round(pad * 0.2);
+  }
 
   // ── 좌우 코너 보조 스탯 카드(최대 4: 상단 좌/우, 하단 좌/우) ──
   const list = (stats || []).filter(s => s && s.label).slice(0, 4);
@@ -237,10 +261,16 @@ export function drawGaugeHud(ctx, width, height, opts = {}) {
 
   // ── 중앙 주값(아크는 상한 명확한 값 전용: gauge.arc) ──
   if (gauge && gauge.label !== undefined) {
-    const cx = width / 2;
-    const gaugeR = Math.round(Math.min(width, height) * 0.20);
-    const cy = Math.round(height * 0.5);
-    const lw = Math.max(8, Math.round(gaugeR * 0.16));
+    const corner = gaugePlacement === 'corner';
+    const gaugeR = Math.round(Math.min(width, height) * (corner ? 0.14 : 0.20));
+    const lw = Math.max(corner ? 6 : 8, Math.round(gaugeR * 0.16));
+    // 코너: 경과시간 칩 아래 우측. 반투명 원판을 깔아 어떤 배경에서도 읽히게.
+    const cx = corner ? Math.round(width - pad - gaugeR - lw) : width / 2;
+    const cy = corner ? Math.round(pad + chipH + Math.round(14 * u) + gaugeR + lw / 2) : Math.round(height * 0.5);
+    if (corner) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.beginPath(); ctx.arc(cx, cy, gaugeR + lw, 0, Math.PI * 2); ctx.fill();
+    }
     const start = Math.PI * 0.75;
     const end = Math.PI * 2.25;
     const gv = gauge.value;
@@ -283,16 +313,32 @@ export function drawGaugeHud(ctx, width, height, opts = {}) {
       ctx.fillStyle = accent;
       ctx.fillText(String(gauge.unit), cx, cy + gaugeR * 0.42);
     }
+    if (gauge.sub) {
+      // 값 아래 칩(예: 속도 구간 '근력·파워') — 게이지 바깥 아래에 둔다
+      const sfs = Math.max(12, Math.round(gaugeR * 0.24));
+      ctx.font = `900 ${sfs}px system-ui, sans-serif`;
+      const sw = measureW(String(gauge.sub)) + sfs * 1.2;
+      const sy = cy + gaugeR + lw * 0.6 + sfs * 0.2;
+      ctx.fillStyle = gauge.subColor || accent;
+      roundRectPath(ctx, cx - sw / 2, sy, sw, sfs * 1.6, sfs * 0.5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(2,6,23,0.95)';
+      ctx.fillText(String(gauge.sub), cx, sy + sfs * 0.82);
+    }
     ctx.textAlign = 'left';
   }
 
   ctx.restore();
 }
 
+// 속도 구간 색(performance.js VBT_ZONES 의 color 이름 → 실제 색)
+const ZONE_RGB = { blue: '#60a5fa', green: '#4ade80', yellow: '#facc15', orange: '#fb923c', red: '#f87171' };
+
 export function drawLiftingDataHud(ctx, width, height, data = {}) {
   const {
     romCm = null, meanVelocity = null, elapsedSec = null,
     recording = false, repList = null, title = 'LIFT',
+    zone = null, legend = '', gaugePlacement = 'center',
   } = data;
   const r1 = (x) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 
@@ -300,7 +346,8 @@ export function drawLiftingDataHud(ctx, width, height, data = {}) {
     ? repList.slice(-6).map((r, i, arr) => ({
         top: `#${r.repNo}`,
         main: r.meanVelocity != null ? String(r.meanVelocity) : '–',
-        sub: (r.lossPct != null && r.lossPct > 0) ? `-${r.lossPct}%`
+        // 저하 = 이 세트 가장 빠른 렙 대비 몇 % 느려졌는지(0이면 그 렙이 최고). 없으면 그 렙의 이동거리.
+        sub: (r.lossPct != null && r.lossPct > 0) ? `저하 ${Math.round(r.lossPct)}%`
           : (r.romCm != null ? `${r.romCm}cm` : 'm/s'),
         latest: i === arr.length - 1,
       }))
@@ -311,13 +358,21 @@ export function drawLiftingDataHud(ctx, width, height, data = {}) {
     recording,
     elapsedSec: Number.isFinite(elapsedSec) ? elapsedSec : 0,
     accent: '#22d3ee',
-    gauge: { label: '평균속도', value: r1(meanVelocity), unit: 'm/s', arc: true, min: 0, max: 1.5 },
+    gauge: {
+      // 속도는 소수 둘째 자리까지(렙 카드와 같은 자릿수 — 0.23 이 0.2 로 보이지 않게)
+      label: '평균속도', value: Number.isFinite(meanVelocity) ? Math.round(meanVelocity * 100) / 100 : null, unit: 'm/s', arc: true, min: 0, max: 1.5,
+      sub: zone?.label || '', subColor: ZONE_RGB[zone?.color] || accentOr(zone),
+    },
     stats: [
       { label: '수직이동', value: r1(romCm), unit: 'cm' },
     ],
     cards,
+    gaugePlacement,
+    legend,
   });
 }
+
+function accentOr(zone) { return zone ? '#22d3ee' : undefined; }
 
 function roundRectPath(ctx, x, y, w, h, r) {
   const rr = Math.min(r, w / 2, h / 2);
