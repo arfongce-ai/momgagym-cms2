@@ -89,7 +89,8 @@ export function scaleConfidence({ scale, referenceScale, bodyScale, ratioSamples
   let pct;
   const notes = [];
   if (scale.source === 'reference') {
-    pct = scale.auto ? (scale.autoTag === 'black' ? 78 : 84) : 88;
+    // [2026-12-02] 'track' = 원판 원형 추적(움직임으로 확정한 바벨 원판의 지름 중앙값) — 색 덩어리 자동 인식보다 확실하다.
+    pct = scale.auto ? (scale.autoTag === 'track' ? 90 : scale.autoTag === 'black' ? 78 : 84) : 88;
     if ((scale.referenceRatio || 0) < 0.08) { pct -= 12; notes.push('기준 구간이 짧음(길게 찍으면 더 정확)'); }
   } else {
     pct = 62;
@@ -102,7 +103,9 @@ export function scaleConfidence({ scale, referenceScale, bodyScale, ratioSamples
     }
   }
   let crossCheckPct = null;
-  if (referenceScale?.cmPerRatio > 0 && bodyScale?.cmPerRatio > 0) {
+  // 원판 추적 기준은 키 환산과 비교하지 않는다 — 옆에서 찍으면 가까운 쪽 원판이 몸통보다 카메라에 30~40% 가까워
+  // 두 값이 원래 다르게 나온다(바의 위아래 움직임은 원판 위치에서 재는 게 맞다).
+  if (referenceScale?.cmPerRatio > 0 && bodyScale?.cmPerRatio > 0 && referenceScale.autoTag !== 'track') {
     crossCheckPct = Math.round(Math.abs(referenceScale.cmPerRatio - bodyScale.cmPerRatio) / referenceScale.cmPerRatio * 100);
     if (crossCheckPct <= 10) { pct += 8; notes.push(`키 환산과 ${crossCheckPct}% 차이로 일치`); }
     else if (crossCheckPct > 25) { pct -= 15; notes.push(`키 환산과 ${crossCheckPct}% 차이 — 기준 두 점·키 확인`); }

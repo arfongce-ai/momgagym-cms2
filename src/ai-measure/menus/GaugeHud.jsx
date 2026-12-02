@@ -42,10 +42,14 @@ function StatCard({ label, value, unit, tone = 'text-white' }) {
  * @param {number}      [p.max]    아크 상한(arc=true 일 때 필수)
  * @param {string}      p.accent   강조색
  * @param {Array}       p.stats    코너 스탯 카드 [{label,value,unit,tone}]
+ * @param {string}      [p.sub]    값 아래 칩(예: 속도 구간 이름 '근력·파워')
+ * @param {string}      [p.subColor] 칩 색
+ * @param {string}      [p.note]   게이지 아래 한 줄 설명(숫자 기준)
  */
 export default function GaugeHud({
   label = '', value = null, unit = '', decimals = null,
   arc = false, min = 0, max = 1, accent = '#22d3ee', stats = [],
+  sub = null, subColor = null, note = null,
 }) {
   const hasV = value != null && value !== '' && Number.isFinite(Number(value));
   const v = hasV ? Number(value) : NaN;
@@ -92,12 +96,19 @@ export default function GaugeHud({
             <p className="font-mono font-black text-white leading-none mt-1" style={{ fontSize: arc ? 46 : 56 }}>{display}</p>
             {unit && <p className="text-[13px] font-black leading-none mt-1" style={{ color: accent }}>{unit}</p>}
           </div>
+          {sub && (
+            <span className="absolute -bottom-1 rounded-full px-2.5 py-0.5 text-[11px] font-black text-slate-950 shadow"
+              style={{ background: subColor || accent }}>{sub}</span>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col items-end gap-1.5">
           {rightCards.map((s, i) => <StatCard key={`r${i}`} {...s} />)}
         </div>
       </div>
+      {note && (
+        <p className="mt-2 rounded-lg bg-black/55 px-2 py-1 text-center text-[10px] font-bold leading-snug text-white/90">{note}</p>
+      )}
     </div>
   );
 }

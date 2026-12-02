@@ -1,7 +1,8 @@
 // ai-measure/menus/VbtMeasure.jsx
 // 메뉴 7: VBT (속도 기반 트레이닝) — 관절 인식(양 손목 중점) 기반 자동 반복·속도 측정.
 //  - [재설계] 카메라를 켜면 화면 전체를 덮는 풀스크린 오버레이로 전환.
-//  - 화면에서 엔드캡을 한 번 누르면 그 색을 학습해 따라간다.
+//  - [2026-12-02] 바 위치 = 원판(450mm) 원형 추적(plateTracker.js). 원판이 안 잡히면 손목 중점.
+//    원판이 자동으로 안 잡히면 화면에서 원판을 한 번 누르면 그 원판으로 고정한다.
 //  - 측정 시작 → 한 렙 동작 → 종료 시: 수직 이동거리(키 환산 m) ÷ 시간 = 평균속도.
 import { resolveBodyMetrics } from '../../services/bodyMetrics';
 import { useRef, useState, useEffect, useCallback } from 'react';
@@ -16,9 +17,9 @@ import {
 import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../core/lifting';
 import { pickRecorderMime } from '../core/recordSink';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
-import { createMultiTracker } from '../core/endcapTracker';
-import { scanPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
-import { createOneEuro, createSleeveAnchor, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
+import { autoReferenceFromPlate } from '../core/plateDisc';
+import { createPlateTracker, grabGrayFrame, detectCircles, createBarSourceSelector, drawPlateRing } from '../core/plateTracker';
+import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
 import { fpsLevel } from '../core/fpsMeter';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, coverMapPath, rotateLandmarksNormalized } from '../core/recordAspect';
@@ -39,9 +40,14 @@ import GaugeHud from './GaugeHud';
 import LiftingResultSheet from './LiftingResultSheet';
 
 const MAX_RECORDING_MS = 60000;
+const ZONE_HEX = { blue: '#60a5fa', green: '#4ade80', yellow: '#facc15', orange: '#fb923c', red: '#f87171' };
+const PLATE_FRAME_PX = 288;   // 원판 추적용 축소 흑백 이미지 긴 변(px) — 매 프레임 이 크기 1장만 읽는다
+const PLATE_SCAN_MS = 400;
+// 영상·화면에 함께 보여 줄 숫자 기준(속도 구간은 performance.js VBT_ZONES)
+const VBT_LEGEND = '평균속도 = 바를 올리는 구간의 평균(m/s) · 저하 = 이 세트 가장 빠른 렙 대비 감소율\n속도 구간: 1.0↑ 파워 · 0.75~1.0 근력·파워 · 0.5~0.75 근비대·근력 · 0.5↓ 최대근력\n저하 10%↑ 주의 · 20%↑ 세트 종료 권장 · 수직이동 = 바가 위아래로 움직인 폭(cm)';
 
-/** 화면 표시용: 슬리브 지정 표시(고리) + 거리 보정 점·선. 판정·속도 계산에는 관여하지 않는다. */
-function drawVbtOverlays(ctx, w, h, sleeve, calib, refCm) {
+/** 화면 표시용: 원판 추적 고리 + 거리 보정 점·선. 판정·속도 계산에는 관여하지 않는다. */
+function drawVbtOverlays(ctx, w, h, plate, calib, refCm) {
   const u = Math.max(w, h) / 100; // 화면 크기에 비례한 단위
   if (Array.isArray(calib) && calib.length) {
     ctx.save();
@@ -57,15 +63,7 @@ function drawVbtOverlays(ctx, w, h, sleeve, calib, refCm) {
     }
     ctx.restore();
   }
-  if (sleeve && Number.isFinite(sleeve.x) && Number.isFinite(sleeve.y)) {
-    const live = sleeve.source === 'sleeve';
-    ctx.save();
-    ctx.lineWidth = Math.max(3, u * 0.5);
-    ctx.strokeStyle = live ? '#22c55e' : '#f59e0b'; // 초록=색 추적 중, 주황=놓쳐서 손목 기준으로 잇는 중
-    ctx.beginPath(); ctx.arc(sleeve.x * w, sleeve.y * h, u * 2.2, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(sleeve.x * w, sleeve.y * h, u * 0.5, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
-    ctx.restore();
-  }
+  drawPlateRing(ctx, w, h, plate);
 }
 
 export default function VbtMeasure({ member, onSave, onBack, exerciseType, embedded = false, autoStartSignal = 0, topOffset = 0 }) {
@@ -78,17 +76,21 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   //  coverMapPath(회전 보정 포함)와 라이브 캔버스가 맞는다. fusedRef 는 회전 보정된 좌표라
   //  표시 전용 raw 궤적을 따로 둔다(판정·속도 계산에는 관여하지 않음).
   const trailRef = useRef([]);
-  // [궤적 개선 2026-11-28] 슬리브 지정 추적 + 떨림 필터 + 렙 끝까지 유지 (표시 전용, 판정·속도 불변)
-  const capRef = useRef(createMultiTracker());      // 탭한 슬리브(봉 끝) 색 추적
-  const anchorRef = useRef(createSleeveAnchor());   // 추적 끊김 시 손목+오프셋으로 이어붙임
-  const euroRef = useRef(createOneEuro());          // 속도 적응형 떨림 제거
+  // [2026-12-02 밤] 원판 원형 추적 — 색 덩어리·슬리브 색 추적을 대체(랙의 원판 오인·처리 7fps 문제)
+  const plateTrRef = useRef(createPlateTracker());   // 원판 후보 → 움직이는 원판 하나를 잠금
+  const grayRef = useRef({});                        // 축소 흑백 프레임(재사용)
+  const plateScanTsRef = useRef(-1e9);
+  const plateScaleTsRef = useRef(-1e9);
+  const barSelRef = useRef(createBarSourceSelector()); // 세트마다 바 위치 출처(원판/손목) 하나로 고정
+  const [plateState, setPlateState] = useState('search'); // search | candidate | locked
+  const plateStateRef = useRef('search');
+  const euroRef = useRef(createOneEuro());          // 속도 적응형 떨림 제거(궤적 표시용)
   const repTrailRef = useRef(createRepTrail());     // 렙이 끝날 때까지 궤적 유지
-  const [sleeveSet, setSleeveSet] = useState(false);
-  const sleeveMarkRef = useRef(null);   // 화면 표시용 현재 슬리브 추적점(원본 좌표) + 상태
+  const plateMarkRef = useRef(null);    // 화면 표시용 원판 고리(원본 좌표)
   const calibDrawRef = useRef([]);      // 거리 보정 점(원본 좌표) — 캔버스에 점·선으로 보여 준다
   const [calMsg, setCalMsg] = useState('');
   const [noticeOpen, setNoticeOpen] = useState(false); // 폰: 상단 안내 한 줄 → 눌러서 펼침
-  const resetTrail = () => { trailStateRef.current = { skipped: 0 }; trailGateRef.current = []; repTrailRef.current.reset(); euroRef.current.reset(); anchorRef.current.reset(); trailRef.current = []; };
+  const resetTrail = () => { trailStateRef.current = { skipped: 0 }; trailGateRef.current = []; repTrailRef.current.reset(); euroRef.current.reset(); trailRef.current = []; };
   const trailStateRef = useRef({ skipped: 0 });   // 손목 튐 걸러내는 게이트(pushTrailPoint)
   const trailGateRef = useRef([]);
   // 촬영 위치는 고르지 않고 자동 인식한다(5프레임 연속 같을 때만 바뀜). 저장 기록에도 인식값이 들어간다.
@@ -104,15 +106,9 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const phRef = useRef(null);
   const phSamplesRef = useRef([]);
   const phAllRef = useRef([]);     // 선 키 비율용 장기 버퍼(스쿼트·데드리프트에서 앉은 값이 스케일을 키우지 않게 상위 분위수 사용)
-  const discAccRef = useRef(createPlateDiscAccumulator());   // 원판 자동 인식(거리 기준·슬리브 자동 지정)
-  const discTsRef = useRef(0);
-  const discHolderRef = useRef({ canvas: null });
-  const autoSleeveOffRef = useRef(false);   // 사용자가 슬리브를 직접 해제하면 자동 지정을 멈춘다
   const referenceScaleRef = useRef(null);
-  const autoDiscRef = useRef(null);
-  const sleeveAutoRef = useRef(false);
   const phHistoryRef = useRef([]); // 최근 N프레임 원시값 — 실시간 스케일용 중앙값 평활(단일 프레임 튐 방지)
-  const frameStatsRef = useRef({ total: 0, lost: 0, sleeve: 0 });
+  const frameStatsRef = useRef({ total: 0, lost: 0, plate: 0 });
   const recordingRef = useRef(false);
   const framingRef = useRef({ level: 'bad', message: '' });
   const consumedAutoStartRef = useRef(0);
@@ -158,41 +154,46 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const [calibrationPointCount, setCalibrationPointCount] = useState(0);
   const [rotationDeg] = useCameraRotation();
 
-  autoDiscRef.current = (v, barHint) => {
-    try {
-      const vw = v.videoWidth, vh = v.videoHeight;
-      if (!vw || !vh) return;
-      const disc = scanPlateDisc(v, discHolderRef.current, barHint);
-      const st = discAccRef.current.push(disc);
-      if (!st) return;
-      // 거리 기준: 직접 찍은 기준이 없을 때만 자동 적용. 회전 기종은 세로 기준이 원본 가로.
+  const handleResult = useCallback((rawLms, ts, _video) => {
+    // [2026-12-02 밤] 원판 원형 추적(매 프레임, 축소 흑백 1장). 예전 "색 원판 덩어리 자동 지정"은 랙에 세워 둔
+    //  노랑·초록 원판(안 움직임)을 골라 거리 기준·궤적이 틀어졌고, 원본 해상도 색 추적으로 처리가 7~8fps까지 떨어졌다.
+    //  원판 중심 = 바 위치, 원판 지름 450mm = 거리 기준. 움직이는 원판만 바벨 원판으로 확정(잠금)한다.
+    const tr = plateTrRef.current;
+    let plate = null;
+    let gf = null;
+    if (_video) {
+      gf = grabGrayFrame(_video, grayRef.current, PLATE_FRAME_PX);
+      if (gf) {
+        const cur0 = tr.current();
+        if ((!tr.isLocked() || cur0?.lost) && ts - plateScanTsRef.current > PLATE_SCAN_MS) {
+          plateScanTsRef.current = ts;
+          const wb = barbellPoint(rawLms);
+          tr.scan(gf.gray, gf.w, gf.h, wb ? { x: wb.x, y: wb.y } : null);
+        }
+        plate = tr.update(gf.gray, gf.w, gf.h, ts);
+      }
+    }
+    plateMarkRef.current = plate && gf
+      ? { x: plate.x, y: plate.y, rx: plate.r / gf.w, ry: plate.r / gf.h, locked: plate.locked, lost: plate.lost }
+      : null;
+    const ps = plate?.locked ? 'locked' : plate ? 'candidate' : 'search';
+    if (ps !== plateStateRef.current) { plateStateRef.current = ps; setPlateState(ps); }
+    // 거리 기준: 확정된 원판 지름(최근 중앙값) = 450mm. 사용자가 두 점으로 직접 보정했으면 그쪽을 쓴다.
+    // (키 환산과는 비교하지 않는다 — 원판은 카메라에 가깝고 몸통은 더 멀어 원래 30~40% 차이가 난다)
+    if (plate?.locked && !plate.lost && gf && ts - plateScaleTsRef.current > 500) {
+      plateScaleTsRef.current = ts;
       const swapped = rotationDeg === 90 || rotationDeg === 270;
-      const ratioRot = st.diameterRatio * vh / (swapped ? vw : vh);
+      const ratioRot = (2 * plate.r) / (swapped ? gf.w : gf.h);
       const cur = referenceScaleRef.current;
       if (!cur || cur.auto) {
-        const H = Number(heightCm) || null;
-        const body = H && phRef.current ? bodyHeightScale(phRef.current, H, NOSE_ANKLE_FRACTION) : null;
-        const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null, tag: st.tag });
-        if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.03)) {
+        const ref = autoReferenceFromPlate(ratioRot, { tag: 'track' });
+        if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.02)) {
           referenceScaleRef.current = ref;
           setReferenceScale(ref);
           setCalMsg('');
         }
       }
-      // 슬리브: 지정 안 됐으면 원판 중심(봉 축)을 슬리브로 자동 지정
-      if (!autoSleeveOffRef.current && !capRef.current.isSeeded()) {
-        if (capRef.current.seed(v, st.cx, st.cy)) { setSleeveSet(true); sleeveAutoRef.current = true; }
-      }
-    } catch (e) { /* 자동 인식 실패는 조용히 무시 → 기존 수동 방식 */ }
-  };
-
-  const handleResult = useCallback((rawLms, ts, _video) => {
-    // [2026-12-02] 원판 자동 인식: 녹화 전(대기 중) 약 3회/초. 지름 450mm → 거리 기준, 원판 중심 → 슬리브 자동 지정.
-    if (_video && !recordingRef.current && ts - discTsRef.current > 330) {
-      discTsRef.current = ts;
-      autoDiscRef.current?.(_video, barbellPoint(rawLms));
     }
-    // 오버레이/추적선 없음(RSI 방식) — 캔버스는 비워 둔다.
     const canvas = canvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext('2d');
@@ -200,7 +201,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       if (trailOnRef.current && recordingRef.current) {
         drawSolidBarTrail(ctx, trailRef.current, canvas.width, canvas.height, { minWidthDivisor: canvas.width / 6 });
       }
-      drawVbtOverlays(ctx, canvas.width, canvas.height, sleeveMarkRef.current, calibDrawRef.current, referenceLengthCm);
+      drawVbtOverlays(ctx, canvas.width, canvas.height, plateMarkRef.current, calibDrawRef.current, referenceLengthCm);
     }
 
     // [2026-08-02] 카메라 원본이 회전된 채로 들어오는 기종(키오스크) 보정 —
@@ -246,75 +247,69 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       }
     }
 
-    // 슬리브(봉 끝) 추적: 지정했으면 녹화 전에도 매 프레임 따라가며 화면에 표시해 "지정됨"을 눈으로 확인하게 한다.
+    // 바 위치: 원판이 확정돼 이번 프레임에 잡혔으면 원판 중심, 아니면 양 손목 중점(전신이 보일 때만 —
+    // [렙 카운트 과민반응 2026-08-19] 세트 뒤 일어나 카메라를 볼 때 손목만 남아 가짜 렙이 잡히던 문제).
     const rawBar = barbellPoint(rawLms);
-    const cap = capRef.current;
-    const sleevePt = cap.isSeeded() && _video ? cap.update(_video) : null;
-    const pt = cap.isSeeded()
-      ? anchorRef.current.resolve({ sleeve: sleevePt, active: cap.activeCount() > 0, wrist: rawBar })
-      : null;
-    // 슬리브 색 추적이 손목에서 계속 벗어나 있으면(천장 조명 등으로 드리프트) 손목 기준 위치로 되돌린다.
-    if (pt?.rejected && anchorRef.current.rejectedStreak() >= 8) {
-      cap.relocate(pt.x, pt.y);
-      anchorRef.current.clearStreak();
-    }
-    sleeveMarkRef.current = pt ? { x: pt.x, y: pt.y, source: pt.source } : null;
-    // [2026-12-02] 바 위치 = 슬리브를 지정해 추적이 살아 있으면 슬리브(사람 인식이 안 돼도 바를 따라감),
-    // 아니면 양 손목 중점(스켈레톤). 손목만 쓸 때는 기존처럼 전신 인식이 안 되면 건너뛴다.
-    const useSleeve = !!pt && pt.source === 'sleeve';
-    const bar = useSleeve ? rotateLandmarksNormalized([{ x: pt.x, y: pt.y }], rotationDeg)[0] : barbellPoint(lms);
-    // [렙 카운트 과민반응 2026-08-19] 세트가 끝나고 사람이 일어나 카메라를 보고
-    // 있어도 손목 랜드마크만 남아있으면(부분 검출) 그 위치 변화가 그대로
-    // "가짜 렙"으로 잡혔다. fr.fullBody(머리+발목이 화면 안에 보임)가 아니면
-    // lost 프레임으로 집계만 하고(lostRatio→신뢰도 점수에 반영) 좌표 축적은
-    // 건너뛴다. 단, 슬리브를 직접 지정해 추적 중이면 몸 인식과 무관하게 바를 따라간다.
-    if (!bar || (!useSleeve && !fr.fullBody)) {
-      if (recordingRef.current) {
-        frameStatsRef.current.total += 1;
-        frameStatsRef.current.lost += 1;
-      }
-      return;
-    }
+    const usePlate = !!plate && plate.locked && !plate.lost;
+    const toMeasure = (p) => rotateLandmarksNormalized([{ x: p.x, y: p.y }], rotationDeg)[0];
+    const wristBar = fr.fullBody ? barbellPoint(lms) : null;
+    if (!recordingRef.current) return;
 
-    if (recordingRef.current) {
-      fusedRef.current.push(bar, ts);
-      if (isOlyType(exerciseTypeRef.current)) {
-        // [구간·각도 2026-11-24] 회전 보정된 좌표(lms)로 한쪽 관절을 샘플링한다.
-        const vw = _video?.videoWidth, vh = _video?.videoHeight;
-        const swapped = rotationDeg === 90 || rotationDeg === 270;
-        const aspect = vw && vh ? (swapped ? vh / vw : vw / vh) : 1;
-        olyAspectRef.current = aspect;
-        if (!olySideRef.current) olySideRef.current = betterSide(lms);
-        const j = pickSideJoints(lms, olySideRef.current);
-        if (j) olySamplesRef.current.push({ ts, bar: { x: bar.x, y: bar.y }, j, frontal: frontalRatio(lms, aspect) });
-      }
-      frameStatsRef.current.total += 1;
-      // 실시간 렙 카운트 + 렙 속도/저하 — 엔진이 프레임마다 갱신.
-      const H = Number(heightCm) || null;
-      const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phRef.current, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
-      const lv = fusedRef.current.live(scale.cmPerRatio);
-      if (useSleeve) frameStatsRef.current.sleeve += 1;
-      {
-        // 표시용 궤적점: 슬리브 지정 시 슬리브, 아니면 손목 → 필터 → 렙 단위 유지
-        const tp = pt || (rawBar ? { x: rawBar.x, y: rawBar.y, source: 'wrist' } : null);
-        // 튄 점(랙·캐치 구간의 손목 순간이동)은 main 의 pushTrailPoint 게이트로 거른다
-        if (tp && pushTrailPoint(trailGateRef.current, trailStateRef.current, tp, ts, { keepMs: 1000 })) {
-          const sm = euroRef.current.filter(tp, ts);
-          if (sm) trailRef.current = repTrailRef.current.push(sm, ts, lv.reps);
-        }
-      }
-      setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; });
-      setLiveHud(prev => {
-        if (prev && prev.reps === lv.reps && prev.lastRepVelocity === lv.lastRepVelocity
-          && prev.velocityLossPct === lv.velocityLossPct && prev.phase === lv.phase) return prev;
-        return lv;
-      });
-      liveHudRef.current = {
-        romCm: lv.romCm,
-        meanVelocity: lv.lastRepVelocity ?? lv.bestRepVelocity ?? null,
-        repList: lv.repList || null,
-      };
+    // 한 세트 안에서는 출처를 섞지 않는다(createBarSourceSelector): 원판 확정 시 녹화 시작부터의 원판 기록으로 다시 계산.
+    const step = barSelRef.current.step(ts, {
+      plateLocked: tr.isLocked(),
+      plateBar: usePlate ? toMeasure(plate) : null,
+      plateRaw: usePlate ? { x: plate.x, y: plate.y } : null,
+      plateHistory: (since) => tr.history(since),
+      toMeasure,
+      hasCandidates: tr.hasCandidates(),
+      wristBar,
+      wristRaw: wristBar ? rawBar : null,
+    });
+    if (step.waiting) return;                 // 아직 출처 결정 전(원판 확정 대기) — 모아 뒀다가 결정되면 한꺼번에 넣는다
+    frameStatsRef.current.total += 1;
+    if (step.lost) { frameStatsRef.current.lost += 1; return; }
+    if (usePlate) frameStatsRef.current.plate += 1;
+    if (step.reset) {
+      fusedRef.current.reset();
+      resetTrail();
     }
+    const H = Number(heightCm) || null;
+    // referenceScaleRef: 이번 프레임에 원판 기준이 막 잡혔어도 바로 쓴다(state 는 다음 렌더에 바뀜 → 첫 렙 카드가 키 환산으로 굳는 것 방지)
+    const scale = resolveDistanceScale({ referenceScale: referenceScaleRef.current, personHeightRatio: phRef.current, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
+    const lastTs = step.points.length ? step.points[step.points.length - 1].ts : ts;
+    step.points.forEach(({ bar, ts, raw }) => {
+      fusedRef.current.push(bar, ts);
+      // 표시용 궤적: 다시 계산(재생)할 때는 마지막 1.2초만 그린다
+      if (raw && lastTs - ts <= 1200 && pushTrailPoint(trailGateRef.current, trailStateRef.current, raw, ts, { keepMs: 1000 })) {
+        const sm = euroRef.current.filter(raw, ts);
+        if (sm) trailRef.current = repTrailRef.current.push(sm, ts, fusedRef.current.live(scale.cmPerRatio).reps);
+      }
+    });
+    const bar = step.points.length ? step.points[step.points.length - 1].bar : null;
+    if (bar && isOlyType(exerciseTypeRef.current)) {
+      // [구간·각도 2026-11-24] 회전 보정된 좌표(lms)로 한쪽 관절을 샘플링한다.
+      const vw = _video?.videoWidth, vh = _video?.videoHeight;
+      const swapped = rotationDeg === 90 || rotationDeg === 270;
+      const aspect = vw && vh ? (swapped ? vh / vw : vw / vh) : 1;
+      olyAspectRef.current = aspect;
+      if (!olySideRef.current) olySideRef.current = betterSide(lms);
+      const j = pickSideJoints(lms, olySideRef.current);
+      if (j) olySamplesRef.current.push({ ts, bar: { x: bar.x, y: bar.y }, j, frontal: frontalRatio(lms, aspect) });
+    }
+    // 실시간 렙 카운트 + 렙 속도/저하 — 엔진이 프레임마다 갱신.
+    const lv = fusedRef.current.live(scale.cmPerRatio);
+    setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; });
+    setLiveHud(prev => {
+      if (prev && prev.reps === lv.reps && prev.lastRepVelocity === lv.lastRepVelocity
+        && prev.velocityLossPct === lv.velocityLossPct && prev.phase === lv.phase) return prev;
+      return lv;
+    });
+    liveHudRef.current = {
+      romCm: lv.romCm,
+      meanVelocity: lv.lastRepVelocity ?? lv.bestRepVelocity ?? null,
+      repList: lv.repList || null,
+    };
   }, [heightCm, referenceScale, rotationDeg, referenceLengthCm]);
 
   const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60 });
@@ -400,6 +395,8 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     setCalMsg('');
     setVideoBlob(null); videoBlobRef.current = null;
     camOpenedOnceRef.current = true;
+    plateTrRef.current.reset();
+    plateStateRef.current = 'search'; setPlateState('search');
     start();
   }, [start]);
   const closeCam = () => {
@@ -420,22 +417,32 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     canvas.width = size.width; canvas.height = size.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    let lastDraw = 0;
     const draw = () => {
+      // 녹화는 30fps 면 충분 — 화면 주사율(60~120Hz)마다 그리면 원판 추적·포즈 인식이 밀린다
+      const now = performance.now();
+      if (now - lastDraw < 31) { composeRafRef.current = requestAnimationFrame(draw); return; }
+      lastDraw = now;
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg); // 검은 여백 없이 중앙 크롭(+회전 보정)
       if (trailOnRef.current && recordingRef.current && trailRef.current.length > 1) {
         const mapped = coverMapPath(trailRef.current, video, canvas.width, canvas.height, rotationDeg);
-        drawSolidBarTrail(ctx, mapped, canvas.width, canvas.height);
+        drawSolidBarTrail(ctx, mapped, canvas.width, canvas.height, { minWidthDivisor: 110 });
       }
       const elapsedSec = recordingRef.current ? (performance.now() - recordStartRef.current) / 1000 : null;
+      const mv = liveHudRef.current.meanVelocity;
       drawLiftingDataHud(ctx, canvas.width, canvas.height, {
         title: 'VBT',
         romCm: liveHudRef.current.romCm,
-        meanVelocity: liveHudRef.current.meanVelocity,
+        meanVelocity: mv,
         repList: liveHudRef.current.repList,
         elapsedSec,
         recording: recordingRef.current,
+        // [2026-12-02] 가운데(바 궤적)를 비우고 게이지는 우상단 작게, 숫자 기준은 한 줄로 영상에 함께 남긴다
+        gaugePlacement: 'corner',
+        zone: Number.isFinite(mv) ? velocityZone(mv) : null,
+        legend: VBT_LEGEND,
       });
       composeRafRef.current = requestAnimationFrame(draw);
     };
@@ -520,12 +527,20 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       addCalibrationPoint({ x: nx, y: ny });
       return;
     }
-    // 거리 보정 중이 아니면: 누른 곳을 슬리브(봉 끝)로 지정 — 궤적이 손목 대신 여기에 붙는다.
-    capRef.current.clear();
-    anchorRef.current.reset();
-    euroRef.current.reset();
-    sleeveAutoRef.current = false;
-    if (capRef.current.seed(v, nx, ny)) setSleeveSet(true);
+    // 거리 보정 중이 아니면: 누른 곳의 원판으로 고정(자동 확정이 안 될 때) — 그 원판 테두리를 찾아 바로 잠근다.
+    const gf = grayRef.current;
+    if (!gf?.gray) return;
+    const cands = detectCircles(gf.gray, gf.w, gf.h, { maxCandidates: 6, minCoverage: 0.25, minPeak: 0.07 });
+    const tx = nx * gf.w, ty = ny * gf.h;
+    const hit = cands
+      .filter((c) => Math.hypot(c.cx - tx, c.cy - ty) <= c.r * 1.15)
+      .sort((a, b) => b.r - a.r)[0];
+    if (hit && plateTrRef.current.forceLock(hit)) {
+      euroRef.current.reset();
+      setCalMsg('누른 원판으로 고정했습니다');
+    } else {
+      setCalMsg('누른 곳에서 원판 테두리를 못 찾았습니다 — 원판 전체가 보이게 하고 원판 가운데를 눌러 주세요');
+    }
   };
 
   // 세트 종료 시 융합 궤적·교차검증·COG 이격을 한 번에 계산하는 공통 헬퍼(LiftingMeasure와 동일 패턴).
@@ -575,7 +590,8 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       // [fps 확인 2026-12-02] 이 측정이 실제 몇 fps로 찍히고 처리됐는지, 바 위치를 어디서 얻었는지 기록
       captureFps: fpsInfoRef.current?.stream ?? null,
       processedFps: fpsInfoRef.current?.proc ?? null,
-      barSourcePct: fs.total ? Math.round((fs.sleeve / fs.total) * 100) : 0,
+      barSourcePct: fs.total ? Math.round((fs.plate / fs.total) * 100) : 0,
+      barSource: barSelRef.current.source(),   // 'plate'(원판 추적) | 'wrist'(손목 중점) | null
     };
   }, [heightCm, referenceScale, exerciseType]);
 
@@ -595,7 +611,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     if (!res) { alert('기록된 움직임이 부족합니다. 다시 측정하세요.'); return; }
     if (res.error === 'no_height') { alert('키(cm)를 입력하고 전신이 보이게 측정하세요.'); return; }
     if (res.lostRatio > 0.4) {
-      alert('관절 인식이 자주 끊겼습니다(인식 ' + Math.round((1 - res.lostRatio) * 100) + '%). 전신·양팔이 화면에 들어오게 다시 측정해 주세요.');
+      alert('바 위치 인식이 자주 끊겼습니다(인식 ' + Math.round((1 - res.lostRatio) * 100) + '%). 원판 전체(또는 전신·양팔)가 화면에 들어오게 다시 측정해 주세요.');
     }
     setResult(res);
     if (autoLimited) alert('최대 60초 녹화가 완료되었습니다.');
@@ -611,7 +627,8 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     olySideRef.current = null;
         phSamplesRef.current = [];
         phHistoryRef.current = [];
-        frameStatsRef.current = { total: 0, lost: 0, sleeve: 0 };
+        frameStatsRef.current = { total: 0, lost: 0, plate: 0 };
+        barSelRef.current.begin(performance.now());
         liveHudRef.current = { romCm: null, meanVelocity: null, repList: null };
         setLiveReps(0);
         setLiveHud(null);
@@ -660,7 +677,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       if (!res) { alert('기록된 움직임이 부족합니다. 다시 측정하세요.'); return; }
       if (res.error === 'no_height') { alert('키(cm)를 입력·적용한 뒤, 사람 전신이 보이게 측정하세요.'); return; }
       if (res.lostRatio > 0.4) {
-        alert('관절 인식이 자주 끊겼습니다(인식 ' + Math.round((1 - res.lostRatio) * 100) + '%). 전신·양팔이 화면에 들어오게 다시 측정해 주세요.');
+        alert('바 위치 인식이 자주 끊겼습니다(인식 ' + Math.round((1 - res.lostRatio) * 100) + '%). 원판 전체(또는 전신·양팔)가 화면에 들어오게 다시 측정해 주세요.');
       }
       setResult(res);
     }
@@ -704,6 +721,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       captureFps: result.captureFps ?? null,
       processedFps: result.processedFps ?? null,
       barSourcePct: result.barSourcePct ?? null,
+      barSource: result.barSource ?? null,
       videoBlob: videoBlobRef.current || videoBlob || null,
     });
   };
@@ -738,18 +756,17 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
             키 미입력 — 속도 계산엔 키 필요
           </span>
         )}
-        {/* 슬리브 지정 여부 — 지정하면 화면에 고리가 뜬다(초록=색 추적 중, 주황=놓쳐서 손목 기준) */}
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${sleeveSet ? 'bg-emerald-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
-          {sleeveSet ? (sleeveAutoRef.current ? '슬리브 ✓ 원판 자동 지정 (초록 고리=추적 중)' : '슬리브 ✓ 지정됨 (초록 고리=추적 중)') : '원판 자동 인식 중… (안 잡히면 봉 끝을 눌러 주세요)'}
+        {/* 원판 추적 상태 — 화면 고리: 흰 점선=후보, 초록=바벨 원판 확정(추적 중) */}
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${plateState === 'locked' ? 'bg-emerald-500/85 text-slate-950' : plateState === 'candidate' ? 'bg-amber-400/90 text-slate-950' : 'bg-slate-700/90 text-white'}`}>
+          {plateState === 'locked' ? '원판 추적 중 ✓ (초록 고리)'
+            : plateState === 'candidate' ? '원판 찾음 — 바를 한 번 내렸다 올리면 자동 확정'
+            : '원판 찾는 중… 원판 전체가 보이게 (안 잡히면 원판을 눌러 지정)'}
         </span>
-        {liveConf && (
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${liveConf.level === 'high' ? 'bg-emerald-500/85 text-slate-950' : liveConf.level === 'mid' ? 'bg-amber-400/90 text-slate-950' : 'bg-rose-500/85 text-white'}`}
-            title={liveConf.note || ''}>
-            거리 신뢰도 {liveConf.pct}%{liveConf.note ? ` · ${liveConf.note}` : ''}
-          </span>
-        )}
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${referenceScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
-          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm${referenceLengthCm === 45 ? '=450mm 원판' : ''})` : (calMsg || (referenceScale ? (referenceScale.auto ? '원판 450mm 자동 보정 ✓' : `기준물 ${referenceLengthCm}cm 보정 ✓`) : '키로 환산 중 (색 원판이 보이면 자동 보정)'))}
+        {/* 거리 기준 + 신뢰도(한 줄) */}
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${calibrating || calMsg ? 'bg-cyan-400/90 text-slate-950' : !liveConf ? 'bg-slate-700/90 text-white' : liveConf.level === 'high' ? 'bg-emerald-500/85 text-slate-950' : liveConf.level === 'mid' ? 'bg-amber-400/90 text-slate-950' : 'bg-rose-500/85 text-white'}`}
+          title={liveConf?.note || ''}>
+          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm${referenceLengthCm === 45 ? '=450mm 원판' : ''})`
+            : calMsg || `거리: ${referenceScale ? (referenceScale.auto ? '원판 450mm 자동' : `기준물 ${referenceLengthCm}cm`) : '키 환산'}${liveConf ? ` · 신뢰도 ${liveConf.pct}%` : ''}`}
         </span>
         {fps && (fps.stream || fps.proc) ? (
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${fpsLevel(fps.stream, fps.proc) === 'good' ? 'bg-emerald-500/85 text-slate-950' : fpsLevel(fps.stream, fps.proc) === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
@@ -796,16 +813,16 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
           className={`h-14 px-3 rounded-2xl text-[11px] font-black active:scale-95 disabled:opacity-50 backdrop-blur ${calibrating ? 'bg-cyan-400 text-slate-950' : 'bg-white/[0.08] border border-white/15 text-white'}`}>
           📐<span className="block text-[9px] mt-0.5">{calibrating ? '보정점' : '거리 보정'}</span>
         </button>
-        {!sleeveSet && !recording && (
+        {plateState !== 'locked' && !recording && (
           <div className="h-14 px-2 rounded-2xl text-[10px] font-bold leading-tight text-white/90 bg-white/[0.08] border border-white/15 backdrop-blur flex items-center text-center">
-            슬리브(봉 끝)를<br />눌러 지정
+            안 잡히면<br />원판을 눌러 지정
           </div>
         )}
-        {sleeveSet && (
+        {plateState === 'locked' && !recording && (
           <button
-            onClick={() => { capRef.current.clear(); anchorRef.current.reset(); euroRef.current.reset(); sleeveMarkRef.current = null; autoSleeveOffRef.current = true; sleeveAutoRef.current = false; setSleeveSet(false); }}
+            onClick={() => { plateTrRef.current.reset(); euroRef.current.reset(); plateMarkRef.current = null; plateStateRef.current = 'search'; setPlateState('search'); setCalMsg(''); }}
             className="h-14 px-3 rounded-2xl text-[11px] font-black active:scale-95 backdrop-blur bg-amber-400 text-slate-950">
-            🎯<span className="block text-[9px] mt-0.5">슬리브 해제</span>
+            🎯<span className="block text-[9px] mt-0.5">원판 다시 찾기</span>
           </button>
         )}
         <button
@@ -854,6 +871,9 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
             value={liveHud?.lastRepVelocity ?? null}
             unit="m/s" decimals={2}
             arc min={0} max={1.5} accent="#22d3ee"
+            sub={Number.isFinite(liveHud?.lastRepVelocity) ? velocityZone(liveHud.lastRepVelocity)?.label : null}
+            subColor={ZONE_HEX[velocityZone(liveHud?.lastRepVelocity ?? NaN)?.color]}
+            note="평균속도 = 올리는 구간 평균 · LOSS = 이 세트 최고 렙 대비 저하(10%↑ 주의 · 20%↑ 세트 종료 권장) · ROM = 바 이동폭"
             stats={[
               { label: 'REP', value: liveReps },
               { label: 'BEST', value: liveHud?.bestRepVelocity ?? null, unit: 'm/s' },

@@ -35,9 +35,10 @@ describe('화면 배선', () => {
     expect(s).toMatch(/lastTouchRef/);
     expect(s).toMatch(/onClick=\{handleTap\}/);
   });
-  it('VbtMeasure 슬리브 기준 위치·fps 저장', () => {
+  it('VbtMeasure 바 위치 출처(원판/손목)·fps 저장', () => {
     const s = read('../ai-measure/menus/VbtMeasure.jsx');
-    expect(s).toMatch(/useSleeve/);
+    expect(s).toMatch(/usePlate/);
+    expect(s).toMatch(/barSource: result\.barSource/);
     expect(s).toMatch(/captureFps/);
     expect(s).toMatch(/processedFps/);
   });
