@@ -22,12 +22,14 @@ const WASM_ROOT = `${TV_ROOT}/wasm`;
 // poseBackend.js 주석과 동일 — "발목/발 등 말단 관절은 full이 lite보다 안정적").
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 
+import { FRONT_PERSON_MAX_POSES, createFrontPersonPicker } from './frontPerson';
+
 async function _createWithDelegate(PoseLandmarker, FilesetResolver, delegate) {
   const fileset = await FilesetResolver.forVisionTasks(WASM_ROOT);
   return PoseLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: MODEL_URL, delegate },
     runningMode: 'IMAGE',
-    numPoses: 1,
+    numPoses: FRONT_PERSON_MAX_POSES, // 여러 명이면 맨 앞 1명(frontPerson.js)
     // [2026-11-27] 비교 화면 인식률: 0.5 → 0.3. 잘못 잡은 점은 가시성 확인(overlayAlign)과
     //  동작 분석의 점 직접 수정으로 걸러낸다.
     minPoseDetectionConfidence: 0.3,
@@ -77,7 +79,7 @@ export async function loadImagePoseLandmarker() {
 export function detectPoseImage(source) {
   if (!_landmarker || !source) return null;
   const result = _landmarker.detect(source);
-  const lm = result?.landmarks?.[0];
+  const lm = createFrontPersonPicker().pick(result?.landmarks, (source.naturalWidth || source.videoWidth || source.width || 1) / (source.naturalHeight || source.videoHeight || source.height || 1));
   try { recordRecognitionFrame(lm && lm.length ? lm : null); } catch (e) { /* 집계 실패는 무시 */ }
   try { setFrameAspect(source.naturalWidth || source.videoWidth || source.width, source.naturalHeight || source.videoHeight || source.height); } catch (e) { /* 무시 */ }
   if (!lm || !lm.length) return null;
