@@ -1003,3 +1003,7 @@
 - 수정: 공용 `menus/useResave.jsx`(훅+`ResaveBar`) + `core/resave.js`(`buildResavePatch`). 저장 당시와 입력이 달라지면 "수정한 내용 저장" 버튼이 떠서 같은 세션을 `aiStore.updateSession`으로 교체 저장(허브 `handleUpdate`). `updateSession`은 분석이 바뀌면 통합 리포트 사본도 다시 씀(best-effort). 대상: 11·12번 심폐지구력, 시니어, PAPS.
 - 확인 못 함: 실기기에서 저장 후 재저장 동작, 다른 측정(리프팅·스탠스·스쿼트 등)의 같은 유형 문제는 점검 범위 밖.
 - 테스트 +1 파일(`test_resave_1202`). 전체 통과, 빌드 통과.
+
+## 2026-12-02 — 12분 달리기 리포트 비교 확장 (feat/cardio-compare-1202, Claude)
+- 이전 대비 변화에 거리 외 지표 추가(`cardioTest.js cardioDerived`·`extraChangeRows`): 평균 속도·1km 페이스(시간 고정 테스트: 12분·6분 걷기), 심박당 이동거리(거리를 직접 잰 기록만), 후반 심박 상승(1초 원본 전·후반 평균 차), 1분 뒤 심박. 추이 표(`CardioReportSheet`)에 속도·심박당 거리·후반 심박↑ 열(값이 있을 때만).
+- 판정 기준 없이 값 비교만. 테스트 +1 파일(`cardio_cooper12_compare_1202`). 실기기 확인 못 함.

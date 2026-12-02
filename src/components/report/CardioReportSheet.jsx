@@ -128,6 +128,7 @@ export default function CardioReportSheet({ report, member, previous = null, his
   // 같은 묶음(실내/필드 + 장비 + 테스트)끼리만 모은 과거 기록
   const ctxLabel = cardioContextLabel(p.machineId);
   const groupHist = cardioGroupHistory(p, [...(history || []), previous].filter(Boolean));
+  const histExtra = groupHist.rows.some((r) => r.kmh != null || r.mPerBeat != null || r.hrDrift != null);
   const pace = cardioPaceRecommendation(p);
   const sinceFirst = groupHist.oldest ? cardioChangeSummary(p, groupHist.oldest) : null;
 
@@ -204,7 +205,7 @@ export default function CardioReportSheet({ report, member, previous = null, his
           {groupHist.rows.length > 0 && (
             <UnifiedReportSection title={`${ctxLabel} · ${p.machineLabel || ''} 추이`} subtitle={`같은 장비·같은 테스트(${p.protocolLabel || ''}) 기록만 비교`} className="mb-4">
               <table className="w-full text-[12px]" data-testid="cardio-group-history">
-                <thead><tr className="text-left text-slate-500"><th className="py-1">날짜</th><th>VO2max</th><th>기록</th><th>평균 심박</th><th>1분 회복</th></tr></thead>
+                <thead><tr className="text-left text-slate-500"><th className="py-1">날짜</th><th>VO2max</th><th>기록</th><th>평균 심박</th><th>1분 회복</th>{histExtra && <><th>속도</th><th>심박당 거리</th><th>후반 심박↑</th></>}</tr></thead>
                 <tbody>
                   {groupHist.rows.map((r) => (
                     <tr key={r.date + String(r.timeSec) + String(r.distanceM)} className="border-t border-slate-200 dark:border-slate-700">
@@ -213,6 +214,7 @@ export default function CardioReportSheet({ report, member, previous = null, his
                       <td className="font-mono">{r.distanceM && !r.timeSec ? `${r.distanceM}m` : r.timeSec ? `${formatClock(r.timeSec)}${r.distanceM ? ` · ${r.distanceM}m` : ''}` : '-'}</td>
                       <td className="font-mono">{r.avgHr ?? '-'}</td>
                       <td className="font-mono">{r.drop60 ?? '-'}</td>
+                      {histExtra && <><td className="font-mono">{r.kmh != null ? `${r.kmh}km/h` : '-'}</td><td className="font-mono">{r.mPerBeat != null ? `${r.mPerBeat}m` : '-'}</td><td className="font-mono">{r.hrDrift != null ? `${r.hrDrift > 0 ? '+' : ''}${r.hrDrift}` : '-'}</td></>}
                     </tr>
                   ))}
                 </tbody>
