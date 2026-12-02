@@ -58,3 +58,29 @@ describe('원판 자동 인식', () => {
     expect(s).toMatch(/autoSleeveOffRef/);
   });
 });
+
+describe('검정(5kg) 원판·1RM 적용', () => {
+  const dark = (cx, cy, r) => { const W = 160, H = 90; return { W, H, d: img(W, H, [{ cx, cy, r, hole: 5, c: [22, 22, 22] }], [150, 150, 150]) }; };
+  it('손목 근처 검정 원판은 인식, 먼 곳이면 거부', () => {
+    const { W, H, d } = dark(100, 45, 26);
+    const near = findPlateDisc(d, W, H, { allowDark: true, hint: { x: 0.55, y: 0.5, aspect: 16 / 9, maxDist: 0.35 } });
+    expect(near?.tag).toBe('black');
+    expect(near.diameterRatio).toBeCloseTo(53 / 90, 1);
+    const far = findPlateDisc(d, W, H, { allowDark: true, hint: { x: 0.05, y: 0.05, aspect: 16 / 9, maxDist: 0.35 } });
+    expect(far).toBeNull();
+  });
+  it('hint 없으면 검정은 시도하지 않음', () => {
+    const { W, H, d } = dark(100, 45, 26);
+    expect(findPlateDisc(d, W, H)).toBeNull();
+  });
+  it('검정 자동 기준은 키 환산과 25% 넘게 다르면 거부', () => {
+    expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 160, tag: 'black' })).toBeNull();
+    expect(autoReferenceFromPlate(0.4, { bodyCmPerRatio: 160, tag: 'yellow' })).not.toBeNull();
+  });
+  it('1RM 화면: 원판 자동 기준 우선, 탭 색 추적은 쓰지 않음', () => {
+    const s = fs.readFileSync(new URL('../ai-measure/menus/OneRMEstimate.jsx', import.meta.url), 'utf8');
+    expect(s).toMatch(/scanPlateDisc/);
+    expect(s).toMatch(/plateScaleRef\.current/);
+    expect(s).not.toContain('cap.update(');
+  });
+});

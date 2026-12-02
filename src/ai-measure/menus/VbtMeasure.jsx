@@ -17,7 +17,7 @@ import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../
 import { pickRecorderMime } from '../core/recordSink';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { createMultiTracker } from '../core/endcapTracker';
-import { findPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
+import { scanPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
 import { createOneEuro, createSleeveAnchor, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
 import { fpsLevel } from '../core/fpsMeter';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
@@ -106,7 +106,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const phAllRef = useRef([]);     // 선 키 비율용 장기 버퍼(스쿼트·데드리프트에서 앉은 값이 스케일을 키우지 않게 상위 분위수 사용)
   const discAccRef = useRef(createPlateDiscAccumulator());   // 원판 자동 인식(거리 기준·슬리브 자동 지정)
   const discTsRef = useRef(0);
-  const discCanvasRef = useRef(null);
+  const discHolderRef = useRef({ canvas: null });
   const autoSleeveOffRef = useRef(false);   // 사용자가 슬리브를 직접 해제하면 자동 지정을 멈춘다
   const referenceScaleRef = useRef(null);
   const autoDiscRef = useRef(null);
@@ -158,17 +158,11 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const [calibrationPointCount, setCalibrationPointCount] = useState(0);
   const [rotationDeg] = useCameraRotation();
 
-  autoDiscRef.current = (v) => {
+  autoDiscRef.current = (v, barHint) => {
     try {
       const vw = v.videoWidth, vh = v.videoHeight;
       if (!vw || !vh) return;
-      const W = 160, Hh = Math.max(40, Math.round(W * vh / vw));
-      let cv = discCanvasRef.current;
-      if (!cv) { cv = document.createElement('canvas'); discCanvasRef.current = cv; }
-      if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
-      const ctx = cv.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(v, 0, 0, W, Hh);
-      const disc = findPlateDisc(ctx.getImageData(0, 0, W, Hh).data, W, Hh);
+      const disc = scanPlateDisc(v, discHolderRef.current, barHint);
       const st = discAccRef.current.push(disc);
       if (!st) return;
       // 거리 기준: 직접 찍은 기준이 없을 때만 자동 적용. 회전 기종은 세로 기준이 원본 가로.
@@ -178,7 +172,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       if (!cur || cur.auto) {
         const H = Number(heightCm) || null;
         const body = H && phRef.current ? bodyHeightScale(phRef.current, H, NOSE_ANKLE_FRACTION) : null;
-        const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null });
+        const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null, tag: st.tag });
         if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.03)) {
           referenceScaleRef.current = ref;
           setReferenceScale(ref);
@@ -196,7 +190,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     // [2026-12-02] 원판 자동 인식: 녹화 전(대기 중) 약 3회/초. 지름 450mm → 거리 기준, 원판 중심 → 슬리브 자동 지정.
     if (_video && !recordingRef.current && ts - discTsRef.current > 330) {
       discTsRef.current = ts;
-      autoDiscRef.current?.(_video);
+      autoDiscRef.current?.(_video, barbellPoint(rawLms));
     }
     // 오버레이/추적선 없음(RSI 방식) — 캔버스는 비워 둔다.
     const canvas = canvasRef.current;

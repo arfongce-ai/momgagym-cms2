@@ -14,7 +14,7 @@ const PLATE_TAGS = new Set(['red', 'blue', 'yellow', 'green']);
  * @returns {{cx:number, cy:number, diameterPx:number, diameterRatio:number, tag:string, fill:number, score:number}|null}
  *   cx,cy,diameterRatio 는 0~1(프레임 높이=1 단위가 아니라 diameterRatio = 지름픽셀/h). 호출부에서 회전·화면비 환산.
  */
-export function findPlateDisc(data, w, h, { minAreaFrac = 0.004 } = {}) {
+export function findPlateDisc(data, w, h, { minAreaFrac = 0.004, allowDark = false, hint = null } = {}) {
   if (!data || !w || !h) return null;
   const n = w * h;
   const tags = new Array(n);
@@ -22,6 +22,21 @@ export function findPlateDisc(data, w, h, { minAreaFrac = 0.004 } = {}) {
     const t = classifyPixel(data[p], data[p + 1], data[p + 2]);
     tags[i] = t && PLATE_TAGS.has(t) ? t : null;
   }
+  const colored = scanComponents(tags, w, h, minAreaFrac, null);
+  if (colored) return colored;
+  // 색 원판이 없으면 검정(5kg) 원판 시도 — 바닥·랙과 혼동하지 않게 손목(hint) 근처의 원형 덩어리만 인정.
+  if (!allowDark || !hint) return null;
+  const dark = new Array(n);
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const mx = Math.max(data[p], data[p + 1], data[p + 2]);
+    const mn = Math.min(data[p], data[p + 1], data[p + 2]);
+    dark[i] = mx < 62 && (mx - mn) < 40 ? 'black' : null;
+  }
+  return scanComponents(dark, w, h, 0.015, hint);
+}
+
+function scanComponents(tags, w, h, minAreaFrac, hint) {
+  const n = w * h;
   const seen = new Uint8Array(n);
   let best = null;
   const stack = [];
@@ -48,8 +63,14 @@ export function findPlateDisc(data, w, h, { minAreaFrac = 0.004 } = {}) {
     const bw = maxX - minX + 1, bh = maxY - minY + 1;
     const ar = Math.min(bw, bh) / Math.max(bw, bh);   // 원판이면 1에 가까움(옆으로 기울면 낮아짐)
     const fill = area / (bw * bh);                    // 꽉 찬 원 0.785, 가운데 구멍·가림 있으면 낮음
-    if (ar < 0.55 || fill < 0.30 || fill > 0.92) continue;
-    const score = ar * 0.5 + Math.min(fill / 0.785, 1) * 0.3 + Math.min(area / (n * 0.05), 1) * 0.2;
+    const dark = tag === 'black';
+    if (dark) {
+      // 검정은 더 엄격: 거의 정원 + 손목 근처(프레임 높이 기준 거리, x 는 화면비 보정)
+      if (ar < 0.75 || fill < 0.45 || fill > 0.88) continue;
+      const ccx = (minX + bw / 2) / w, ccy = (minY + bh / 2) / h;
+      if (Math.hypot((ccx - hint.x) * (hint.aspect || 1), ccy - hint.y) > (hint.maxDist || 0.35)) continue;
+    } else if (ar < 0.55 || fill < 0.30 || fill > 0.92) continue;
+    const score = (dark ? 0.8 : 1) * ar * 0.5 + Math.min(fill / 0.785, 1) * 0.3 + Math.min(area / (n * 0.05), 1) * 0.2;
     if (!best || score > best.score) {
       const diameterPx = Math.max(bw, bh);
       best = { cx: (minX + bw / 2) / w, cy: (minY + bh / 2) / h, diameterPx, diameterRatio: diameterPx / h, tag, fill, ar, score };
@@ -85,10 +106,29 @@ export function createPlateDiscAccumulator({ minCount = 6, tolerance = 0.06, kee
 }
 
 /** 확정된 원판 지름(프레임 높이=1 단위) → 거리 기준 스케일. 키 환산과 35% 넘게 다르면 거부(null). */
-export function autoReferenceFromPlate(diameterRatio, { bodyCmPerRatio = null, maxDisagree = 0.35 } = {}) {
+export function autoReferenceFromPlate(diameterRatio, opts = {}) {
+  const { bodyCmPerRatio = null } = opts;
+  const maxDisagree = opts.maxDisagree ?? (opts.tag === 'black' ? 0.25 : 0.35);
   const r = Number(diameterRatio);
   if (!(r > 0.03)) return null;
   const cmPerRatio = PLATE_CALIBRATION_DIAMETER_CM / r;
   if (bodyCmPerRatio > 0 && Math.abs(cmPerRatio - bodyCmPerRatio) / bodyCmPerRatio > maxDisagree) return null;
-  return { source: 'reference', auto: true, knownLengthCm: PLATE_CALIBRATION_DIAMETER_CM, referenceRatio: Math.round(r * 10000) / 10000, cmPerRatio };
+  return { source: 'reference', auto: true, autoTag: opts.tag || null, knownLengthCm: PLATE_CALIBRATION_DIAMETER_CM, referenceRatio: Math.round(r * 10000) / 10000, cmPerRatio };
+}
+
+/**
+ * 비디오 프레임 → 축소 캔버스 → 원판 찾기. holder 는 {canvas} 객체(재사용).
+ * barHint: 바(손목 중점) 정규화 위치 {x,y} — 검정 원판 후보를 손목 근처로 제한.
+ */
+export function scanPlateDisc(video, holder, barHint = null) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return null;
+  const W = 160, Hh = Math.max(40, Math.round(W * vh / vw));
+  if (!holder.canvas) holder.canvas = document.createElement('canvas');
+  const cv = holder.canvas;
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, 0, 0, W, Hh);
+  const hint = barHint ? { x: barHint.x, y: barHint.y, aspect: vw / vh, maxDist: 0.35 } : null;
+  return findPlateDisc(ctx.getImageData(0, 0, W, Hh).data, W, Hh, { allowDark: !!hint, hint });
 }
