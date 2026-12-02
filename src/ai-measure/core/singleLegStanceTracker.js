@@ -141,6 +141,10 @@ export class SingleLegStanceTracker {
     this.liftedSide = stanceLeg === 'left' ? 'right' : 'left';
     this.tuning = { ...SLST_TRACK_TUNING, ...opts };
     this.maxTrials = opts.maxTrials ?? 2;
+    // [2026-12-02] 목표 유지시간(ms): 이만큼 버틴 뒤의 발내림·휘청임은 실패가 아니라 정상 종료로 기록.
+    this.targetMs = opts.targetMs ?? null;
+    // 상한(문헌 규준 45초 상한): 도달하면 자동으로 정상 종료.
+    this.capMs = opts.capMs ?? 45000;
 
     this.trials = []; // 완료된 시행 요약(내부 표현). 최대 maxTrials개.
     this.phase = 'waiting'; // waiting | holding
@@ -303,6 +307,10 @@ export class SingleLegStanceTracker {
       this._prevT = tMs;
     }
 
+    // [2026-12-02] 상한(45초)까지 버텼으면 더 재지 않고 정상 종료.
+    if (tMs - this._liftStartMs >= this.capMs) { this._balanceLoss = false; this._closeHold(tMs, 'manual_stop'); return; }
+    const reachedTarget = this.targetMs != null && tMs - this._liftStartMs >= this.targetMs;
+
     const tilt = settling ? null : pelvicTiltDegOf(lm);
     if (tilt != null) this._maxPelvicTiltDeg = Math.max(this._maxPelvicTiltDeg, tilt);
 
@@ -311,6 +319,8 @@ export class SingleLegStanceTracker {
     // 세우고 유지시간을 계속 누적해 "흔들려도 계속 됨"으로 보였다 — 시행 자체는
     // 여전히 balanceLoss:true로 저장되어 singleLegStance.js가 즉시확정 RISK로 판정한다.
     if (this._balanceLoss) {
+      // 목표 시간을 채운 뒤의 휘청임(대개 발을 내리는 동작)은 정상 종료로 본다.
+      if (reachedTarget) { this._balanceLoss = false; this._closeHold(tMs, 'manual_stop'); return; }
       this._closeHold(tMs, 'balance_loss');
       return;
     }
@@ -326,6 +336,7 @@ export class SingleLegStanceTracker {
       if (yawDelta >= this.tuning.rotationYawDeltaDeg) {
         if (this._rotatedSinceMs == null) this._rotatedSinceMs = tMs;
         if (tMs - this._rotatedSinceMs >= this.tuning.rotationHysteresisMs) {
+          if (reachedTarget) { this._closeHold(tMs, 'manual_stop'); return; }
           this._balanceLoss = true; // 회전도 정적 자세 유지 실패 — 즉시확정 RISK로 남긴다.
           this._closeHold(tMs, 'rotation');
           return;
@@ -343,7 +354,7 @@ export class SingleLegStanceTracker {
     if (lift < this.releaseBand) {
       if (this._belowReleaseSinceMs == null) this._belowReleaseSinceMs = tMs;
       if (tMs - this._belowReleaseSinceMs >= this.tuning.releaseHysteresisMs) {
-        this._closeHold(tMs, 'foot_down');
+        this._closeHold(tMs, reachedTarget ? 'manual_stop' : 'foot_down');
       }
     } else {
       this._belowReleaseSinceMs = null;

@@ -9,6 +9,7 @@
 //  이 컴포넌트를 두 번(왼쪽→오른쪽) 실행시켜 모은다.
 // ════════════════════════════════════════════════════════════════════════
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { holdThresholdsForAge } from '../core/singleLegStance';
 import { StandingCalibrator, SingleLegStanceTracker } from '../core/singleLegStanceTracker';
 import { analyzeUploadedVideo, CAPTURE_PRESETS } from '../core/videoAnalyzer';
 
@@ -61,7 +62,7 @@ export default function StanceUploadAnalysis({ member, stanceLeg, eyesClosed, on
         onFrame: ({ landmarks, tMs }) => {
           if (!calib.locked) {
             calib.push(landmarks);
-            if (calib.locked) tracker = new SingleLegStanceTracker(calib.result, stanceLeg);
+            if (calib.locked) tracker = new SingleLegStanceTracker(calib.result, stanceLeg, { targetMs: holdThresholdsForAge(Number(member?.age) || null, { eyes: eyesClosed ? 'closed' : 'open' }).targetMs });
           } else if (tracker) {
             tracker.push(landmarks, tMs);
           }

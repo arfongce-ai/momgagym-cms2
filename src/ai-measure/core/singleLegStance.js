@@ -158,8 +158,12 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
 
   // ── 1) 즉시확정: 균형 상실 / 스텝아웃 / 최소 유지시간 미달 ──
   const immediateReasons = [];
-  if (trial.balanceLoss) immediateReasons.push('balance_loss');
-  if (trial.stepOut) immediateReasons.push('step_out');
+  // [2026-12-02] 목표 유지시간을 채운 뒤의 발내림·휘청임은 "실패"가 아니라 검사의 정상적인 끝이다.
+  //  (43.9초 버텼는데 마지막에 발을 내리는 순간이 '스텝아웃'·'균형 상실'로 잡혀 전부 위험으로 나왔음)
+  //  목표 시간 전에 일어난 경우만 즉시확정 실패로 본다.
+  const reachedTarget = (trial.holdTimeMs ?? 0) >= th.targetMs;
+  if (trial.balanceLoss && !reachedTarget) immediateReasons.push('balance_loss');
+  if (trial.stepOut && !reachedTarget) immediateReasons.push('step_out');
   if ((trial.holdTimeMs ?? 0) < th.minMs) immediateReasons.push('hold_time_insufficient');
 
   const base = {
