@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-02 · Claude Code · SLST 조기 종료 세부 단계(주의/관심/경계) + 재평가 (브랜치 feat/slst-stages-1202)
+- `singleLegStance.js`: 최소~목표 구간을 3등분 → stage `attention(주의, 점수65)`/`interest(관심, 75)`/`watch(경계, 85)`. status는 그대로 `caution`, 레그에 `stage` 추가(저장 스키마는 필드 추가만).
+- 10초(최소) 미만 중간 종료: 위험으로 기록하되 값은 남김. 최소의 절반(눈뜨고 5초) 미만이면 `reassess:true` → 화면에 '재평가 필요함'(status는 risk 유지).
+- `StanceReportDashboard.jsx`: holdToken(재평가/단계 라벨), 다른 지표는 값이 있으면 '측정 안 됨' 대신 '기록만(판정 제외)', 판정 기준 안내 문구 추가.
+- 가정: 3등분 경계(눈뜨고 10~16.7~23.3~30초), 위험도 순서 주의>관심>경계. 바꾸려면 `earlyEndStage`, `STANCE_STAGE_SCORE`.
+- 이미 저장된 리포트는 재계산하지 않음. 테스트 4216 통과, 빌드 통과. 실기기 미확인.
+
 ### 2026-12-02 · Claude Code · 한발 서기(SLST) 목표 시간 이후 종료를 '위험'으로 판정하던 문제 (브랜치 fix/slst-1202)
 - 증상: 눈뜨고 43.9/42초·눈감고 59.3/56초를 버텼는데 4개 전부 '위험'(35점). 원인: 발을 내리는 정상 종료가 `stepOut`(foot_down)·`balanceLoss`(내릴 때 골반 급이동)로 기록 → `judgeTrial`이 즉시확정 위험으로 처리. 점수 35는 위험 등급 고정 점수(정상100/주의65/위험35의 평균, `computeStanceScore`).
 - 수정: `singleLegStance.js judgeTrial` — 유지시간이 연령별 목표(`th.targetMs`) 이상이면 stepOut·balanceLoss를 즉시확정 사유에서 제외(목표 전 발닿음·휘청임은 그대로 즉시 위험). `singleLegStanceTracker.js` — `targetMs` 이후 발내림·휘청임·회전은 정상 종료(`manual_stop`), 45초 상한에서 자동 정상 종료. 라이브/업로드 화면이 `targetMs` 전달.

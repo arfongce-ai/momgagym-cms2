@@ -131,6 +131,22 @@ const FLAG_SEVERITY = {
   knee_valgus_high: 'risk',
 };
 
+// [2026-12-02] 최소~목표 사이 조기 종료의 세부 단계(버틴 시간이 짧을수록 위 단계).
+//  [최소, 목표)를 3등분: 주의 → 관심 → 경계. status는 그대로 'caution'이고 stage만 덧붙인다.
+export const STANCE_STAGE_KO = { attention: '주의', interest: '관심', watch: '경계' };
+export const STANCE_STAGE_SCORE = { attention: 65, interest: 75, watch: 85 };
+const STAGE_RANK = { attention: 0, interest: 1, watch: 2 };
+export function earlyEndStage(holdMs, th) {
+  const span = Math.max(1, (th.targetMs - th.minMs) / 3);
+  const into = (holdMs ?? 0) - th.minMs;
+  return into < span ? 'attention' : into < span * 2 ? 'interest' : 'watch';
+}
+// 최소 유지시간의 절반 미만이면 측정 자체가 너무 짧아 "재평가 필요함".
+export function needsReassess(holdMs, th) {
+  return (holdMs ?? 0) < th.minMs / 2;
+}
+const worseStage = (a, b) => (!a ? b : !b ? a : STAGE_RANK[b] < STAGE_RANK[a] ? b : a);
+
 function worse(a, b) {
   return (STATUS_RANK[b] ?? 0) > (STATUS_RANK[a] ?? 0) ? b : a;
 }
@@ -185,7 +201,7 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
   };
 
   if (immediateReasons.length) {
-    return { valid: true, status: 'risk', immediateFail: true, immediateReasons, softFlags: [], ...base };
+    return { valid: true, status: 'risk', immediateFail: true, immediateReasons, softFlags: [], reassess: needsReassess(holdMs, th), ...base };
   }
 
   // ── 2) 재현성확정 대상: 경계성 소프트 신호 수집(이 시행 자체는 RISK가 아님) ──
@@ -206,7 +222,7 @@ function judgeTrial(trial = {}, th = holdThresholdsForAge(null)) {
     else if (trial.kneeValgusDeg >= SLST_TUNING.kneeValgusCautionDeg) { softFlags.push('knee_valgus_borderline'); status = worse(status, 'caution'); }
   }
 
-  return { valid: true, status, immediateFail: false, softFlags, ...base };
+  return { valid: true, status, immediateFail: false, softFlags, stage: earlyFlags.length ? earlyEndStage(holdMs, th) : null, ...base };
 }
 
 /**
@@ -223,7 +239,8 @@ function combineLegTrials(trial1, trial2, th) {
 
   if (t1.immediateFail || t2.immediateFail) {
     const failed = t1.immediateFail ? t1 : t2;
-    return { status: 'risk', confirmed: true, basis: 'immediate', immediateReasons: failed.immediateReasons, trials: [t1, t2] };
+    const reassess = [t1, t2].filter((t) => t.immediateFail).every((t) => t.reassess);
+    return { status: 'risk', confirmed: true, basis: 'immediate', immediateReasons: failed.immediateReasons, reassess, trials: [t1, t2] };
   }
 
   if (!t1.valid && !t2.valid) {
@@ -231,7 +248,7 @@ function combineLegTrials(trial1, trial2, th) {
   }
   if (t1.valid !== t2.valid) {
     const only = t1.valid ? t1 : t2;
-    return { status: only.status, confirmed: false, basis: 'single_trial_only', needsRetest: only.status !== 'normal', trials: [t1, t2] };
+    return { status: only.status, confirmed: false, basis: 'single_trial_only', needsRetest: only.status !== 'normal', stage: only.stage || null, trials: [t1, t2] };
   }
 
   // 조기 종료(발닿음·휘청임)는 명백한 사건이라 한 번만 나와도 확정(재현성 확인 대상 아님)
@@ -243,7 +260,8 @@ function combineLegTrials(trial1, trial2, th) {
   let status = 'normal';
   repeated.forEach((f) => { status = worse(status, FLAG_SEVERITY[f] || 'caution'); });
 
-  return { status, confirmed: true, basis: 'reproducibility', repeatedFlags: repeated, unconfirmedFlags: unconfirmed, trials: [t1, t2] };
+  const stage = [t1, t2].reduce((acc, t) => worseStage(acc, t.stage), null);
+  return { status, confirmed: true, basis: 'reproducibility', repeatedFlags: repeated, unconfirmedFlags: unconfirmed, stage, trials: [t1, t2] };
 }
 
 /**
@@ -377,7 +395,7 @@ export function computeStanceScore(report) {
     if (!cond?.valid) return;
     [cond.left, cond.right].forEach((leg) => {
       if (!leg || leg.status === 'unknown') return;
-      scores.push(leg.status === 'normal' ? 100 : leg.status === 'risk' ? 35 : 65);
+      scores.push(leg.status === 'normal' ? 100 : leg.status === 'risk' ? 35 : (leg.stage && STANCE_STAGE_SCORE[leg.stage]) || 65);
     });
   });
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
@@ -388,7 +406,7 @@ export function computeStanceScore(report) {
 const REASON_KO = {
   balance_loss: '버티는 중 몸이 크게 휘청이거나 몸이 돌아감',
   step_out: '들었던 발이 중간에 바닥에 닿음',
-  hold_time_insufficient: '유지 시간이 최소 기준보다 짧음',
+  hold_time_insufficient: '유지 시간이 최소 기준보다 짧음(기록은 저장됨)',
   early_end_step_out: '목표 시간 전에 들었던 발이 바닥에 닿음(조기 종료)',
   early_end_balance_loss: '목표 시간 전에 몸이 크게 휘청이거나 돌아감(조기 종료)',
   hold_time_borderline: '유지 시간이 목표에 못 미침',
@@ -414,6 +432,8 @@ export function explainLegStatus(leg) {
     const t = (leg.trials || []).find((x) => x?.reason);
     out.push(REASON_KO[t?.reason] || '유효한 시행 없음');
   }
+  if (leg.reassess) out.push('너무 짧게 끝나 재평가 필요함');
+  if (leg.stage) out.push(`조기 종료 단계: ${STANCE_STAGE_KO[leg.stage]}`);
   if (!out.length) out.push(leg.status === 'normal' ? '기준 이내' : '판정 근거 없음');
   return out;
 }
