@@ -261,6 +261,47 @@ export function curvedComparison(current, previous) {
 // [전·후 비교 2026-11-23] 일반(비 커브드) 심폐지구력 측정도 같은 장비·같은 테스트의 직전 기록과 비교한다.
 //  VO2max 추정·최대파워·거리·평균와트·1분 회복은 클수록 좋고, 정해진 거리 테스트의 시간은 짧을수록 좋다.
 //  평균 심박은 같은 부하일 때만 의미가 있어 '자유 측정'이 아닌 정해진 테스트에서만 비교한다(낮을수록 좋음).
+// [2026-12-02 12분 달리기 비교 확장] 저장된 기록에서 거리 외 비교 지표를 계산한다(값만, 판정 없음).
+//  평균 속도·1km 페이스: 시간이 고정된 테스트(12분 달리기·6분 걷기)에서 거리와 별개로 읽기 쉬운 값.
+//  심박당 이동거리: 거리 ÷ (평균 심박 × 분) — 같은 거리를 더 낮은 심박으로 갔는지(효율). 거리를 직접 잰 기록만.
+//  전·후반 심박 차: 후반 절반 평균 − 전반 절반 평균(1초 원본). 일정 속도로 갔을 때 심박이 얼마나 올라갔는지.
+const meanOf = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+export function cardioDerived(d) {
+  const r = d?.result || {};
+  const dur = Number(r.durationSec);
+  const dist = Number(r.distanceM);
+  const okDist = dist > 0 && dur > 0 && !r.distanceAssumed;
+  const out = { kmh: null, pace1kmSec: null, mPerBeat: null, hrDrift: null };
+  if (dist > 0 && dur > 0) {
+    out.kmh = Math.round((dist / dur) * 36) / 10;
+    out.pace1kmSec = Math.round(dur / (dist / 1000));
+  }
+  if (okDist && Number(r.avgHr) > 0) out.mPerBeat = Math.round((dist / (r.avgHr * (dur / 60))) * 100) / 100;
+  const t = d?.series?.t; const hr = d?.series?.hr;
+  if (Array.isArray(t) && Array.isArray(hr) && dur > 60) {
+    const half = dur / 2;
+    const first = []; const second = [];
+    for (let i = 0; i < t.length; i += 1) {
+      const v = hr[i];
+      if (!Number.isFinite(v) || !(t[i] >= 0) || t[i] > dur) continue;
+      (t[i] < half ? first : second).push(v);
+    }
+    if (first.length >= 30 && second.length >= 30) out.hrDrift = Math.round((meanOf(second) - meanOf(first)) * 10) / 10;
+  }
+  return out;
+}
+
+function extraChangeRows(proto, p, c) {
+  const dp = cardioDerived(p); const dc = cardioDerived(c);
+  const timed = Boolean(proto?.target?.durationSec); // 시간이 고정된 테스트(12분·6분 걷기)
+  return [
+    timed ? computeChangeRow('평균 속도', dp.kmh, dc.kmh, 'km/h', 'higherBetter') : null,
+    timed ? computeChangeRow('1km 페이스', dp.pace1kmSec, dc.pace1kmSec, '초', 'lowerBetter') : null,
+    computeChangeRow('심박당 이동거리', dp.mPerBeat, dc.mPerBeat, 'm/박', 'higherBetter'),
+    computeChangeRow('후반 심박 상승(전반 대비)', dp.hrDrift, dc.hrDrift, 'bpm', 'lowerBetter'),
+    computeChangeRow('1분 뒤 심박', p.recovery?.hr60, c.recovery?.hr60, 'bpm', 'lowerBetter'),
+  ];
+}
 export function cardioChangeSummary(current, previous) {
   const c = current && typeof current === 'object' ? current : null;
   const p = previous && typeof previous === 'object' ? previous : null;
@@ -275,6 +316,7 @@ export function cardioChangeSummary(current, previous) {
     computeChangeRow('평균 와트', p.result?.avgPowerW, c.result?.avgPowerW, 'W', 'higherBetter'),
     c.protocolId !== 'free' ? computeChangeRow('평균 심박', p.result?.avgHr, c.result?.avgHr, 'bpm', 'lowerBetter') : null,
     computeChangeRow('1분 회복', p.recovery?.drop60, c.recovery?.drop60, 'bpm', 'higherBetter'),
+    ...extraChangeRows(proto, p, c),
   ];
   return summarizeChanges(rows, String(p.startedAt || p.endedAt || p.measuredAt || '').slice(0, 10));
 }
@@ -297,6 +339,7 @@ export function cardioGroupHistory(current, records = [], limit = 6) {
   const rows = same.slice(0, limit).map((d) => ({
     date: recDate(d).slice(0, 10), vo2: v(d) ?? null, timeSec: d.result?.durationSec ?? null, distanceM: d.result?.distanceM ?? null,
     avgPowerW: d.result?.avgPowerW ?? null, avgHr: d.result?.avgHr ?? null, drop60: d.recovery?.drop60 ?? null,
+    ...(() => { const x = cardioDerived(d); return { kmh: x.kmh, mPerBeat: x.mPerBeat, hrDrift: x.hrDrift }; })(),
   }));
   return { rows, oldest: same.length > 1 ? same[same.length - 1] : null, total: same.length };
 }
