@@ -45,8 +45,9 @@ export function createOneEuro({ minCutoff = 0.8, beta = 7, dCutoff = 1.0 } = {})
  * 추적이 끊기면 "손목 + 마지막 오프셋"으로 이어가 손목↔슬리브 사이 점프를 막는다.
  * 슬리브를 지정하지 않았으면(sleeve==null && 오프셋 없음) 손목을 그대로 쓴다.
  */
-export function createSleeveAnchor({ maxDev = 0.12 } = {}) {
+export function createSleeveAnchor({ maxDev = 0.12, maxStep = 0.10, stuckLimit = 12 } = {}) {
   let offset = null; // {x,y}
+  let last = null;   // 마지막으로 채택한 슬리브 위치(손목 없을 때 순간이동 판별용)
   let streak = 0;    // 슬리브 추적이 손목 기준에서 연속으로 크게 벗어난 프레임 수
   return {
     resolve({ sleeve, active, wrist }) {
@@ -60,7 +61,17 @@ export function createSleeveAnchor({ maxDev = 0.12 } = {}) {
             return { x: ex, y: ey, source: 'wrist+offset', rejected: true };
           }
         }
+        // [2026-12-02] 손목이 안 보일 때(전신·손목 미검출)도 튐을 막는다: 직전 채택 위치에서
+        // 한 프레임에 maxStep 이상 순간이동한 슬리브 점은 버리고 직전 위치를 유지한다.
+        // 연속 stuckLimit 프레임 거부되면 실제 이동으로 보고 받아들인다(추적이 영영 얼어붙지 않게).
+        if (!wrist && last) {
+          if (Math.hypot(sleeve.x - last.x, sleeve.y - last.y) > maxStep) {
+            streak += 1;
+            if (streak < stuckLimit) return { x: last.x, y: last.y, source: 'sleeve-hold', rejected: true };
+          }
+        }
         streak = 0;
+        last = { x: sleeve.x, y: sleeve.y };
         if (wrist) {
           const o = { x: sleeve.x - wrist.x, y: sleeve.y - wrist.y };
           offset = offset ? { x: offset.x + (o.x - offset.x) * 0.1, y: offset.y + (o.y - offset.y) * 0.1 } : o;
@@ -75,7 +86,7 @@ export function createSleeveAnchor({ maxDev = 0.12 } = {}) {
     hasOffset() { return !!offset; },
     rejectedStreak() { return streak; },
     clearStreak() { streak = 0; },
-    reset() { offset = null; streak = 0; },
+    reset() { offset = null; streak = 0; last = null; },
   };
 }
 

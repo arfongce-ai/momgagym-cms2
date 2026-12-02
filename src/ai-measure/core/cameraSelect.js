@@ -141,9 +141,18 @@ function baseVideoConstraints(deviceId, preferFps = 0) {
   // frameRate ideal 을 얹은 변형을 앞에 둔다. ideal 이라 미지원 기기는 가까운
   // 값(보통 30fps)으로 열리고, 그래도 실패하면 기존 후보로 그대로 폴백한다.
   if (!(preferFps > 0)) return base;
-  const withFps = base
-    .filter((c) => c && typeof c === 'object' && c.width)
-    .map((c) => ({ ...c, frameRate: { ideal: preferFps } }));
+  const sized = base.filter((c) => c && typeof c === 'object' && c.width);
+  // [2026-12-02] 60fps 우선 → 안 되면 30fps 로 단계 폴백.
+  //  1단계: min 을 둔 하드 제약(미지원 기기는 OverconstrainedError → 다음 단계)
+  //  2단계: ideal 만(브라우저가 가까운 값 선택)
+  //  3단계: 30fps 보장(min 24). 마지막은 기존 후보.
+  const tiers = preferFps >= 50
+    ? [{ min: Math.round(preferFps * 0.83), ideal: preferFps }, { ideal: preferFps }, { min: 24, ideal: 30 }] // 2단계 = frameRate: { ideal: preferFps }
+    : [{ ideal: preferFps }];
+  const withFps = [];
+  for (const rate of tiers) {
+    for (const c of sized) withFps.push({ ...c, frameRate: rate.min ? rate : { ideal: preferFps } });
+  }
   return [...withFps, ...base];
 }
 

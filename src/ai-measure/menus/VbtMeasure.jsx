@@ -26,7 +26,7 @@ import { detectView, viewStatusText } from '../core/cameraViewGuide';
 import { assessFraming, FRAMING_PRESETS, MIN_CAMERA_DISTANCE_MM } from '../core/framingGuide';
 import {
   CALIBRATION_PRESETS, buildReferenceScale, ratioToCm,
-  resolveDistanceScale, serializeDistanceScale,
+  resolveDistanceScale, serializeDistanceScale, uprightHeightRatio, bodyHeightScale, scaleConfidence, NOSE_ANKLE_FRACTION,
 } from '../core/calibration';
 import { beepRep } from '../core/audioCue';
 import { BarbellAccumulator } from '../core/barbellBiomechanics';
@@ -102,6 +102,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const [trailOn, setTrailOn] = useState(true);
   const phRef = useRef(null);
   const phSamplesRef = useRef([]);
+  const phAllRef = useRef([]);     // 선 키 비율용 장기 버퍼(스쿼트·데드리프트에서 앉은 값이 스케일을 키우지 않게 상위 분위수 사용)
   const phHistoryRef = useRef([]); // 최근 N프레임 원시값 — 실시간 스케일용 중앙값 평활(단일 프레임 튐 방지)
   const frameStatsRef = useRef({ total: 0, lost: 0, sleeve: 0 });
   const recordingRef = useRef(false);
@@ -110,6 +111,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const camOpenedOnceRef = useRef(false); // 최초 카메라 오픈 여부(첫 진입 로더용)
   const exerciseTypeRef = useRef(exerciseType); // [2026-11-23] 벤치는 상체 기준 인식(framingGuide upperOnly)
   exerciseTypeRef.current = exerciseType;
+  useEffect(() => { phAllRef.current = []; phHistoryRef.current = []; }, [exerciseType]);
   const roiRef = useRef({ x: 0.06, y: 0.42, w: 0.30, h: 0.40 });
   const calibrationPointsRef = useRef([]);
   const countdownTimerRef = useRef(null);
@@ -178,7 +180,12 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       hist.push(ph);
       if (hist.length > 15) hist.shift();
       const sorted = [...hist].sort((a, b) => a - b);
-      phRef.current = sorted[Math.floor(sorted.length / 2)];
+      const med = sorted[Math.floor(sorted.length / 2)];
+      const all = phAllRef.current;
+      all.push(ph);
+      if (all.length > 900) all.shift();
+      // 벤치(누움)는 길이가 일정하니 중앙값, 그 외는 선 자세(상위 분위수) 기준
+      phRef.current = exerciseTypeRef.current === 'bench_press' ? med : (uprightHeightRatio(all) || med);
       if (recordingRef.current) phSamplesRef.current.push(ph);
     }
 
@@ -242,7 +249,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       frameStatsRef.current.total += 1;
       // 실시간 렙 카운트 + 렙 속도/저하 — 엔진이 프레임마다 갱신.
       const H = Number(heightCm) || null;
-      const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phRef.current, heightCm: H });
+      const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phRef.current, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
       const lv = fusedRef.current.live(scale.cmPerRatio);
       if (useSleeve) frameStatsRef.current.sleeve += 1;
       {
@@ -271,6 +278,19 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60 });
   const fpsInfoRef = useRef(fps);
   fpsInfoRef.current = fps;
+  // 거리 환산 신뢰도 — 1초마다 갱신(키·기준물·선 자세 표본 기준)
+  const [liveConf, setLiveConf] = useState(null);
+  useEffect(() => {
+    const id = setInterval(() => {
+      const H = Number(heightCm) || null;
+      const all = phAllRef.current;
+      const ph = exerciseType === 'bench_press' ? phRef.current : (uprightHeightRatio(all) || phRef.current);
+      const scale = resolveDistanceScale({ referenceScale, personHeightRatio: ph, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
+      const c = scaleConfidence({ scale, referenceScale, bodyScale: bodyHeightScale(ph, H, NOSE_ANKLE_FRACTION), ratioSamples: all });
+      setLiveConf((prev) => (prev && prev.pct === c.pct && prev.note === c.note ? prev : c));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [heightCm, referenceScale, exerciseType]);
 
   const clearCountdown = useCallback(() => {
     if (countdownTimerRef.current) {
@@ -471,8 +491,12 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     const lostRatio = fs.total ? fs.lost / fs.total : 1;
     const H = Number(heightCm) || null;
     const phs = phSamplesRef.current.filter(Boolean).sort((a, b) => a - b);
-    const phMed = phs.length ? phs[Math.floor(phs.length / 2)] : phRef.current;
-    const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phMed, heightCm: H });
+    const phMed = exerciseType === 'bench_press'
+      ? (phs.length ? phs[Math.floor(phs.length / 2)] : phRef.current)
+      : (uprightHeightRatio([...phAllRef.current, ...phs]) || phRef.current);
+    const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phMed, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
+    const bodyScale = bodyHeightScale(phMed, H, NOSE_ANKLE_FRACTION);
+    const conf = scaleConfidence({ scale, referenceScale, bodyScale, ratioSamples: phAllRef.current });
     const sum = fusedRef.current.summary({ cmPerRatio: scale.cmPerRatio, source: 'live' });
     if (!sum || sum.valid === false) return null; // 정직성: 부족하면 결과를 내지 않음
     const cm = sum.romCm;
@@ -502,6 +526,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       consistencyCvPct: sum.consistencyCvPct,
       calibration: serializeDistanceScale(scale),
       calibrationSource: scale.source,
+      scaleConfidence: conf,
       isCalibrated: scale.isCalibrated,
       lostRatio,
       // [fps 확인 2026-12-02] 이 측정이 실제 몇 fps로 찍히고 처리됐는지, 바 위치를 어디서 얻었는지 기록
@@ -628,6 +653,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       isCalibrated: result.isCalibrated === true,
       calibration: result.calibration ?? null,
       calibrationSource: result.calibrationSource ?? result.calibration?.source ?? null,
+      scaleConfidence: result.scaleConfidence ?? null,
       weight: weight || null,
       barKg: plate.barKg,
       sidePlates: plate.sidePlates,
@@ -673,6 +699,12 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${sleeveSet ? 'bg-emerald-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
           {sleeveSet ? '슬리브 ✓ 지정됨 (초록 고리=추적 중)' : '슬리브 미지정 — 봉 끝을 눌러 주세요'}
         </span>
+        {liveConf && (
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${liveConf.level === 'high' ? 'bg-emerald-500/85 text-slate-950' : liveConf.level === 'mid' ? 'bg-amber-400/90 text-slate-950' : 'bg-rose-500/85 text-white'}`}
+            title={liveConf.note || ''}>
+            거리 신뢰도 {liveConf.pct}%{liveConf.note ? ` · ${liveConf.note}` : ''}
+          </span>
+        )}
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${referenceScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
           {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm)` : (calMsg || (referenceScale ? `기준물 ${referenceLengthCm}cm 보정 ✓` : '키로 환산 중 (원판 지름을 눌러 보정하면 더 정확)'))}
         </span>

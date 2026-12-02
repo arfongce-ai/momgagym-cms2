@@ -42,9 +42,31 @@ export function buildReferenceScale(points, knownLengthCm, aspect = 1) {
   };
 }
 
-export function bodyHeightScale(personHeightRatio, heightCm) {
+/** 코끝~발목 관절 길이 ÷ 키 (인체측정 평균 ≈ 0.89). 랜드마크 구간은 키 전체가 아니라 이 비율만큼이다. */
+export const NOSE_ANKLE_FRACTION = 0.89;
+
+/** 오름차순 정렬 없이 q(0~1) 분위수. 빈 배열이면 null. */
+export function percentile(values, q) {
+  const a = (values || []).filter((v) => Number.isFinite(v)).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const i = Math.min(a.length - 1, Math.max(0, Math.round((a.length - 1) * q)));
+  return a[i];
+}
+
+/**
+ * 스쿼트·데드리프트는 앉으면 코~발목 길이가 줄어 cm/비율이 폭증한다(ROM 96~158cm 과대).
+ * 서 있는 자세 = 큰 값 쪽이므로 상위 분위수(기본 90%)를 "선 키 비율"로 쓴다. 표본이 적으면 중앙값.
+ */
+export function uprightHeightRatio(samples, { minSamples = 20, q = 0.9 } = {}) {
+  const a = (samples || []).filter((v) => Number.isFinite(v) && v > 0);
+  if (!a.length) return null;
+  return percentile(a, a.length >= minSamples ? q : 0.5);
+}
+
+export function bodyHeightScale(personHeightRatio, heightCm, heightFraction = 1) {
   const ratio = Number(personHeightRatio);
-  const height = Number(heightCm);
+  const frac = Number(heightFraction) > 0 && Number(heightFraction) <= 1 ? Number(heightFraction) : 1;
+  const height = Number(heightCm) * frac;
   if (!Number.isFinite(ratio) || ratio <= 0 || !Number.isFinite(height) || height <= 0) {
     return null;
   }
@@ -56,11 +78,44 @@ export function bodyHeightScale(personHeightRatio, heightCm) {
   };
 }
 
-export function resolveDistanceScale({ referenceScale, personHeightRatio, heightCm } = {}) {
+/**
+ * 거리 환산 신뢰도(0~100). 기준물(원판 등)이 있으면 가장 높고, 키 환산은 표본 수·흔들림·기준물과의 일치도로 가감.
+ * 반환 {pct, level:'high'|'mid'|'low', note, crossCheckPct}
+ */
+export function scaleConfidence({ scale, referenceScale, bodyScale, ratioSamples } = {}) {
+  if (!scale || !scale.isCalibrated || !(scale.cmPerRatio > 0)) {
+    return { pct: 0, level: 'low', note: '거리 기준 없음 — 키 입력 또는 기준물 보정 필요', crossCheckPct: null };
+  }
+  let pct;
+  const notes = [];
+  if (scale.source === 'reference') {
+    pct = 88;
+    if ((scale.referenceRatio || 0) < 0.08) { pct -= 12; notes.push('기준 구간이 짧음(길게 찍으면 더 정확)'); }
+  } else {
+    pct = 62;
+    const n = (ratioSamples || []).filter(Number.isFinite).length;
+    if (n >= 60) pct += 8; else if (n < 15) { pct -= 12; notes.push('선 자세 표본 부족'); }
+    const hi = percentile(ratioSamples, 0.9), lo = percentile(ratioSamples, 0.5);
+    if (hi && lo && n >= 15) {
+      const spread = (hi - lo) / hi;
+      if (spread < 0.08) pct += 8; else if (spread > 0.25) { pct -= 8; notes.push('자세 변화 큼(서 있는 구간 확보)'); }
+    }
+  }
+  let crossCheckPct = null;
+  if (referenceScale?.cmPerRatio > 0 && bodyScale?.cmPerRatio > 0) {
+    crossCheckPct = Math.round(Math.abs(referenceScale.cmPerRatio - bodyScale.cmPerRatio) / referenceScale.cmPerRatio * 100);
+    if (crossCheckPct <= 10) { pct += 8; notes.push(`키 환산과 ${crossCheckPct}% 차이로 일치`); }
+    else if (crossCheckPct > 25) { pct -= 15; notes.push(`키 환산과 ${crossCheckPct}% 차이 — 기준 두 점·키 확인`); }
+  }
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  return { pct, level: pct >= 80 ? 'high' : pct >= 60 ? 'mid' : 'low', note: notes.join(' · '), crossCheckPct };
+}
+
+export function resolveDistanceScale({ referenceScale, personHeightRatio, heightCm, heightFraction = 1 } = {}) {
   if (referenceScale?.cmPerRatio > 0) {
     return { ...referenceScale, isCalibrated: true };
   }
-  const body = bodyHeightScale(personHeightRatio, heightCm);
+  const body = bodyHeightScale(personHeightRatio, heightCm, heightFraction);
   if (body) return { ...body, isCalibrated: true };
   return {
     source: 'none',

@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-02 · Claude Code · VBT 후속: 손목 없는 튐 방지·60→30fps 폴백·키 환산 신뢰도 (브랜치 fix/vbt-fallback-1202)
+- `barTrail.js createSleeveAnchor`: 손목이 없어도 직전 채택 위치에서 0.10 넘게 튄 슬리브 점 거부(12프레임 지속 시 수용).
+- `cameraSelect.js`: preferFps≥50이면 min(≈50) 하드 제약 → ideal 60 → min24/ideal30 → 기존 후보 순 폴백.
+- `calibration.js`: 선 자세 상위 90% 키 비율(`uprightHeightRatio`, 스쿼트·데드리프트 앉은 구간 과대 환산 방지), 코~발목=키×0.89 보정(`NOSE_ANKLE_FRACTION`), `scaleConfidence`(기준물·표본·기준물↔키 일치도). VbtMeasure 상단 '거리 신뢰도 %' 칩, 저장 필드 `scaleConfidence`.
+- 실기기 미확인. 0.89·임계값은 인체측정 평균 기반 추정치.
+
 ### 2026-12-02 · Claude Code · VBT/1RM 현장 영상 점검 반영 (브랜치 fix/vbt-color-trail-1202)
 - 슬리브 표시: 상단 칩에 슬리브 지정/추적 상태 표시, 손목 미검출·전신 미검출이어도 슬리브가 잡히면 바 위치·궤적 기록(`VbtMeasure.jsx useSleeve`).
 - 폰 주의 문구: 프레이밍 칩 접기(탭 펼침), 허브 amber 안내는 `sm:` 이상에서만(`BarbellLiftingHub.jsx`).
