@@ -17,8 +17,9 @@
 // 우선이라 원래 방식(화면마다 새로 로드하고 나갈 때 닫기)으로 되돌린다.
 // 이 최적화는 나중에 더 안전한 방법(예: 화면 전환 시에도 같은 video element를
 // 재사용하거나, MediaPipe 쪽 재사용 지원 여부를 먼저 확인)으로 다시 시도한다.
-import { useRef, useCallback, useState } from 'react';
-import { openMainCameraStream, lockCameraCapture, unlockCameraCapture } from './cameraSelect';
+import { useRef, useCallback, useState, useEffect } from 'react';
+import { openMainCameraStream, lockCameraCapture, unlockCameraCapture, readStreamFps } from './cameraSelect';
+import { createFpsMeter } from './fpsMeter';
 import { recordRecognitionFrame } from './recognitionStats';
 import { recordCaptureFrame, setCaptureDelegate } from './captureQuality';
 
@@ -46,6 +47,10 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
 
   const [status, setStatus] = useState('idle'); // idle | loading | ready | running | error
   const [error, setError] = useState(null);
+  // [fps 확인 2026-12-02] 카메라가 실제로 몇 fps로 열렸는지(stream)와 포즈 인식이 실제로 처리하는 fps(proc).
+  const fpsMeterRef = useRef(createFpsMeter());
+  const streamFpsRef = useRef(null);
+  const [fps, setFps] = useState({ stream: null, proc: null });
 
   // MediaPipe 로드 + 카메라 시작
   const start = useCallback(async (videoEl) => {
@@ -81,6 +86,8 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
       const stream = await openMainCameraStream({ audio: false, preferFps });
 
       streamRef.current = stream;
+      streamFpsRef.current = readStreamFps(stream);
+      fpsMeterRef.current.reset();
       // video 요소를 다시 취득(풀스크린 오버레이가 status 변경 후 렌더되는 경우 대비).
       // 호출 시점에 null이었어도, loading 상태로 바뀌며 요소가 렌더되므로 충분히 기다린다.
       // (1RM처럼 status!=='idle'일 때만 video가 렌더되는 화면에서 검은화면 방지)
@@ -119,6 +126,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
         // MediaPipe는 동일/역행 timestamp에서 에러 → 단조증가 보장
         if (ts <= lastTs) ts = lastTs + 1;
         lastTs = ts;
+        fpsMeterRef.current.tick(ts);
         try {
           const res = landmarkerRef.current.detectForVideo(video, ts);
           const lms = res?.landmarks?.[0] || null;
@@ -163,8 +171,18 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
     setStatus('idle');
   }, []);
 
+  // 1초마다 fps 표시값 갱신(프레임마다 setState 하지 않는다).
+  useEffect(() => {
+    if (status !== 'running') return undefined;
+    const id = setInterval(() => {
+      const next = { stream: streamFpsRef.current, proc: fpsMeterRef.current.fps() };
+      setFps((prev) => (prev.stream === next.stream && prev.proc === next.proc ? prev : next));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [status]);
+
   const lockCapture = useCallback((point) => lockCameraCapture(streamRef.current, point), []);
   const unlockCapture = useCallback(() => unlockCameraCapture(streamRef.current), []);
 
-  return { videoRef, start, stop, status, error, lockCapture, unlockCapture };
+  return { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps };
 }

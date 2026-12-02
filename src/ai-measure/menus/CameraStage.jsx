@@ -17,7 +17,7 @@
 //   topOffset           : 상위(허브)가 화면 상단에 겹쳐 그리는 오버레이(모드/종목
 //                         선택 바)의 실측 높이(px). 그만큼 이 스테이지의 상단
 //                         요소들을 아래로 밀어 오버레이 겹침을 방지한다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SkeletonToggleChip from './SkeletonToggleChip';
 import { useCameraRotation } from '../core/useCameraRotation';
 import { markCameraStageActive } from '../core/cameraStageActive';
@@ -29,6 +29,16 @@ export default function CameraStage({
   seedHint = false, hintSignal = 0, countdown = null,
   topOffset = 0, showSkeletonToggle = false, aspectFrame = null,
 }) {
+  // [2026-12-02] 폰에서 한 번 누르면 touchstart 와 click 이 모두 들어와 같은 점이 두 번 찍혔다.
+  //  거리 보정은 "두 점"이라 첫 탭이 점 2개(거리 0)가 되어 보정이 실패/엉뚱한 값이 됐다. touch 직후 click 은 무시한다.
+  const lastTouchRef = useRef(0);
+  const handleTap = (e) => {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (e.type === 'touchstart') lastTouchRef.current = now;
+    else if (e.type === 'click' && now - lastTouchRef.current < 800) return;
+    onTapVideo?.(e);
+  };
+
   const [showSeedHint, setShowSeedHint] = useState(false);
   const [rotationDeg, cycleRotation] = useCameraRotation();
   const isSideways = rotationDeg === 90 || rotationDeg === 270;
@@ -102,7 +112,7 @@ export default function CameraStage({
 
       {/* 탭 입력 레이어(엔드캡 색 지정) */}
       {tappable && status === 'running' && (
-        <div className="absolute inset-0 z-10" onClick={onTapVideo} onTouchStart={onTapVideo} />
+        <div className="absolute inset-0 z-10" onClick={handleTap} onTouchStart={handleTap} />
       )}
 
       {/* 로딩/오류 안내 */}
