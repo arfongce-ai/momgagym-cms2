@@ -206,9 +206,16 @@ function JumpReportDashboardInner({ report, onClose, onComment, member, previous
     return () => { cancelled = true; };
   }, [jumpSubType, report?.id, report?.leg, report?.distanceCm, resolvedMember?.id, resolvedMember?.isVirtual]);
 
-  const saveComment = () => {
-    onComment?.(comment);
-    setMessage('코멘트를 저장했습니다.');
+  // [2026-12-02] onComment 를 넘기는 곳이 없어 코멘트 칸 자체가 안 보였다. 없으면 gait_reports 에 직접 저장한다.
+  const canSaveComment = Boolean(onComment || (report?.id && resolvedMember?.id));
+  const saveComment = async () => {
+    try {
+      if (onComment) await onComment(comment);
+      else await aiStore.updateGaitReport(resolvedMember.id, report.id, { trainerComment: comment });
+      setMessage('코멘트를 저장했습니다.');
+    } catch (e) {
+      setMessage(e?.message || '코멘트를 저장하지 못했습니다.');
+    }
     setTimeout(() => setMessage(''), 1600);
   };
 
@@ -380,7 +387,7 @@ function JumpReportDashboardInner({ report, onClose, onComment, member, previous
             </ul>
           </Section>
 
-          {onComment && (
+          {canSaveComment && (
             <Section title="트레이너 코멘트">
               <textarea
                 value={comment}
