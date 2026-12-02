@@ -88,7 +88,7 @@ export default function PlateWeightInput({ value, onChange, getVideo, roi = DEFA
             <button key={p.label} onClick={() => addPlate(p)}
               className="px-2.5 py-1 rounded-lg text-[11px] font-bold border"
               style={{ borderColor: PLATE_HEX[p.label] || '#64748b', color: PLATE_HEX[p.label] || '#cbd5e1' }}>
-              + {p.kg}
+              + {p.kg}{p.kg === 5 ? ' (검정·흰색)' : ''}
             </button>
           ))}
         </div>
@@ -101,7 +101,7 @@ export default function PlateWeightInput({ value, onChange, getVideo, roi = DEFA
           {sidePlates.map(p => (
             <div key={p.kg} className="flex items-center justify-between">
               <span className="text-xs font-bold" style={{ color: PLATE_HEX[p.label] || '#cbd5e1' }}>
-                {p.label} {p.kg}kg
+                {p.kg === 5 ? '검정·흰색' : p.label} {p.kg}kg
               </span>
               <div className="flex items-center gap-2">
                 <button onClick={() => changeCount(p.kg, -1)} className="w-7 h-7 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">−</button>

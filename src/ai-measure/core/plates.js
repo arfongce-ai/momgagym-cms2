@@ -14,8 +14,11 @@
 // hsv: 대표 색의 Hue(0~360) 범위와 채도/명도 하한. 흰/검정은 별도 규칙.
 export const IWF_PLATES = [
   { kg: 25,  label: '빨강',   color: '#D7263D', hue: [350, 360, 0, 12], satMin: 0.45, valMin: 0.30 },
-  { kg: 20,  label: '파랑',   color: '#0B61A4', hue: [200, 240],        satMin: 0.40, valMin: 0.25 },
-  { kg: 15,  label: '노랑',   color: '#F2C200', hue: [45, 65],          satMin: 0.45, valMin: 0.45 },
+  // [2026-12-02 현장 원판 실측] 20kg 파랑은 채도 낮은 짙은 남색(색상≈226°, 채도 0.14~0.28, 명도 0.24~0.48)이라
+  //  예전 규칙(채도≥0.40)으로는 한 픽셀도 인식되지 않았다. 선명한 파랑은 그대로 두고 짙은 남색 분기를 추가(classifyPixel).
+  { kg: 20,  label: '파랑',   color: '#0B61A4', hue: [205, 250],        satMin: 0.13, valMin: 0.18 },
+  // 현장 15kg 노랑은 실내 조명에서 황금색(색상≈34°, 채도 0.71, 명도 0.63)으로 찍혀 예전 범위(45~65°)를 벗어났다.
+  { kg: 15,  label: '노랑',   color: '#F2C200', hue: [28, 65],          satMin: 0.45, valMin: 0.40 },
   { kg: 10,  label: '초록',   color: '#1F9D55', hue: [95, 160],         satMin: 0.30, valMin: 0.25 },
   { kg: 5,   label: '흰색',   color: '#E8E8E8', hue: null, white: true },
   { kg: 2.5, label: '빨강(소)', color: '#D7263D', hue: [350, 360, 0, 12], satMin: 0.45, valMin: 0.30, small: true },
@@ -70,6 +73,8 @@ export function classifyPixel(r, g, b) {
   for (const p of IWF_PLATES) {
     if (!p.hue) continue;
     if (hueInRange(h, p.hue) && s >= (p.satMin || 0.3) && v >= (p.valMin || 0.25)) {
+      // 짙은 남색(채도 낮은 파랑)은 어두운 픽셀만 인정 — 밝고 푸르스름한 회색(벽·천장)을 파랑 원판으로 오인하지 않게.
+      if (p.label === '파랑' && s < 0.40 && v > 0.60) continue;
       // 같은 색(빨강 25/2.5)은 크기로 구분 불가 → 큰쪽(25)으로 우선 분류
       return p.label === '노랑' ? 'yellow'
            : p.label === '파랑' ? 'blue'
