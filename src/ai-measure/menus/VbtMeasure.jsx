@@ -17,6 +17,7 @@ import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../
 import { pickRecorderMime } from '../core/recordSink';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { createMultiTracker } from '../core/endcapTracker';
+import { scanPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
 import { createOneEuro, createSleeveAnchor, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
 import { fpsLevel } from '../core/fpsMeter';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
@@ -103,6 +104,13 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const phRef = useRef(null);
   const phSamplesRef = useRef([]);
   const phAllRef = useRef([]);     // 선 키 비율용 장기 버퍼(스쿼트·데드리프트에서 앉은 값이 스케일을 키우지 않게 상위 분위수 사용)
+  const discAccRef = useRef(createPlateDiscAccumulator());   // 원판 자동 인식(거리 기준·슬리브 자동 지정)
+  const discTsRef = useRef(0);
+  const discHolderRef = useRef({ canvas: null });
+  const autoSleeveOffRef = useRef(false);   // 사용자가 슬리브를 직접 해제하면 자동 지정을 멈춘다
+  const referenceScaleRef = useRef(null);
+  const autoDiscRef = useRef(null);
+  const sleeveAutoRef = useRef(false);
   const phHistoryRef = useRef([]); // 최근 N프레임 원시값 — 실시간 스케일용 중앙값 평활(단일 프레임 튐 방지)
   const frameStatsRef = useRef({ total: 0, lost: 0, sleeve: 0 });
   const recordingRef = useRef(false);
@@ -145,11 +153,45 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const [, setExposureLock] = useState(false);
   const [referenceLengthCm, setReferenceLengthCm] = useState(CALIBRATION_PRESETS[0].lengthCm);
   const [referenceScale, setReferenceScale] = useState(null);
+  referenceScaleRef.current = referenceScale;
   const [calibrating, setCalibrating] = useState(false);
   const [calibrationPointCount, setCalibrationPointCount] = useState(0);
   const [rotationDeg] = useCameraRotation();
 
+  autoDiscRef.current = (v, barHint) => {
+    try {
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (!vw || !vh) return;
+      const disc = scanPlateDisc(v, discHolderRef.current, barHint);
+      const st = discAccRef.current.push(disc);
+      if (!st) return;
+      // 거리 기준: 직접 찍은 기준이 없을 때만 자동 적용. 회전 기종은 세로 기준이 원본 가로.
+      const swapped = rotationDeg === 90 || rotationDeg === 270;
+      const ratioRot = st.diameterRatio * vh / (swapped ? vw : vh);
+      const cur = referenceScaleRef.current;
+      if (!cur || cur.auto) {
+        const H = Number(heightCm) || null;
+        const body = H && phRef.current ? bodyHeightScale(phRef.current, H, NOSE_ANKLE_FRACTION) : null;
+        const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null, tag: st.tag });
+        if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.03)) {
+          referenceScaleRef.current = ref;
+          setReferenceScale(ref);
+          setCalMsg('');
+        }
+      }
+      // 슬리브: 지정 안 됐으면 원판 중심(봉 축)을 슬리브로 자동 지정
+      if (!autoSleeveOffRef.current && !capRef.current.isSeeded()) {
+        if (capRef.current.seed(v, st.cx, st.cy)) { setSleeveSet(true); sleeveAutoRef.current = true; }
+      }
+    } catch (e) { /* 자동 인식 실패는 조용히 무시 → 기존 수동 방식 */ }
+  };
+
   const handleResult = useCallback((rawLms, ts, _video) => {
+    // [2026-12-02] 원판 자동 인식: 녹화 전(대기 중) 약 3회/초. 지름 450mm → 거리 기준, 원판 중심 → 슬리브 자동 지정.
+    if (_video && !recordingRef.current && ts - discTsRef.current > 330) {
+      discTsRef.current = ts;
+      autoDiscRef.current?.(_video, barbellPoint(rawLms));
+    }
     // 오버레이/추적선 없음(RSI 방식) — 캔버스는 비워 둔다.
     const canvas = canvasRef.current;
     if (canvas) {
@@ -482,6 +524,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     capRef.current.clear();
     anchorRef.current.reset();
     euroRef.current.reset();
+    sleeveAutoRef.current = false;
     if (capRef.current.seed(v, nx, ny)) setSleeveSet(true);
   };
 
@@ -697,7 +740,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
         )}
         {/* 슬리브 지정 여부 — 지정하면 화면에 고리가 뜬다(초록=색 추적 중, 주황=놓쳐서 손목 기준) */}
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${sleeveSet ? 'bg-emerald-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
-          {sleeveSet ? '슬리브 ✓ 지정됨 (초록 고리=추적 중)' : '슬리브 미지정 — 봉 끝을 눌러 주세요'}
+          {sleeveSet ? (sleeveAutoRef.current ? '슬리브 ✓ 원판 자동 지정 (초록 고리=추적 중)' : '슬리브 ✓ 지정됨 (초록 고리=추적 중)') : '원판 자동 인식 중… (안 잡히면 봉 끝을 눌러 주세요)'}
         </span>
         {liveConf && (
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${liveConf.level === 'high' ? 'bg-emerald-500/85 text-slate-950' : liveConf.level === 'mid' ? 'bg-amber-400/90 text-slate-950' : 'bg-rose-500/85 text-white'}`}
@@ -706,7 +749,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
           </span>
         )}
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${referenceScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
-          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm${referenceLengthCm === 45 ? '=450mm 원판' : ''})` : (calMsg || (referenceScale ? `기준물 ${referenceLengthCm}cm 보정 ✓` : '키로 환산 중 (원판 지름을 눌러 보정하면 더 정확)'))}
+          {calibrating ? `거리 보정 ${calibrationPointCount}/2 — 원판 지름 양끝(${referenceLengthCm}cm${referenceLengthCm === 45 ? '=450mm 원판' : ''})` : (calMsg || (referenceScale ? (referenceScale.auto ? '원판 450mm 자동 보정 ✓' : `기준물 ${referenceLengthCm}cm 보정 ✓`) : '키로 환산 중 (색 원판이 보이면 자동 보정)'))}
         </span>
         {fps && (fps.stream || fps.proc) ? (
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${fpsLevel(fps.stream, fps.proc) === 'good' ? 'bg-emerald-500/85 text-slate-950' : fpsLevel(fps.stream, fps.proc) === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
@@ -760,7 +803,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
         )}
         {sleeveSet && (
           <button
-            onClick={() => { capRef.current.clear(); anchorRef.current.reset(); euroRef.current.reset(); sleeveMarkRef.current = null; setSleeveSet(false); }}
+            onClick={() => { capRef.current.clear(); anchorRef.current.reset(); euroRef.current.reset(); sleeveMarkRef.current = null; autoSleeveOffRef.current = true; sleeveAutoRef.current = false; setSleeveSet(false); }}
             className="h-14 px-3 rounded-2xl text-[11px] font-black active:scale-95 backdrop-blur bg-amber-400 text-slate-950">
             🎯<span className="block text-[9px] mt-0.5">슬리브 해제</span>
           </button>

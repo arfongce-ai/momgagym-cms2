@@ -19,7 +19,10 @@ import {
 } from '../core/lifting';
 import { usePoseEngine } from '../core/usePoseEngine';
 import { assessFraming, FRAMING_PRESETS, MIN_CAMERA_DISTANCE_MM } from '../core/framingGuide';
-import { personHeightRatio, barbellPoint } from '../core/barbell';
+import { personHeightRatio, bodyLengthRatio, barbellPoint } from '../core/barbell';
+import { getFrameAspect } from '../core/geometry';
+import { scanPlateDisc, createPlateDiscAccumulator, autoReferenceFromPlate } from '../core/plateDisc';
+import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../core/calibration';
 import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
 import { beepRep } from '../core/audioCue';
 import { pickRecorderMime } from '../core/recordSink';
@@ -110,8 +113,26 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
   // 바벨 추적(실시간 렙 카운팅 + 세트 평균속도 — 생체역학 엔진)
   const accRef = useRef(new BarbellAccumulator());
   const phRef = useRef(null);                 // 사람 화면상 신장(cm 환산 스케일)
+  // [2026-12-02] 원판(450mm) 자동 인식 → 거리 기준(cm 환산). 1RM은 탭 색 추적을 쓰지 않는다(손목 중점 기반 유지).
+  const discAccRef = useRef(createPlateDiscAccumulator());
+  const discHolderRef = useRef({ canvas: null });
+  const discTsRef = useRef(0);
+  const plateScaleRef = useRef(null);
+  const phAllRef = useRef([]);
+  const [plateScale, setPlateScale] = useState(null);
   const heightRef = useRef(Number(member?.height) || null);
   heightRef.current = Number(member?.height) || null;
+  // 현재 cm/비율: 원판 자동 기준 우선, 없으면 키 환산(선 자세 상위 분위수 × 코~발목 0.89)
+  const scaleFnRef = useRef(null);
+  scaleFnRef.current = () => {
+    const pl = plateScaleRef.current;
+    if (pl?.cmPerRatio > 0) return pl.cmPerRatio;
+    const H = heightRef.current;
+    if (!H) return null;
+    const ph = liftRef.current === 'bench' ? phRef.current : (uprightHeightRatio(phAllRef.current) || phRef.current);
+    return ph ? bodyHeightScale(ph, H, NOSE_ANKLE_FRACTION)?.cmPerRatio || null : null;
+  };
+  useEffect(() => { phAllRef.current = []; }, [lift]);
   const [liveHud, setLiveHud] = useState(null); // 실시간 렙 속도 게이지
   const countingRef = useRef(false);
   const consumedAutoStartRef = useRef(0);
@@ -203,6 +224,28 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
+    // 원판 자동 인식(대기 중 약 3회/초): 지름 450mm → 거리 기준(cm 환산)
+    if (_video && !countingRef.current && ts - discTsRef.current > 330) {
+      discTsRef.current = ts;
+      try {
+        const rb = rawLms ? barbellPoint(rawLms) : null;
+        const st = discAccRef.current.push(scanPlateDisc(_video, discHolderRef.current, rb));
+        if (st) {
+          const vw = _video.videoWidth, vh = _video.videoHeight;
+          const rd = rotationDegRef.current;
+          const swapped = rd === 90 || rd === 270;
+          const ratioRot = st.diameterRatio * vh / (swapped ? vw : vh);
+          const H = heightRef.current;
+          const body = H && phRef.current ? bodyHeightScale(phRef.current, H, NOSE_ANKLE_FRACTION) : null;
+          const ref = autoReferenceFromPlate(ratioRot, { bodyCmPerRatio: body?.cmPerRatio || null, tag: st.tag });
+          const cur = plateScaleRef.current;
+          if (ref && (!cur || Math.abs(cur.cmPerRatio - ref.cmPerRatio) / cur.cmPerRatio > 0.03)) {
+            plateScaleRef.current = ref; setPlateScale(ref);
+          }
+        }
+      } catch (e) { /* 자동 인식 실패 → 키 환산 */ }
+    }
+
     // 바 속도(핵심 지표)는 "수직" 변위 기반이라 회전 보정 없이는 완전히
     // 다른 축을 재게 된다. 라이브 스켈레톤 오버레이가 없어(위 주석 참고)
     // raw/보정 분리 없이 여기서 한 번만 보정하면 된다.
@@ -216,8 +259,15 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     }
 
     // 사람 신장 스케일(속도 cm 환산).
-    const ph = personHeightRatio(lms);
-    if (ph) phRef.current = ph;
+    const ph = liftRef.current === 'bench'
+      ? (bodyLengthRatio(lms, getFrameAspect()) || personHeightRatio(lms))
+      : personHeightRatio(lms);
+    if (ph) {
+      const all = phAllRef.current;
+      all.push(ph);
+      if (all.length > 900) all.shift();
+      phRef.current = liftRef.current === 'bench' ? ph : (uprightHeightRatio(all) || ph);
+    }
 
     // 바 위치 = 양 손목 중점(스켈레톤). 별도 추적점 지정 없이 반복을 자동 인식.
     if (!countingRef.current) return;
@@ -229,7 +279,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     const bar = barbellPoint(lms);
     if (!bar) return;
     accRef.current.push(bar, ts);
-    const cmPerRatio = heightRef.current && phRef.current ? heightRef.current / phRef.current : null;
+    const cmPerRatio = scaleFnRef.current?.() ?? null;
     const lv = accRef.current.live(cmPerRatio);
     setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; });
     setLiveHud(prev => {
@@ -341,7 +391,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
   // 세트 종료 공통: 엔진 요약 → 반복 반영 + 속도 기반 1RM 교차검증(정직성 게이트 포함).
   const applyEngineResult = () => {
     const heightNum = Number(member?.height) || null;
-    const cmPerRatio = heightNum && phRef.current ? heightNum / phRef.current : null;
+    const cmPerRatio = scaleFnRef.current?.() ?? null;
     const sum = accRef.current.summary({ cmPerRatio, source: 'live' });
     if (!sum || sum.valid === false) return null;
     if (sum.repCount > 0) setReps(sum.repCount);
@@ -545,6 +595,9 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
         </span>
         <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${framing.level === 'good' ? 'bg-emerald-500/85 text-slate-950' : framing.level === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
           {framing.level === 'good' ? '✓ ' : '⚠ '}{framing.message}
+        </span>
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${plateScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
+          {plateScale ? `원판 450mm 자동 보정 ✓ (신뢰도 ${plateScale.autoTag === 'black' ? 78 : 84}%)` : '원판 자동 인식 중… (안 되면 키로 환산)'}
         </span>
         <div className="pointer-events-auto flex gap-0.5 rounded-full bg-black/55 backdrop-blur p-0.5 border border-white/10">
           {['3/4', '1/1'].map((r) => (
