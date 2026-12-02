@@ -57,16 +57,16 @@ describe('1RM/VBT 렙 카운트 — 전신이 화면에 없으면 좌표를 축�
 
   it('VbtMeasure.jsx: fr.fullBody가 아니면 fusedRef.push를 건너뛰고 lost로 집계한다', () => {
     const src = read('ai-measure/menus/VbtMeasure.jsx');
-    expect(src).toMatch(/if \(!bar \|\| !fr\.fullBody\) \{[\s\S]{0,200}frameStatsRef\.current\.lost \+= 1;[\s\S]{0,80}return;\s*\}/);
+    // [2026-12-02] 슬리브를 지정해 색 추적 중이면(useSleeve) 전신 인식 없이도 바를 따라간다. 손목만 쓸 때는 기존 게이트 유지.\n    expect(src).toMatch(/if \(!bar \|\| \(!useSleeve && !fr\.fullBody\)\) \{[\s\S]{0,200}frameStatsRef\.current\.lost \+= 1;[\s\S]{0,80}return;\s*\}/);
     // fullBody 게이트를 통과한 프레임만 fusedRef에 쌓인다(위 게이트 블록 다음).
-    expect(src).toMatch(/if \(!bar \|\| !fr\.fullBody\) \{[\s\S]*?\n\s*\}\n\n\s*if \(recordingRef\.current\) \{\s*\n\s*fusedRef\.current\.push/);
+    expect(src).toMatch(/if \(!bar \|\| \(!useSleeve && !fr\.fullBody\)\) \{[\s\S]*?\n\s*\}\n\n\s*if \(recordingRef\.current\) \{\s*\n\s*fusedRef\.current\.push/);
   });
 
   it('두 파일 모두 handleResult 안에서 assessFraming(fr) 계산 이후에 게이팅한다(순서 보장)', () => {
     const onerm = read('ai-measure/menus/OneRMEstimate.jsx');
     const vbt = read('ai-measure/menus/VbtMeasure.jsx');
     const framinBeforeGateOnerm = onerm.indexOf('const fr = assessFraming') < onerm.indexOf('if (!fr.fullBody) return;');
-    const framinBeforeGateVbt = vbt.indexOf('const fr = assessFraming') < vbt.indexOf('if (!bar || !fr.fullBody)');
+    const framinBeforeGateVbt = vbt.indexOf('const fr = assessFraming') < vbt.indexOf('if (!bar || (!useSleeve && !fr.fullBody))');
     expect(framinBeforeGateOnerm).toBe(true);
     expect(framinBeforeGateVbt).toBe(true);
   });

@@ -45,6 +45,14 @@
 
 ## 작업 로그
 
+### 2026-12-02 · Claude Code · VBT/1RM 현장 영상 점검 반영 (브랜치 fix/vbt-color-trail-1202)
+- 슬리브 표시: 상단 칩에 슬리브 지정/추적 상태 표시, 손목 미검출·전신 미검출이어도 슬리브가 잡히면 바 위치·궤적 기록(`VbtMeasure.jsx useSleeve`).
+- 폰 주의 문구: 프레이밍 칩 접기(탭 펼침), 허브 amber 안내는 `sm:` 이상에서만(`BarbellLiftingHub.jsx`).
+- 거리 기준: 폰에서 touch+click 이중 발화로 같은 점이 2번 찍혀 기준 길이=0이던 문제 → `CameraStage.jsx handleTap` 800ms 중복 차단. `calibration.js`에 화면비 보정·최소 거리(0.03) 추가, 기준선·상태 칩 표시, ROM>100cm 경고.
+- fps: `core/fpsMeter.js` 신설, `usePoseEngine`이 카메라 fps(track settings)와 처리 fps를 노출, 칩 표시 + 저장 필드 `captureFps`·`processedFps`. 60fps는 `ideal` 요청일 뿐 보장 아님.
+- 색 인식: 현장 Podium 원판 실측(노랑 H34 S.71 V.63, 파랑 H226 S.14~.28 V.24~.48, 초록 정상)이 IWF 규칙 밖이라 인식 0이었음 → `plates.js` 범위 확장(밝은 회청색은 파랑 제외). 5kg은 검정이라 자동 인식 불가 → 수동 버튼 라벨 '검정·흰색'.
+- 테스트 4185 통과, 빌드 통과. 실기기 미확인. 한발 들기(SLST) 즉시/저장 판정 통일은 캡처 대기.
+
 ### 2026-12-01 · Claude Code · VBT 벤치 거리 환산 수정 (브랜치 fix/vbt-bench-scale-1201, 미푸시)
 - 증상: 벤치 VBT에서 렙은 잡히나 수직이동 100cm대·렙별 속도 들쭉날쭉. 원인=누우면 세로 키비율(코~발목 Δy)이 ~0이 되어 cm 환산 폭증. → 벤치는 코~발목 직선거리(`barbell.js bodyLengthRatio`, `VbtMeasure.jsx` ph 계산)로 환산.
 - 슬리브 탭·궤적 토글은 이미 main에 있음. 영상에서 궤적선이 천장 흰색 LED 띠로 튐 → 원인: 무채색(밝은 회색) 슬리브 색 추적이 흰 조명으로 드리프트(색 허용치 안). 수정: `barTrail.js createSleeveAnchor`가 손목+오프셋에서 0.12 이상 벗어난 슬리브 점을 거부하고 손목 기준으로 잇고, 8프레임 연속 거부 시 `endcapTracker.relocate`로 추적점을 되돌림(표시 전용, 속도·렙 판정 불변). 실영상 재생 검증은 못 함(영상에 UI가 구워져 있음).

@@ -506,7 +506,7 @@ export default function BarbellLiftingHub({ member, onBack, onSave, onSaveToFire
             ))}
           </div>
         )}
-        <p className="pointer-events-none text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-black/55 backdrop-blur rounded-full px-3 py-0.5 border border-amber-500/30">
+        <p className="pointer-events-none hidden sm:block text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-black/55 backdrop-blur rounded-full px-3 py-0.5 border border-amber-500/30">
           {mode === 'onerm'
             ? '1RM 실시간 카메라 · 반복 자동 인식 · 스쿼트/데드리프트/벤치프레스'
             : '측면 촬영 권장 · 반복 자동 인식 · 고속영상(120/240fps)이면 최고속도까지 산출'}

@@ -39,6 +39,6 @@ describe('VbtMeasure.jsx — 카메라 회전 보정 배선', () => {
   });
 
   it('handleResult의 dependency 배열에 rotationDeg가 포함된다', () => {
-    expect(src).toMatch(/\}, \[heightCm, referenceScale, rotationDeg\]\);/);
+    expect(src).toMatch(/\}, \[heightCm, referenceScale, rotationDeg, referenceLengthCm\]\);/);
   });
 });
