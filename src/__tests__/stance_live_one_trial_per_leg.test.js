@@ -21,7 +21,7 @@ describe('StanceLiveAnalysis.jsx — 다리당 시행 1회로 트래커를 생�
   });
 
   it('두 트래커 생성부(캘리브 전/후 버튼 케이스) 모두 maxTrials를 명시적으로 넘긴다', () => {
-    const matches = src.match(/new SingleLegStanceTracker\(calib\.result, stanceLeg, \{ maxTrials: SLST_LIVE_MAX_TRIALS \}\)/g) || [];
+    const matches = src.match(/new SingleLegStanceTracker\(calib\.result, stanceLeg, \{ maxTrials: SLST_LIVE_MAX_TRIALS, targetMs: liveTargetMs\(\) \}\)/g) || [];
     expect(matches.length).toBe(2);
   });
 

@@ -182,9 +182,9 @@ describe('SingleLegStanceTracker (synthetic landmark check)', () => {
     // 실제 임상 목표에 맞춰 21초로 시뮬레이션(3초짜리는 즉시 '주의'로 잡히는 게 맞는 동작).
     const calib = calibrate();
     const trLeft = new SingleLegStanceTracker(calib.result, 'left');
-    let t = pushSuccessfulHold(trLeft, 0, 21000);
+    let t = pushSuccessfulHold(trLeft, 0, 36000);
     t += 500;
-    pushSuccessfulHold(trLeft, t, 21000);
+    pushSuccessfulHold(trLeft, t, 36000);
     const leftSummary = trLeft.summary();
 
     const report = evaluateSingleLegStance({ left: leftSummary });

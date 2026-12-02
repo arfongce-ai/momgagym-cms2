@@ -77,10 +77,31 @@ const STATUS_TOKEN = {
   unknown: { key: 'unknown', label: '측정 안 됨', color: 'text-slate-500', colorClass: 'text-slate-500 dark:text-slate-400', bgClass: 'bg-slate-300/12 dark:bg-slate-600/12', borderClass: 'border-slate-500/35', bar: 'bg-slate-200 dark:bg-slate-700' },
 };
 
+// [2026-12-02] 유지시간 표시 단계: 재평가 필요함(최소의 절반 미만) / 주의·관심·경계(조기 종료 세부) / 기본 등급.
+const tone = (base, over = {}) => ({ ...base, ...over });
+const STAGE_TOKEN = {
+  normal: tone(STATUS_TOKEN.normal),
+  safe: tone(STATUS_TOKEN.normal, { key: 'safe', label: '안전', color: 'text-teal-700 dark:text-teal-300', colorClass: 'text-teal-700 dark:text-teal-300', bar: 'bg-teal-400' }),
+  good: tone(STATUS_TOKEN.normal, { key: 'good', label: '양호', color: 'text-lime-700 dark:text-lime-300', colorClass: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-400' }),
+  attention: tone(STATUS_TOKEN.caution, { key: 'attention', label: '주의' }),
+  watch: tone(STATUS_TOKEN.caution, { key: 'watch', label: '경계', color: 'text-orange-700 dark:text-orange-300', colorClass: 'text-orange-700 dark:text-orange-300', bar: 'bg-orange-400' }),
+  severe: tone(STATUS_TOKEN.risk, { key: 'severe', label: '심각' }),
+  reassess: tone(STATUS_TOKEN.unknown, { key: 'reassess', label: '재평가 필요함' }),
+};
+function holdToken(leg, status) {
+  if (leg?.stage && STAGE_TOKEN[leg.stage] && (status === 'risk' || status === 'caution' || status === 'normal')) {
+    // 유지시간 지표는 다른 사유(발닿음 등)로 위험이어도 시간 등급으로 표시
+    if (status === 'risk' && !['severe', 'reassess'].includes(leg.stage)) return STATUS_TOKEN.risk;
+    if (status === 'normal' && !['normal', 'safe', 'good'].includes(leg.stage)) return STATUS_TOKEN.normal;
+    return STAGE_TOKEN[leg.stage];
+  }
+  return STATUS_TOKEN[status] || STATUS_TOKEN.unknown;
+}
+
 function HoldTimeBar({ leg, th }) {
   const m = legMetrics(leg);
   const status = stanceMetricStatus(leg, 'hold_time_', 'hold_time_insufficient');
-  const token = STATUS_TOKEN[status] || STATUS_TOKEN.unknown;
+  const token = holdToken(leg, status);
   const targetS = (th?.targetMs ?? SLST_TUNING.targetHoldMs) / 1000;
   const minS = (th?.minMs ?? SLST_TUNING.minAcceptableHoldMs) / 1000;
   const holdS = m.holdMs == null ? null : Math.round(m.holdMs / 100) / 10;
@@ -108,7 +129,9 @@ function AngleBar({ label, leg, metricKey, flagPrefix, cautionDeg, riskDeg }) {
   const m = legMetrics(leg);
   const value = m[metricKey];
   const status = stanceMetricStatus(leg, flagPrefix);
-  const token = STATUS_TOKEN[status] || STATUS_TOKEN.unknown;
+  const token = (status === 'unknown' && value != null)
+    ? { ...STATUS_TOKEN.unknown, label: '기록만(판정 제외)' }
+    : (STATUS_TOKEN[status] || STATUS_TOKEN.unknown);
   const max = riskDeg * 1.15;
   const pct = value == null ? 0 : Math.max(0, Math.min(100, (value / max) * 100));
   const goodW = (cautionDeg / max) * 100;
@@ -210,7 +233,7 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
                   <MetricCard key={label} metric={{
                     key: label, label, displayValue: holdMs == null ? '-' : Math.round(holdMs / 100) / 10,
                     unit: holdMs == null ? '' : '초', description: (() => { const t = label.startsWith('눈감고') ? thClosed : report.holdThresholds; return `목표 ${Math.round((t?.targetMs ?? SLST_TUNING.targetHoldMs) / 100) / 10}초${t?.ageGroup ? ` · ${t.ageGroup} 건강 성인 평균 ${t.referenceMeanS}초(참고)` : ''}`; })(),
-                    status: STATUS_TOKEN[st],
+                    status: holdToken(leg, st),
                   }} />
                 );
               })}
@@ -253,6 +276,8 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
           <UnifiedReportSection title="판정 기준 안내" subtitle="왜 이 등급인지">
             <ul className="space-y-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
               <li>· <b>위험</b>: 버티는 중 크게 휘청이거나 몸이 돌아감, 들었던 발이 바닥에 닿음, 또는 유지 시간이 최소 기준 미만</li>
+              <li>· 유지 시간 등급(눈뜨고 45초 기준): 정상 45초↑ · 안전 34~45 · 양호 24.3~34 · 주의 16.7~24.3 · 경계 10~16.7 · 심각 5~10 · 재평가 필요함 5초 미만</li>
+              <li>· 눈감고·연령별 기준은 각자의 목표 시간에 같은 비율을 적용합니다. 10초(심각) 미만은 위험으로 기록되고 값은 남습니다.</li>
               <li>· <b>주의</b>: 유지 시간이 목표에 못 미치거나 골반 처짐 5°↑ · 2회 시행 모두에서 반복될 때만 확정</li>
               <li>· 골반 기울기는 좌우 골반선이 수평선과 이루는 각도(정면 촬영 기준). 10°↑ 위험</li>
               <li>· 눈뜨고 기준: 최소 목표의 1/3 · 주의 2/3 · 목표 = 같은 나이대 건강 성인 평균(Springer 2007, 45초 상한, 70대 이상은 비율 보정)</li>
@@ -295,7 +320,7 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
           <UnifiedReportSection title="측정 한계">
             <ul className="list-disc pl-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 space-y-1">
               <li>같은 신호가 2회 반복돼야 주의/위험으로 확정합니다. 1회만 관찰된 항목은 "1회만 관찰(재현 안 됨)"으로 별도 표시됩니다.</li>
-              <li>균형 상실·스텝아웃·최소 유지시간 미달은 1회만 나와도 즉시 위험으로 확정하며, 이 경우 다른 지표는 별도로 재보지 않아 "측정 안 됨"으로 남을 수 있습니다.</li>
+              <li>중간에 발이 닿거나 크게 휘청여 검사가 끝난 경우, 버틴 시간으로 단계를 나눕니다: 최소 유지시간 미만 = 위험(이때 다른 지표는 별도로 재보지 않아 "측정 안 됨"으로 남을 수 있음), 최소~목표 사이 = 주의(조기 종료), 목표 이상 = 정상(마지막에 발을 내리는 것은 실패가 아님).</li>
               <li>좌우 비대칭은 질환으로 진단하지 않습니다. 측정된 패턴만 보여주며, 임상 해석은 전문가와 상의하세요.</li>
             </ul>
           </UnifiedReportSection>

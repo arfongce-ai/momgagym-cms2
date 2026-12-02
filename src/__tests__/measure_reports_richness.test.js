@@ -163,7 +163,7 @@ describe('computeStanceScore — 눈뜨고/눈감고 × 좌/우 4개 leg.status�
     const normal = { valid: true, status: 'normal' };
     const risk = { valid: true, status: 'risk' };
     const report = { eyesOpen: { valid: true, left: normal, right: risk }, eyesClosed: { valid: false } };
-    expect(computeStanceScore(report)).toBe(Math.round((100 + 35) / 2));
+    expect(computeStanceScore(report)).toBe(Math.round((100 + 40) / 2));
   });
 });
 
