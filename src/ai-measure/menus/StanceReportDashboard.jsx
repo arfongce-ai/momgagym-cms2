@@ -78,15 +78,23 @@ const STATUS_TOKEN = {
 };
 
 // [2026-12-02] 유지시간 표시 단계: 재평가 필요함(최소의 절반 미만) / 주의·관심·경계(조기 종료 세부) / 기본 등급.
+const tone = (base, over = {}) => ({ ...base, ...over });
 const STAGE_TOKEN = {
-  reassess: { ...STATUS_TOKEN.unknown, key: 'reassess', label: '재평가 필요함' },
-  attention: { ...STATUS_TOKEN.caution, key: 'attention', label: '주의' },
-  interest: { ...STATUS_TOKEN.caution, key: 'interest', label: '관심', color: 'text-yellow-700 dark:text-yellow-300', colorClass: 'text-yellow-700 dark:text-yellow-300', bar: 'bg-yellow-400' },
-  watch: { ...STATUS_TOKEN.caution, key: 'watch', label: '경계', color: 'text-lime-700 dark:text-lime-300', colorClass: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-400' },
+  normal: tone(STATUS_TOKEN.normal),
+  safe: tone(STATUS_TOKEN.normal, { key: 'safe', label: '안전', color: 'text-teal-700 dark:text-teal-300', colorClass: 'text-teal-700 dark:text-teal-300', bar: 'bg-teal-400' }),
+  good: tone(STATUS_TOKEN.normal, { key: 'good', label: '양호', color: 'text-lime-700 dark:text-lime-300', colorClass: 'text-lime-700 dark:text-lime-300', bar: 'bg-lime-400' }),
+  attention: tone(STATUS_TOKEN.caution, { key: 'attention', label: '주의' }),
+  watch: tone(STATUS_TOKEN.caution, { key: 'watch', label: '경계', color: 'text-orange-700 dark:text-orange-300', colorClass: 'text-orange-700 dark:text-orange-300', bar: 'bg-orange-400' }),
+  severe: tone(STATUS_TOKEN.risk, { key: 'severe', label: '심각' }),
+  reassess: tone(STATUS_TOKEN.unknown, { key: 'reassess', label: '재평가 필요함' }),
 };
 function holdToken(leg, status) {
-  if (leg?.reassess && status === 'risk') return STAGE_TOKEN.reassess;
-  if (leg?.stage && status === 'caution') return STAGE_TOKEN[leg.stage] || STATUS_TOKEN.caution;
+  if (leg?.stage && STAGE_TOKEN[leg.stage] && (status === 'risk' || status === 'caution' || status === 'normal')) {
+    // 유지시간 지표는 다른 사유(발닿음 등)로 위험이어도 시간 등급으로 표시
+    if (status === 'risk' && !['severe', 'reassess'].includes(leg.stage)) return STATUS_TOKEN.risk;
+    if (status === 'normal' && !['normal', 'safe', 'good'].includes(leg.stage)) return STATUS_TOKEN.normal;
+    return STAGE_TOKEN[leg.stage];
+  }
   return STATUS_TOKEN[status] || STATUS_TOKEN.unknown;
 }
 
@@ -268,8 +276,8 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
           <UnifiedReportSection title="판정 기준 안내" subtitle="왜 이 등급인지">
             <ul className="space-y-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
               <li>· <b>위험</b>: 버티는 중 크게 휘청이거나 몸이 돌아감, 들었던 발이 바닥에 닿음, 또는 유지 시간이 최소 기준 미만</li>
-              <li>· <b>재평가 필요함</b>: 최소 유지 시간의 절반도 못 채우고 끝남 — 기록은 남기되 다시 측정하세요</li>
-              <li>· <b>주의 · 관심 · 경계</b>: 최소~목표 사이에 발이 닿거나 휘청여 조기 종료 — 최소~목표 구간을 3등분해 짧을수록 주의, 길수록 경계</li>
+              <li>· 유지 시간 등급(눈뜨고 45초 기준): 정상 45초↑ · 안전 34~45 · 양호 24.3~34 · 주의 16.7~24.3 · 경계 10~16.7 · 심각 5~10 · 재평가 필요함 5초 미만</li>
+              <li>· 눈감고·연령별 기준은 각자의 목표 시간에 같은 비율을 적용합니다. 10초(심각) 미만은 위험으로 기록되고 값은 남습니다.</li>
               <li>· <b>주의</b>: 유지 시간이 목표에 못 미치거나 골반 처짐 5°↑ · 2회 시행 모두에서 반복될 때만 확정</li>
               <li>· 골반 기울기는 좌우 골반선이 수평선과 이루는 각도(정면 촬영 기준). 10°↑ 위험</li>
               <li>· 눈뜨고 기준: 최소 목표의 1/3 · 주의 2/3 · 목표 = 같은 나이대 건강 성인 평균(Springer 2007, 45초 상한, 70대 이상은 비율 보정)</li>

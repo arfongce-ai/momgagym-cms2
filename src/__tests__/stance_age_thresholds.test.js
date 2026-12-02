@@ -5,17 +5,18 @@ const trial = (holdTimeMs) => ({ valid: true, holdTimeMs });
 const leg = (ms) => ({ trial1: trial(ms), trial2: trial(ms) });
 
 describe('한발서기 연령별 기준', () => {
-  it('나이 미상·60대까지는 기존 30/20/10초', () => {
-    for (const a of [null, undefined, 25, 45, 65]) {
+  it('나이 미상·50대까지는 45/24.3/10초, 60대는 평균 32.1초 비율', () => {
+    for (const a of [null, undefined, 25, 45, 55]) {
       const t = holdThresholdsForAge(a);
-      expect([t.targetMs, t.cautionMs, t.minMs]).toEqual([30000, 20000, 10000]);
+      expect([t.targetMs, t.cautionMs, t.minMs]).toEqual([45000, 24300, 10000]);
     }
+    expect(holdThresholdsForAge(65).targetMs).toBe(32100);
     expect(holdThresholdsForAge(25).referenceMeanS).toBe(44.7);
   });
-  it('70대 이상은 평균/30 비율로 낮춘다', () => {
+  it('70대 이상은 평균/45 비율로 낮춘다', () => {
     const t = holdThresholdsForAge(75);
     expect(t.targetMs).toBe(21500);
-    expect(t.minMs).toBe(7167);
+    expect(t.minMs).toBe(4778);
     expect(holdThresholdsForAge(85).targetMs).toBe(9400);
   });
   it('같은 12초라도 30대는 위험, 85세는 정상 범위에 가깝다', () => {

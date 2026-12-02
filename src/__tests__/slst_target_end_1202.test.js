@@ -21,14 +21,15 @@ describe('판정: 목표 이후 종료는 실패가 아님', () => {
     });
     expect(run(5000, { stepOut: true }).status).toBe('risk');
     expect(run(15000, { stepOut: true }).status).toBe('caution');
-    expect(run(25000, { balanceLoss: true }).status).toBe('caution');
-    expect(run(31000, { stepOut: true }).status).toBe('normal');
+    expect(run(20000, { balanceLoss: true }).status).toBe('caution');
+    expect(run(25000, { balanceLoss: true }).status).toBe('normal'); // 양호(24.3초↑)
+    expect(run(46000, { stepOut: true }).status).toBe('normal');
   });
   it('조기 종료 사유가 리포트 설명에 나온다', () => {
     const r = evaluateSingleLegStanceWithEyes({
       open: { left: ok(15000, { stepOut: true }), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30,
     });
-    expect(explainLegStatus(r.eyesOpen.left).join(' ')).toMatch(/목표 시간 전에 들었던 발/);
+    expect(explainLegStatus(r.eyesOpen.left).join(' ')).toMatch(/유지 시간 등급: 경계/);
   });
   it('목표 전(5초)의 스텝아웃·균형상실은 여전히 즉시 위험', () => {
     const r = evaluateSingleLegStanceWithEyes({
