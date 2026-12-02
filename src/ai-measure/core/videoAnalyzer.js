@@ -99,6 +99,8 @@ export const CAPTURE_PRESETS = {
  *  - onFrame      : ({ landmarks, tMs, realMs, index, total }) => void
  *                   tMs   = 실제 시간축(슬로모 보정 후) — 케이던스/속도 계산용
  *                   realMs= 컨테이너 시간(보정 전) — 영상 위 오버레이/탐색용
+ *  - onAnyFrame   : 같은 인자로 "사람 인식 실패 프레임까지" 모든 프레임마다 호출(landmarks 는 null 일 수 있음).
+ *                   원판 추적처럼 사람과 무관한 분석용(2026-12-02 바벨 고속영상).
  *  - onProgress   : (ratio01) => void                            진행률(0~1)
  *  - targetFps    : 분석 샘플레이트 (프리셋에 없으면 이 값 사용)
  *  - playbackRate : 슬로모 배수 (1=일반, 4=120fps, 8=240fps). 기본 1.
@@ -108,7 +110,7 @@ export const CAPTURE_PRESETS = {
  * @returns {Promise<{ frames, durationSec, realDurationSec, playbackRate, aborted }>}
  */
 export async function analyzeUploadedVideo({
-  video, onFrame, onProgress,
+  video, onFrame, onAnyFrame, onProgress,
   targetFps = DEFAULT_TARGET_FPS, playbackRate = 1, maxFrames,
   modelTier = 'full', signal,
 }) {
@@ -178,6 +180,9 @@ export async function analyzeUploadedVideo({
         realMs,
         index: i, total,
       });
+    }
+    if (typeof onAnyFrame === 'function') {
+      onAnyFrame({ landmarks, tMs: realMs / playbackRate, realMs, index: i, total });
     }
     if (typeof onProgress === 'function') onProgress((i + 1) / total);
 

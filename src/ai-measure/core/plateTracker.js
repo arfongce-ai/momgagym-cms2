@@ -89,7 +89,8 @@ function circleCoverage(G, thr, cx, cy, r) {
  * 중심을 알 때 반지름별 테두리 지지도(둘레 대비, 0~1 근사). 반지름 방향 엣지만 센다.
  * @returns {Float32Array} index = 반지름(px)
  */
-function radiusHistogram(G, thr, cx, cy, rLo, rHi) {
+const SECTORS = 16;
+function radiusHistogram(G, thr, cx, cy, rLo, rHi, sect = null) {
   const { gx, gy, mag, x0, y0, rw, rh } = G;
   const raw = new Float32Array(Math.ceil(rHi) + 3);
   for (let y = 0; y < rh; y++) {
@@ -104,6 +105,12 @@ function radiusHistogram(G, thr, cx, cy, rLo, rHi) {
       if (Math.abs(dx * gx[i] + dy * gy[i]) / (d * m) < 0.9) continue;
       const b = Math.floor(d), a = d - b;
       raw[b] += 1 - a; raw[b + 1] += a;
+      if (sect) {
+        // 방향별(16칸) 지지도 — 둘레 전체에 걸친 원(원판 테두리)인지, 한쪽 호(뒤 원판·랙)인지 가르기 위함
+        const sIdx = Math.min(SECTORS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * SECTORS));
+        const rb = Math.round(d);
+        if (rb < raw.length) sect[rb * SECTORS + sIdx] += 1;
+      }
     }
   }
   const sup = new Float32Array(raw.length);
@@ -114,14 +121,61 @@ function radiusHistogram(G, thr, cx, cy, rLo, rHi) {
 }
 
 /**
+ * 원판이 여러 위치로 움직이는 동안 쌓은 "방향(16칸)×반지름" 지지도에서 원판 바깥 테두리 반지름을 고른다.
+ *  · 방향마다 반지름 전체의 중앙값(배경 잡음 바닥)을 빼고 남는 초과분만 본다.
+ *  · 랙 기둥처럼 원판 옆을 나란히 지나가는 세로 구조물은 한두 방향에만, 같은 바의 뒤 원판은 한쪽 호에만 남는다.
+ *  · 원판 테두리·글자 링은 여러 방향에 걸쳐 남는다 → 방향 30% 이상 걸친 봉우리 중 가장 바깥 = 테두리.
+ * @returns {{r:number, cover:number}|null}
+ */
+export function rimFromSectors(sect, lo, hi, { minCover = 0.3, minTotal = 0.2, debug = null } = {}) {
+  const S = SECTORS;
+  const r0 = Math.max(1, Math.ceil(lo)), r1 = Math.min(Math.floor(hi), Math.floor(sect.length / S) - 2);
+  if (r1 - r0 < 4) return null;
+  const n = r1 - r0 + 1;
+  const ex = new Float32Array(n * S);
+  const sm = (k, q) => sect[(k - 1) * S + q] + sect[k * S + q] + sect[(k + 1) * S + q];
+  for (let q = 0; q < S; q++) {
+    const vals = [];
+    for (let k = r0; k <= r1; k++) vals.push(sm(k, q) / k);      // 둘레가 큰 반지름일수록 표가 많아지는 것 보정
+    const base = [...vals].sort((a, b) => a - b)[vals.length >> 1];
+    let mx = 0;
+    vals.forEach((v, i) => { const e = Math.max(0, v - base); ex[i * S + q] = e; if (e > mx) mx = e; });
+    if (mx > 0) for (let i = 0; i < n; i++) ex[i * S + q] /= mx;  // 방향마다 최댓값=1(밝기 대비가 다른 방향도 같은 비중)
+  }
+  const total = new Float32Array(n), cover = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let t = 0, c = 0;
+    for (let q = 0; q < S; q++) { const e = ex[i * S + q]; t += e; if (e >= 0.3) c++; }
+    total[i] = t; cover[i] = c / S;
+  }
+  let tmax = 0;
+  for (let i = 0; i < n; i++) if (total[i] > tmax) tmax = total[i];
+  if (tmax <= 0) return null;
+  if (debug) for (let i = 0; i < n; i++) debug.push([r0 + i, +(total[i] / tmax).toFixed(2), +cover[i].toFixed(2)]);
+  for (let i = n - 2; i >= 1; i--) {
+    // 검정 원판은 테두리가 어두운 배경과 붙어 위쪽 일부만 보이는 일이 많다(현장 영상: 둘레 약 40%) → 문턱을 낮게.
+    //  배경 바닥을 뺀 뒤라 랙·잡음 봉우리는 0.1 이하로 남아 여기에 걸리지 않는다.
+    if (total[i] < tmax * minTotal || cover[i] < minCover) continue;
+    if (total[i] >= total[i - 1] && total[i] >= total[i + 1]) {
+      const a = total[i - 1], v = total[i], c = total[i + 1], den = a - 2 * v + c;
+      const off = den < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+      return { r: r0 + i + off, cover: cover[i] };
+    }
+  }
+  return null;
+}
+
+/**
  * 반지름 지지도에서 "가장 바깥의 뚜렷한 원"을 고른다.
  * 원판은 글자 링·허브 같은 안쪽 동심원이 더 진하게 잡힐 수 있어(검정 원판의 흰 글자),
  * 가장 센 값의 절반 이상인 봉우리 중 가장 큰 반지름 = 원판 바깥 테두리로 본다(거리 기준 450mm 가 여기에 걸림).
  */
-export function pickOuterRadius(sup, rLo, rHi, minSup = 0.1) {
-  let max = 0;
-  for (let r = Math.ceil(rLo); r <= rHi && r < sup.length - 1; r++) if (sup[r] > max) max = sup[r];
+export function pickOuterRadius(sup, rLo, rHi, minSup = 0.1, coverageAt = null) {
+  let max = 0, rMaxSup = -1;
+  for (let r = Math.ceil(rLo); r <= rHi && r < sup.length - 1; r++) if (sup[r] > max) { max = sup[r]; rMaxSup = r; }
   if (max < minSup) return null;
+  // 둘레를 고르게 덮는지(한쪽 호만 있는 뒤 원판·랙 모서리 제외): 가장 센 봉우리 둘레 비율의 60% 이상이어야 채택
+  const covBest = coverageAt ? coverageAt(rMaxSup) : null;
   for (let r = Math.min(Math.floor(rHi), sup.length - 2); r >= Math.ceil(rLo); r--) {
     const v = sup[r];
     if (v < max * 0.5 || v < minSup) continue;
@@ -129,6 +183,10 @@ export function pickOuterRadius(sup, rLo, rHi, minSup = 0.1) {
       // 포물선 보간으로 소수점 반지름
       const a = sup[r - 1], c = sup[r + 1], den = a - 2 * v + c;
       const off = den < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / den)) : 0;
+      if (coverageAt && r !== rMaxSup) {
+        const cov = coverageAt(r + off);
+        if (cov < Math.max(0.3, (covBest ?? 0) * 0.6)) continue;
+      }
       return { r: r + off, sup: v, max };
     }
   }
@@ -240,7 +298,7 @@ export function refineCircle(g, w, h, prev, opts = {}) {
   const radii = (opts.radii || [0.95, 1, 1.05]).map((k) => r0 * k);
   const rMaxR = Math.max(...radii);
   const pcx = prev.cx, pcy = prev.cy;
-  const ext = Math.max(rMaxR, opts.reRadius ? r0 * (opts.reRadiusHi ?? 1.25) : 0);
+  const ext = Math.max(rMaxR, opts.reRadius ? r0 * (opts.reRadiusHi ?? 1.25) : 0, opts.supRange ? opts.supRange[1] : 0);
   const G = gradients(g, w, h, pcx - S - ext - 2, pcy - S - ext - 2, pcx + S + ext + 3, pcy + S + ext + 3);
   if (!G.rw || !G.rh) return null;
   const thr = magThreshold(G.mag, 0.75, opts.edgeFloor ?? 30);
@@ -284,7 +342,7 @@ export function refineCircle(g, w, h, prev, opts = {}) {
     }
     const cx = ox + (sw > 0 ? sx / sw : px), cy = oy + (sw > 0 ? sy / sw : py);
     const score = pv / (2 * Math.PI * r);
-    if (!best || score > best.score) best = { cx, cy, r, score, peak: pv };
+    if (!best || score > best.score) best = { cx, cy, r, score, peak: pv, acc, px, py };
   }
   if (!best) return null;
   let r = best.r;
@@ -292,11 +350,57 @@ export function refineCircle(g, w, h, prev, opts = {}) {
     // 찾은 중심에서 반지름을 다시 잰다(바깥 테두리). 너무 벗어나면(±25%) 무시.
     const lo = r0 * (opts.reRadiusLo ?? 0.75), hi = r0 * (opts.reRadiusHi ?? 1.25);
     const sup = radiusHistogram(G, thr, best.cx, best.cy, lo, hi);
-    const pk = pickOuterRadius(sup, lo, hi, 0.08);
+    const pk = pickOuterRadius(sup, lo, hi, 0.08, (rr) => circleCoverage(G, thr, best.cx, best.cy, rr));
     if (pk) r = pk.r;
   }
   const cov = circleCoverage(G, thr, best.cx, best.cy, r);
-  return { cx: best.cx, cy: best.cy, r, rVote: best.r, cov, peak: best.score };
+  // 추적기가 여러 프레임에 걸쳐 쌓을 반지름 지지도(원판과 함께 움직이는 테두리만 같은 반지름에 쌓인다)
+  // 검정 원판은 바깥 테두리가 어두운 배경(랙·바닥)과 붙어 약하게 보이고 흰 글자 링이 더 뚜렷하다 —
+  // 같은 중심의 가장 뚜렷한 링 둘레 비율도 함께 보고 더 큰 값을 "이 원판이 보이는 정도"로 쓴다.
+  const finish = (cx, cy, rr, score) => {
+    const c0 = circleCoverage(G, thr, cx, cy, rr);
+    const sect = opts.supRange ? new Float32Array((Math.ceil(opts.supRange[1]) + 3) * SECTORS) : null;
+    const sup = opts.supRange ? radiusHistogram(G, thr, cx, cy, opts.supRange[0], opts.supRange[1], sect) : null;
+    let covAll = c0;
+    if (sup) {
+      let rb = -1, vb = 0;
+      for (let k = Math.ceil(opts.supRange[0]); k <= opts.supRange[1] && k < sup.length - 1; k++) if (sup[k] > vb) { vb = sup[k]; rb = k; }
+      if (rb > 0) covAll = Math.max(c0, circleCoverage(G, thr, cx, cy, rb));
+    }
+    return { cx, cy, r: rr, rVote: best.r, cov: covAll, peak: score, sup, sect };
+  };
+  const main = finish(best.cx, best.cy, r, best.score);
+  // 다른 봉우리(두 번째·세 번째로 센 원) — 가장 센 원이 다른 물체(뒤 원판·랙 구멍)로 판정되면 추적기가 차례로 확인한다
+  if (opts.alternatives) {
+    const { acc, px: bx, py: by } = best;
+    const sum3 = (x, y) => {
+      let t = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t += acc[(y + dy) * side + x + dx];
+      return t;
+    };
+    const top = sum3(bx, by);
+    const minD = Math.max(3, best.r * 0.35);
+    const picks = [{ x: bx, y: by }];
+    const cands = [];
+    for (let y = 1; y < side - 1; y++) for (let x = 1; x < side - 1; x++) {
+      const v = sum3(x, y);
+      if (v >= top * 0.4) cands.push({ x, y, v });
+    }
+    cands.sort((p, q) => q.v - p.v);
+    main.alts = [];
+    for (const c of cands) {
+      if (picks.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < minD)) continue;
+      picks.push(c);
+      let sx = 0, sy = 0, sw = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const v = acc[(c.y + dy) * side + c.x + dx];
+        sx += (c.x + dx) * v; sy += (c.y + dy) * v; sw += v;
+      }
+      main.alts.push(finish(ox + (sw > 0 ? sx / sw : c.x), oy + (sw > 0 ? sy / sw : c.y), best.r, c.v / (2 * Math.PI * best.r)));
+      if (main.alts.length >= 2) break;
+    }
+  }
+  return main;
 }
 
 /**
@@ -339,7 +443,7 @@ export function createPlateTracker(opts = {}) {
   let nextId = 1;
 
   const SIG_TOL = opts.signatureTolerance ?? 30;  // 링 밝기 지문이 이보다 크게 달라지면 다른 원으로 본다(0~255)
-  const mkTrack = (c) => ({ sig: null, id: nextId++, cx: c.cx, cy: c.cy, r: c.r, cov: c.cov, vx: 0, vy: 0, minY: c.cy, maxY: c.cy, lost: 0, age: 0, rs: [c.r], hist: [] });
+  const mkTrack = (c) => ({ sig: null, id: nextId++, cx: c.cx, cy: c.cy, r: c.r, cov: c.cov, vx: 0, vy: 0, minY: c.cy, maxY: c.cy, lost: 0, age: 0, rs: [c.r], rAll: [c.r], hist: [], rRef: c.r, sectAcc: null, nAcc: 0 });
 
   const api = {
     /** 전체 탐색 — 잠금 전에는 후보를 갱신, 잠금 후에는 놓쳤을 때만 의미가 있다. hint: 손목(정규화) */
@@ -382,22 +486,49 @@ export function createPlateTracker(opts = {}) {
         if (step > cap) { px *= cap / step; py *= cap / step; }
         const pred = { cx: t.cx + px, cy: t.cy + py, r: t.r };
         const settled = t.age >= 5;
-        // 중심은 지금 반지름으로 찾고, 반지름은 넓게(0.7~1.45배) 다시 재서 "가장 바깥 테두리"의 중앙값으로 굳힌다.
-        // (검정 원판은 흰 글자 링이 테두리보다 진하게 잡혀 반지름이 20% 작게 굳는 문제가 있었다)
-        const res = refineCircle(g, w, h, pred, {
-          search: Math.max(3, t.r * 0.45 + step * 0.5),
+        // 반지름: 매 프레임 따로 고르면 바깥 쪽(랙·뒤 원판의 호)으로 조금씩 끌려가 커졌다(고해상도 검정 원판에서 +20~50%).
+        //  대신 처음 잡힌 반지름의 0.6~1.6배 범위 지지도를 프레임마다 "누적"해 가장 바깥의 뚜렷한 봉우리를 쓴다.
+        //  배경 구조물은 원판이 움직이면 원판 중심 기준 반지름이 계속 바뀌어 흩어지고, 원판 테두리만 같은 반지름에 쌓인다.
+        const lo = t.rRef * 0.6, hi = t.rRef * 1.6;
+        const res0 = refineCircle(g, w, h, pred, {
+          alternatives: true,
+          // 놓친 프레임이 이어지면 찾는 범위를 넓힌다(원판은 그사이에도 움직이므로) — 최대 반지름의 1.45배
+          search: Math.max(3, t.r * (0.45 + 0.25 * Math.min(t.lost, 4)) + step * 0.5),
           radii: settled ? [0.97, 1, 1.03] : [0.92, 1, 1.08],
-          reRadius: true, reRadiusLo: 0.7, reRadiusHi: 1.45,
+          supRange: [lo, hi],
         });
-        if (!res || res.cov < MIN_COV) { t.lost += 1; t.vx *= 0.5; t.vy *= 0.5; continue; }
-        const sig = ringSignature(g, w, h, res.cx, res.cy, t.r);
-        if (t.sig && signatureDist(sig, t.sig) > SIG_TOL) { t.lost += 1; t.vx *= 0.5; t.vy *= 0.5; continue; }
+        // 가장 센 원부터 차례로: 테두리가 충분히 보이고(cov) 링 밝기 지문이 같은(같은 원판) 첫 후보를 채택
+        let res = null, sig = null, why = 'none', altIdx = -1;
+        for (const cand of res0 ? [res0, ...(res0.alts || [])] : []) {
+          altIdx += 1;
+          if (cand.cov < MIN_COV) { why = `cov ${cand.cov.toFixed(2)}`; continue; }
+          const sg = ringSignature(g, w, h, cand.cx, cand.cy, t.r);
+          if (t.sig && signatureDist(sg, t.sig) > SIG_TOL) { why = `sig ${signatureDist(sg, t.sig).toFixed(0)}`; continue; }
+          res = cand; sig = sg; break;
+        }
+        if (!res) { t.lost += 1; t.vx *= 0.5; t.vy *= 0.5; t.why = why; continue; }
+        t.why = null; t.alt = altIdx;
         t.sig = t.sig ? t.sig.map((v, i) => (v == null || sig[i] == null ? (v ?? sig[i]) : v * 0.9 + sig[i] * 0.1)) : sig;
         const nvx = res.cx - t.cx, nvy = res.cy - t.cy;
         t.vx = t.vx * 0.5 + nvx * 0.5; t.vy = t.vy * 0.5 + nvy * 0.5;
         t.cx = res.cx; t.cy = res.cy; t.cov = res.cov; t.lost = 0; t.age += 1;
-        t.rs.push(res.r); if (t.rs.length > 45) t.rs.shift();
-        t.r = median(t.rs);
+        // 반지름: 원판이 반지름의 15% 이상 옮겨 간 프레임마다 "방향×반지름" 지지도를 쌓고(rimFromSectors),
+        //  서로 다른 위치 8곳 이상 쌓이면 그 값으로 바꾼다(그전에는 처음 찾은 반지름).
+        //  프레임마다 따로 고르거나 현재 반지름 기준 범위로 고르면 랙 기둥·뒤 원판 쪽으로 커졌다(검정 원판 +20~50%).
+        if (res.sect && (!t.lastAccPos || Math.hypot(res.cx - t.lastAccPos.x, res.cy - t.lastAccPos.y) >= t.rRef * 0.15)) {
+          if (!t.sectAcc || t.sectAcc.length < res.sect.length) {
+            const nn = new Float32Array(res.sect.length); if (t.sectAcc) nn.set(t.sectAcc); t.sectAcc = nn;
+          }
+          for (let i = 0; i < res.sect.length; i++) t.sectAcc[i] += res.sect[i];
+          t.nAcc += 1;
+          t.lastAccPos = { x: res.cx, y: res.cy };
+          if (t.nAcc >= 8) {
+            const rim = rimFromSectors(t.sectAcc, lo, hi);
+            if (rim) t.r = rim.r;
+          }
+        }
+        t.rs.push(t.r); if (t.rs.length > 45) t.rs.shift();
+        t.rAll.push(t.r); if (t.rAll.length > 5000) t.rAll.shift();
         if (t.age <= 2) { t.minY = t.maxY = res.cy; }   // 처음 몇 프레임은 자리 잡는 중(움직임으로 치지 않음)
         if (res.cy < t.minY) t.minY = res.cy;
         if (res.cy > t.maxY) t.maxY = res.cy;
@@ -426,7 +557,7 @@ export function createPlateTracker(opts = {}) {
       return {
         x: t.cx / W, y: t.cy / H, r: t.r,
         diameterRatio: (2 * t.r) / H,      // 원판 지름 ÷ 영상 높이(거리 기준용)
-        cov: t.cov, locked: !!locked && t === locked, lost: t.lost > 0,
+        cov: t.cov, locked: !!locked && t === locked, lost: t.lost > 0, why: t.why || null, alt: t.alt ?? 0,   // why: 놓친 이유, alt: 몇 번째 후보를 썼는지(진단용)
         source: 'plate',
       };
     },
@@ -438,6 +569,15 @@ export function createPlateTracker(opts = {}) {
       if (!c) return false;
       locked = mkTrack(c); locked.age = 5; tracks = [locked];
       return true;
+    },
+    /** 잠긴 원판의 반지름(px) — 추적한 모든 프레임의 테두리 지지도를 누적해 고른 값(업로드 분석의 거리 기준용) */
+    radiusEstimate() { return locked ? locked.r : null; },
+    /** 진단용: 반지름 표본 */
+    _debugRadius() {
+      if (!locked?.sectAcc) return null;
+      const dbg = [];
+      rimFromSectors(locked.sectAcc, locked.rRef * 0.6, locked.rRef * 1.6, { debug: dbg });
+      return { rRef: locked.rRef, r: locked.r, nAcc: locked.nAcc, dbg };
     },
     hasCandidates() { return tracks.some((t) => t.lost === 0) || (!!locked && locked.lost === 0); },
     candidates() { return tracks.map((t) => ({ x: t.cx / (W || 1), y: t.cy / (H || 1), r: t.r, lost: t.lost })); },
@@ -538,4 +678,62 @@ export function drawPlateRing(ctx, w, h, mark) {
   ctx.setLineDash([]);
   ctx.beginPath(); ctx.arc(mark.x * w, mark.y * h, u * 0.6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
   ctx.restore();
+}
+
+/**
+ * 두 흑백 프레임의 평균 밝기 차(성기게 샘플). 업로드 분석에서 같은 프레임이 두 번 잡힌 것(seek 가 같은 장면에
+ * 떨어짐)을 걸러 계단식 궤적·속도 잡음을 막는다. 같은 장면이면 0에 가깝다.
+ */
+export function frameDiff(a, b, step = 4) {
+  if (!a || !b || a.length !== b.length) return Infinity;
+  let s = 0, n = 0;
+  for (let i = 0; i < a.length; i += step) { s += Math.abs(a[i] - b[i]); n++; }
+  return n ? s / n : Infinity;
+}
+
+/**
+ * 시간 기준 영위상(앞뒤 대칭) 평활 — 각 점을 앞뒤 halfWindowMs 안의 점들로 2차식 맞춤해 그 시점 값으로 바꾼다
+ * (사비츠키-골레이와 같은 원리, 간격이 고르지 않아도 됨). 위치의 미세한 떨림(서브픽셀 잡음)이 순간속도에서
+ * 크게 부풀려지는 것을 막고, 2차식이라 실제 가속·감속 모양(최고속도)은 덜 깎인다.
+ * @param {Array<{x:number,y:number,ts:number}>} pts  시간순
+ */
+export function smoothTrack(pts, { halfWindowMs = 25 } = {}) {
+  if (!Array.isArray(pts) || pts.length < 5) return pts ? pts.slice() : [];
+  const out = new Array(pts.length);
+  let lo = 0, hi = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const t0 = pts[i].ts;
+    while (pts[lo].ts < t0 - halfWindowMs) lo++;
+    while (hi + 1 < pts.length && pts[hi + 1].ts <= t0 + halfWindowMs) hi++;
+    const n = hi - lo + 1;
+    if (n < 4) { out[i] = { ...pts[i] }; continue; }
+    // 2차 최소제곱(시간은 t0 기준, 초 단위로 정규화해 수치 안정)
+    let S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, Y0 = 0, Y1 = 0, Y2 = 0, X0 = 0, X1 = 0, X2 = 0;
+    for (let k = lo; k <= hi; k++) {
+      const u = (pts[k].ts - t0) / 1000, u2 = u * u;
+      S0 += 1; S1 += u; S2 += u2; S3 += u2 * u; S4 += u2 * u2;
+      Y0 += pts[k].y; Y1 += pts[k].y * u; Y2 += pts[k].y * u2;
+      X0 += pts[k].x; X1 += pts[k].x * u; X2 += pts[k].x * u2;
+    }
+    const det = S0 * (S2 * S4 - S3 * S3) - S1 * (S1 * S4 - S3 * S2) + S2 * (S1 * S3 - S2 * S2);
+    if (Math.abs(det) < 1e-18) { out[i] = { ...pts[i] }; continue; }
+    // 절편(u=0에서의 값)만 필요: 크래머 공식 첫 성분
+    const c0 = (v0, v1, v2) => (v0 * (S2 * S4 - S3 * S3) - S1 * (v1 * S4 - S3 * v2) + S2 * (v1 * S3 - S2 * v2)) / det;
+    out[i] = { ...pts[i], x: c0(X0, X1, X2), y: c0(Y0, Y1, Y2) };
+  }
+  return out;
+}
+
+/**
+ * 평활한 궤적을 최소 간격(minGapMs)으로 솎는다. 고속영상(240fps = 4ms 간격)은 이웃 프레임 차이로 속도를 내면
+ * 남은 미세 떨림이 크게 부풀어(4ms로 나눔) 최고속도가 과대해진다. 약 15ms(≈66Hz) 간격이면 바벨 최고속도
+ * (지속 50ms 이상)는 그대로 잡히고 떨림 영향은 3배 이상 줄어든다. 30fps 영상은 그대로 둔다.
+ */
+export function decimateTrack(pts, minGapMs = 12) {
+  if (!Array.isArray(pts) || pts.length < 3) return pts ? pts.slice() : [];
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) if (pts[i].ts - out[out.length - 1].ts >= minGapMs) out.push(pts[i]);
+  const last = pts[pts.length - 1];
+  if (last.ts - out[out.length - 1].ts >= minGapMs * 0.5) out.push(last); else out[out.length - 1] = last;
+  return out;
 }

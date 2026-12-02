@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import {
   detectCircles, refineCircle, createPlateTracker, createBarSourceSelector, ringSignature, pickOuterRadius,
+  smoothTrack, frameDiff, decimateTrack,
 } from '../ai-measure/core/plateTracker';
 
 const W = 216, H = 288;
@@ -11,13 +12,14 @@ const W = 216, H = 288;
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 /** 배경(밝은 벽 + 어두운 바닥 + 랙 기둥 같은 세로 막대) 위에 원판들을 그린 흑백 그림 */
-function scene(plates, { seed = 1, noise = 6 } = {}) {
+function scene(plates, { seed = 1, noise = 6, upright = null } = {}) {
   const g = new Float32Array(W * H);
   const rand = rng(seed);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     let v = y < H * 0.62 ? 170 : 60;                    // 벽 / 바닥
     if (x > 18 && x < 30) v = 35;                         // 랙 기둥(어두운 세로 막대)
     if (x > 150 && x < 158 && y < H * 0.62) v = 45;
+    if (upright && x >= upright[0] && x < upright[1]) v = 30;   // 원판 바로 옆을 지나는 랙 기둥(어두움)
     g[y * W + x] = v + (rand() - 0.5) * noise;
   }
   for (const p of plates) {
@@ -160,5 +162,60 @@ describe('VbtMeasure 배선', () => {
   it('세트 시작 때 출처 선택을 초기화하고 결과에 출처를 남긴다', () => {
     expect(src).toContain('barSelRef.current.begin(performance.now())');
     expect(src).toContain("barSource: barSelRef.current.source()");
+  });
+});
+
+describe('고속영상 정밀도 보조', () => {
+  it('영위상 2차 평활: 240fps 위치 떨림이 순간속도를 부풀리지 않고, 실제 최고속도는 거의 그대로', () => {
+    const rand = rng(7);
+    const pts = [];
+    for (let i = 0; i <= 480; i++) {   // 2초, 240fps, 진폭 0.2(화면 높이 비율), 주기 1초
+      const ts = i * (1000 / 240);
+      // 위치 떨림 ±0.001(높이 384px 기준 약 ±0.4px — 원판 추적의 서브픽셀 오차 수준)
+      const y = 0.5 + 0.2 * Math.sin((2 * Math.PI * ts) / 1000) + (rand() - 0.5) * 0.002;
+      pts.push({ x: 0.5, y, ts });
+    }
+    const peak = (arr) => {
+      let m = 0;
+      for (let i = 1; i < arr.length; i++) m = Math.max(m, Math.abs((arr[i].y - arr[i - 1].y) / ((arr[i].ts - arr[i - 1].ts) / 1000)));
+      return m;
+    };
+    const truth = 0.2 * 2 * Math.PI;   // 1.257/s
+    expect(peak(pts)).toBeGreaterThan(truth * 1.25);                   // 평활 전: 떨림 때문에 과대
+    const sm = decimateTrack(smoothTrack(pts, { halfWindowMs: 25 }), 15);   // 화면과 같은 처리(±25ms 평활 → 15ms 솎기)
+    expect(Math.abs(peak(sm) - truth) / truth).toBeLessThan(0.07);     // 평활 후: 실제와 7% 이내(여러 잡음에서 중앙 약 2%)
+  });
+  it('같은 프레임이 다시 잡히면 차이가 0에 가깝다(중복 프레임 걸러내기)', () => {
+    const a = scene([blackPlate(85, 90)], { seed: 1, noise: 0 });
+    const b = scene([blackPlate(85, 90)], { seed: 1, noise: 0 });
+    const c = scene([blackPlate(85, 96)], { seed: 1, noise: 0 });
+    expect(frameDiff(a, b)).toBeLessThan(0.35);
+    expect(frameDiff(a, c)).toBeGreaterThan(0.35);
+  });
+  it('검정 원판 옆으로 랙 기둥이 지나가도 반지름(거리 기준)이 기둥 쪽으로 커지지 않는다', () => {
+    const tr = createPlateTracker();
+    for (let i = 0; i <= 90; i++) {
+      const y = 90 + 50 * (1 - Math.cos((i / 30) * Math.PI)) / 2;   // 1.5렙
+      const g = scene([blackPlate(85, y, { rot: i * 0.02 })], { seed: i + 11, upright: [36, 44] }); // 원판 중심에서 약 1.15r 떨어진 기둥
+      if (!tr.isLocked() && i % 2 === 0) tr.scan(g, W, H);
+      tr.update(g, W, H, i * 4.17);
+    }
+    expect(tr.isLocked()).toBe(true);
+    expect(Math.abs(tr.radiusEstimate() - 36) / 36).toBeLessThan(0.06);
+  });
+});
+
+describe('고속영상(LiftingUploadAnalysis) 배선', () => {
+  const src = fs.readFileSync('src/ai-measure/menus/LiftingUploadAnalysis.jsx', 'utf8');
+  it('색 탭 추적 대신 원판 추적, 사람 인식 실패 프레임까지 모든 프레임 사용', () => {
+    expect(src).not.toContain('createMultiTracker');
+    expect(src).toContain('createPlateTracker');
+    expect(src).toContain('onAnyFrame');
+  });
+  it('중복 프레임 제거 → 영위상 평활 → 원판 지름(전체 추적 기준) 거리 기준', () => {
+    expect(src).toContain('frameDiff(gf.gray, prevGray)');
+    expect(src).toContain('decimateTrack(smoothTrack(rawTrack');
+    expect(src).toContain("autoReferenceFromPlate((2 * rMed) / holder.h, { tag: 'track' })");
+    expect(src).toContain('barSource');
   });
 });
