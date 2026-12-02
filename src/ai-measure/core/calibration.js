@@ -89,7 +89,7 @@ export function scaleConfidence({ scale, referenceScale, bodyScale, ratioSamples
   let pct;
   const notes = [];
   if (scale.source === 'reference') {
-    pct = 88;
+    pct = scale.auto ? 84 : 88;
     if ((scale.referenceRatio || 0) < 0.08) { pct -= 12; notes.push('기준 구간이 짧음(길게 찍으면 더 정확)'); }
   } else {
     pct = 62;
