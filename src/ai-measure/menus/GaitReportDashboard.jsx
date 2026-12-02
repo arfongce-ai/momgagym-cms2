@@ -145,10 +145,20 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
     { key: 'kneeSym', name: '무릎 대칭', value: m.kneeSymmetry, range: RANGES.kneeSym, max: 100 },
   ];
 
-  const handleSaveComment = () => {
-    if (typeof onComment === 'function') onComment(comment);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+  // [2026-12-02] 코멘트 저장 버튼이 어디서도 연결되지 않아(onComment 미전달) 항상 비활성이었다.
+  //  onComment 가 없으면 보행 리포트(gait_reports)에 trainerComment 로 직접 저장한다.
+  const canSaveComment = typeof onComment === 'function' || Boolean(report?.id && resolvedMember?.id);
+  const [commentError, setCommentError] = useState('');
+  const handleSaveComment = async () => {
+    setCommentError('');
+    try {
+      if (typeof onComment === 'function') await onComment(comment);
+      else await aiStore.updateGaitReport(resolvedMember.id, report.id, { trainerComment: comment });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch (e) {
+      setCommentError(e?.message || '코멘트를 저장하지 못했습니다.');
+    }
   };
 
   return (
@@ -268,10 +278,11 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
                   className="flex-1 w-full resize-none rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs p-2.5 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/60"
                 />
                 <div className="flex items-center justify-between">
-                  {typeof onComment !== 'function' && (
+                  {!canSaveComment && (
                     <span className="text-[10px] text-slate-500">저장 후 코멘트를 남길 수 있습니다</span>
                   )}
-                  <button onClick={handleSaveComment} disabled={typeof onComment !== 'function'}
+                  {commentError && <span className="text-[10px] font-bold text-red-600" data-testid="gait-comment-error">{commentError}</span>}
+                  <button onClick={handleSaveComment} disabled={!canSaveComment} data-testid="gait-comment-save"
                     className="self-end ml-auto rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs font-black px-4 py-1.5 transition-colors">
                     {saved ? '✓ 저장됨' : '코멘트 저장'}
                   </button>

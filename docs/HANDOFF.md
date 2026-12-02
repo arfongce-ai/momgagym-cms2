@@ -1007,3 +1007,10 @@
 ## 2026-12-02 — 12분 달리기 리포트 비교 확장 (feat/cardio-compare-1202, Claude)
 - 이전 대비 변화에 거리 외 지표 추가(`cardioTest.js cardioDerived`·`extraChangeRows`): 평균 속도·1km 페이스(시간 고정 테스트: 12분·6분 걷기), 심박당 이동거리(거리를 직접 잰 기록만), 후반 심박 상승(1초 원본 전·후반 평균 차), 1분 뒤 심박. 추이 표(`CardioReportSheet`)에 속도·심박당 거리·후반 심박↑ 열(값이 있을 때만).
 - 판정 기준 없이 값 비교만. 테스트 +1 파일(`cardio_cooper12_compare_1202`). 실기기 확인 못 함.
+
+## 2026-12-02 — 보행·점프 트레이너 코멘트 저장 연결 (fix/trainer-comment-save-1202, Claude)
+- 점검: 리프팅·스탠스·스쿼트는 자동 저장 뒤 메모를 리포트의 모미 메모(`MomiAutoNote`→`updateSession`)로 남기는 경로가 이미 있고, 점프·보행·자세·ROM·스프린트도 같은 메모가 각자의 update 함수로 저장됨 → 유실 없음.
+- 문제 1건: `GaitReportDashboard` "코멘트 저장"은 `onComment`가 어디서도 전달되지 않아 항상 비활성, `JumpReportDashboard`는 코멘트 칸이 아예 안 보임.
+- 수정: `onComment`가 없으면 `aiStore.updateGaitReport(회원, 리포트, { trainerComment })`로 직접 저장(두 화면). `updateGaitReport`는 trainerComment 변경으로 analysisUpdatedAt을 바꾸지 않음. 실패 시 오류 표시.
+- 확인 못 함: 실기기 동작, 저장된 코멘트가 인쇄·공유 이미지에 나오는지(표시 위치는 이번에 안 건드림).
+- 테스트 +1 파일(`trainer_comment_save_1202`).
