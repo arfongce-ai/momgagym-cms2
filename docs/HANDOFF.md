@@ -48,6 +48,7 @@
 ### 2026-12-02 · Claude Code · 한발 서기(SLST) 목표 시간 이후 종료를 '위험'으로 판정하던 문제 (브랜치 fix/slst-1202)
 - 증상: 눈뜨고 43.9/42초·눈감고 59.3/56초를 버텼는데 4개 전부 '위험'(35점). 원인: 발을 내리는 정상 종료가 `stepOut`(foot_down)·`balanceLoss`(내릴 때 골반 급이동)로 기록 → `judgeTrial`이 즉시확정 위험으로 처리. 점수 35는 위험 등급 고정 점수(정상100/주의65/위험35의 평균, `computeStanceScore`).
 - 수정: `singleLegStance.js judgeTrial` — 유지시간이 연령별 목표(`th.targetMs`) 이상이면 stepOut·balanceLoss를 즉시확정 사유에서 제외(목표 전 발닿음·휘청임은 그대로 즉시 위험). `singleLegStanceTracker.js` — `targetMs` 이후 발내림·휘청임·회전은 정상 종료(`manual_stop`), 45초 상한에서 자동 정상 종료. 라이브/업로드 화면이 `targetMs` 전달.
+- 단계별 판정(대표님 요청): 중간 종료(발닿음·휘청임)를 무조건 위험으로 보지 않고 버틴 시간으로 나눔 — 최소 유지(눈뜨고 10초) 미만=위험, 최소~목표=주의(`early_end_step_out`/`early_end_balance_loss`, 1회로 확정), 목표 이상=정상. `stanceMetricStatus`는 단일 시행도 소프트 플래그로 항목 상태 표시. 기존 테스트 2건은 의도된 변경에 맞춰 입력값(12초→8초, 눈감고 4초→2초) 조정. 리포트 안내 문구 갱신.
 - 미해결: 품질 칩 '전신이 화면에 다 들어온 시간 0% · 카메라가 너무 멂'(captureQuality.js:211)은 이번에 안 건드림(영상으로 확인 필요). 실기기 미확인.
 
 ### 2026-12-02 · Claude Code · VBT·1RM 원판 자동 인식(거리 기준·슬리브 자동 지정) (브랜치 feat/vbt-auto-1202)

@@ -14,7 +14,7 @@ import { evaluateSingleLegStance } from '../ai-measure/core/singleLegStance';
 const normalTrial = { valid: true, holdTimeMs: 30000, pelvicTiltDeg: 1, kneeValgusDeg: 2 };
 // pelvicTiltCautionDeg=5 이상 → 재현성 미확인(single_trial_only) 상태에서 caution 유발용.
 const borderlinePelvicTiltTrial = { valid: true, holdTimeMs: 30000, pelvicTiltDeg: 6, kneeValgusDeg: 2 };
-const balanceLossTrial = { valid: true, holdTimeMs: 12000, balanceLoss: true, pelvicTiltDeg: 1 };
+const balanceLossTrial = { valid: true, holdTimeMs: 8000, balanceLoss: true, pelvicTiltDeg: 1 }; // [2026-12-02] 최소 유지시간(10초) 미만의 균형 상실 = 즉시 위험(10초 이상은 주의 단계)
 
 describe('evaluateSingleLegStance — 다리당 시행 1회(trial2 없음)', () => {
   it('양쪽 모두 정상 1회씩이면 전체 normal, single_trial_only, needsRetest=false', () => {

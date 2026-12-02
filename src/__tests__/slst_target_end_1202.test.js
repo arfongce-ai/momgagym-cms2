@@ -1,6 +1,6 @@
 // [2026-12-02] SLST: 목표 시간을 채운 뒤의 발내림·휘청임은 정상 종료 (43.9초 버텼는데 '위험'으로 나오던 문제)
 import { describe, it, expect } from 'vitest';
-import { evaluateSingleLegStanceWithEyes, computeStanceScore } from '../ai-measure/core/singleLegStance';
+import { evaluateSingleLegStanceWithEyes, computeStanceScore, explainLegStatus } from '../ai-measure/core/singleLegStance';
 import { SingleLegStanceTracker } from '../ai-measure/core/singleLegStanceTracker';
 
 const ok = (holdTimeMs, extra = {}) => ({ trial1: { valid: true, holdTimeMs, pelvicTiltDeg: 3, balanceLoss: false, stepOut: false, ...extra } });
@@ -15,12 +15,27 @@ describe('판정: 목표 이후 종료는 실패가 아님', () => {
     expect(r.status).toBe('normal');
     expect(computeStanceScore(r)).toBeGreaterThanOrEqual(90);
   });
+  it('중간 종료는 버틴 시간 단계별: 10초 미만 위험 / 10~목표 주의 / 목표 이상 정상', () => {
+    const run = (ms, extra) => evaluateSingleLegStanceWithEyes({
+      open: { left: ok(ms, extra), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30,
+    });
+    expect(run(5000, { stepOut: true }).status).toBe('risk');
+    expect(run(15000, { stepOut: true }).status).toBe('caution');
+    expect(run(25000, { balanceLoss: true }).status).toBe('caution');
+    expect(run(31000, { stepOut: true }).status).toBe('normal');
+  });
+  it('조기 종료 사유가 리포트 설명에 나온다', () => {
+    const r = evaluateSingleLegStanceWithEyes({
+      open: { left: ok(15000, { stepOut: true }), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30,
+    });
+    expect(explainLegStatus(r.eyesOpen.left).join(' ')).toMatch(/목표 시간 전에 들었던 발/);
+  });
   it('목표 전(5초)의 스텝아웃·균형상실은 여전히 즉시 위험', () => {
     const r = evaluateSingleLegStanceWithEyes({
       open: { left: ok(5000, { stepOut: true }), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30,
     });
     expect(r.status).toBe('risk');
-    const r2 = evaluateSingleLegStanceWithEyes({ open: { left: ok(15000, { balanceLoss: true }), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30 });
+    const r2 = evaluateSingleLegStanceWithEyes({ open: { left: ok(8000, { balanceLoss: true }), right: ok(35000) }, closed: { left: ok(20000), right: ok(20000) }, ageYears: 30 });
     expect(r2.status).toBe('risk');
   });
   it('눈감고: 연령 목표(18~39세 15.2초) 넘긴 뒤의 휘청임은 정상', () => {
