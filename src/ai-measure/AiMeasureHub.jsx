@@ -12,6 +12,7 @@ import CaptureReadinessBar from './CaptureReadinessBar.jsx';
 import CaptureGuideStrip, { CAMERA_MEASURE_IDS, TIMING_MEASURE_IDS } from './CaptureGuideStrip.jsx';
 import MeasureHowToPopup from './menus/MeasureHowToPopup';
 import { store, aiStore, makeGuestId } from '../demoData';
+import { buildResavePatch } from './core/resave';
 import { todayYMD } from '../utils/dates';
 import { useAuth } from '../contexts/AuthContext';
 import { scopeMembersToTrainer, sortByName } from '../utils/memberList';
@@ -132,6 +133,14 @@ export default function AiMeasureHub() {
         });
       }
     } catch (e) { /* 저장 실패해도 세션 오버라이드로 동작 */ }
+  };
+
+  // [재저장 2026-12-02] 11·12번 심폐지구력·시니어·PAPS 는 저장 뒤에 고친 거리·횟수·메모를 같은 세션에 덮어쓴다.
+  const handleUpdate = async (sessionId, record) => {
+    const mid = member?.id || guestId;
+    if (!mid || !sessionId) throw new Error('저장된 기록을 찾을 수 없습니다.');
+    const old = (aiStore.getSessions(mid) || []).find((x) => x.id === sessionId);
+    return aiStore.updateSession(mid, sessionId, buildResavePatch(old?.data, record));
   };
 
   // 측정 저장 — 실제 회원이든 미등록회원이든 '모든 측정 유형'에서 저장·출력된다.
@@ -566,6 +575,7 @@ export default function AiMeasureHub() {
           <Comp
             member={member}
             onSave={handleSave}
+            onUpdate={handleUpdate}
             onConfirmSave={askSaveConfirm}
             onBack={closeActiveMenu}
             onMemberHeightChange={rememberMemberHeight}

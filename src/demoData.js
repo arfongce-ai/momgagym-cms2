@@ -1952,8 +1952,16 @@ export const aiStore = {
       : s);
     const u = (cache.ai[mid] || []).find(s => s.id === sid);
     if (!u) { cache.ai[mid] = prev; throw new Error('세션을 찾을 수 없습니다.'); }
-    try { await fbSet('ai', sid, { ...u, __mid: mid }); return u; }
+    try { await fbSet('ai', sid, { ...u, __mid: mid }); }
     catch (e) { cache.ai[mid] = prev; throw e; }
+    // [2026-12-02] 분석이 바뀐 수정(재저장 등)은 통합 리포트 사본도 같은 id 로 다시 쓴다(best-effort, 실패해도 저장은 성공).
+    if (touchesAnalysis) {
+      try {
+        const t = inferReportType({ ...u, member: { id: mid } });
+        if (t !== 'general') await mirrorUnifiedReport(mid, { ...u, member: { id: mid } }, t);
+      } catch (e) { console.warn('[aiStore.updateSession] 통합 리포트 미러링 생략:', e?.code || e?.message); }
+    }
+    return u;
   },
   // [트레이너 확인 2026-10] 설계 원칙 "측정값 + 신뢰도 + 원본 영상 + 트레이너 확인값"의 마지막 항목.
   // 자동 측정값은 그대로 두고, 트레이너가 확인/보정한 내용을 별도 필드(trainerReview)로 덧붙인다.

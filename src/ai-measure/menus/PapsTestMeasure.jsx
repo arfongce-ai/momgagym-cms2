@@ -9,6 +9,8 @@
 //  · 이상·무효 값도 저장한다(저장 차단 금지).
 // ════════════════════════════════════════════════════════════════════════
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { inputSignature } from '../core/resave';
+import { useResave, ResaveBar } from './useResave.jsx';
 import { resolveBodyMetrics } from '../../services/bodyMetrics';
 import {
   ageFromBirthDate, connectHeartRateBand, heartRateZone, isHeartRateBleSupported,
@@ -35,7 +37,7 @@ const Metronome = lazy(() => import('./TimerTool.jsx').then((m) => ({ default: m
 const FRESH_MS = 5000;
 const INP = 'w-full rounded-lg border-2 border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
 
-export default function PapsTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null }) {
+export default function PapsTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, onUpdate = null }) {
   const [testId, setTestId] = useState('pushup');
   const meta = PAPS_TESTS[testId];
   const bm = resolveBodyMetrics(member);
@@ -173,7 +175,7 @@ export default function PapsTestMeasure({ onBack, member = null, onSave = null, 
     runRef.current = null; samplesRef.current = [];
     setCount(0); setElapsedMs(0); setLead(3); setPhase('setup');
     setResult({ value: '', invalid: false, note: '', trials: [] });
-    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null);
+    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null); resave.clear();
   };
 
   const finish = useCallback((valueOverride = null) => {
@@ -317,9 +319,7 @@ export default function PapsTestMeasure({ onBack, member = null, onSave = null, 
   };
   const remain = meta.kind === 'reps_timed' ? Math.max(0, meta.durationSec - elapsedMs / 1000) : null;
 
-  const save = async () => {
-    if (!onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
-    setSaveState({ state: 'saving', error: '' });
+  const makeRecord = () => {
     const run = runRef.current || {};
     const record = buildPapsRecord({
       testId, value: result.value, subject, variant: testId === 'pushup' ? variant : '', invalid: result.invalid,
@@ -330,9 +330,21 @@ export default function PapsTestMeasure({ onBack, member = null, onSave = null, 
       video: effCam ? { recorded: Boolean(blobRef.current), fileName: videoState.fileName, method: videoState.method } : null,
       conditions: { distanceCm: meta.needsDistance ? distanceCm : null, metronomeBpm: metroUsedRef.current ?? (bpmNote || null), cameraUsed: effCam },
     });
+    return record;
+  };
+
+  // [재저장 2026-12-02] 저장 뒤에 고친 값을 같은 기록에 다시 저장한다.
+  const resave = useResave({ onUpdate, sig: inputSignature(result, subject, variant, distanceCm) });
+  const doResave = () => resave.run(makeRecord, (record) => setSavedRecord(record));
+
+  const save = async () => {
+    if (!onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
+    setSaveState({ state: 'saving', error: '' });
+    const record = makeRecord();
     try {
-      await onSave(record);
+      const session = await onSave(record);
       setSavedRecord(record);
+      resave.markSaved(session);
       setSaveState({ state: 'saved', error: '' });
     } catch (e) {
       setSaveState({ state: 'error', error: e?.message || '저장에 실패했습니다.' });
@@ -551,6 +563,7 @@ export default function PapsTestMeasure({ onBack, member = null, onSave = null, 
               )}
             </div>
           )}
+          {saveState.state === 'saved' && <ResaveBar resave={resave} onResave={doResave} testId="paps-resave" />}
           {saveState.error && <p className="text-xs font-bold text-red-600 dark:text-red-400">{saveState.error}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={resetRun} disabled={saveState.state === 'saving'} className="rounded-xl border-2 border-slate-300 py-3 text-sm font-bold dark:border-slate-600">
