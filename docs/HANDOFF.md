@@ -996,3 +996,10 @@
 - 보행 결과리포트에 근육 경향 해부도 연결: `MuscleBodyMap.jsx` 분리(자세 시트와 공용), `gaitMuscleItems(report)`. 현재 근거 있는 연결은 골반 들어짐 → 중둔근(19, Magee 14장 p.1003–1004) 하나뿐. 다른 항목은 책 근거 확보 후 `muscleAtlas.js ITEM_ATLAS`에 추가.
 - 운동의 정석 보행분석 '보행 속도' 단원 자료 추가(`gaitTextbookRef.js` GAIT_SPEED_*, 카드 `gait-speed-book`): 공식, 성별·나이별 표(Bohannon 2011), 강도별 표(Murtagh 2020). 참고용이며 판정·점수에 쓰지 않음. 쪽번호는 사진에 없어 미기재.
 - 테스트 +2 파일(`gait_muscle_map_vo2_raw_1201`, `gait_speed_book_1201`). 전체 통과, 빌드 통과. 실기기·저장 이미지 확인 못 함.
+
+## 2026-12-02 — 저장 뒤 고친 거리·횟수·메모가 반영 안 되던 문제 (fix/cardio-distance-save-1202, Claude)
+- 증상: 11번 심폐지구력(실내 12분 런) 측정 후 거리 기록을 입력했는데 저장본에 없음.
+- 원인: `CardioTestMeasure.jsx` 결과 화면이 계산 즉시 자동 저장(`autoSavedRef`)하고, 저장 뒤 입력은 저장 버튼도 사라져 반영 경로가 없었음. 시니어·PAPS 도 저장 후 입력이 잠기지 않아 같은 구조.
+- 수정: 공용 `menus/useResave.jsx`(훅+`ResaveBar`) + `core/resave.js`(`buildResavePatch`). 저장 당시와 입력이 달라지면 "수정한 내용 저장" 버튼이 떠서 같은 세션을 `aiStore.updateSession`으로 교체 저장(허브 `handleUpdate`). `updateSession`은 분석이 바뀌면 통합 리포트 사본도 다시 씀(best-effort). 대상: 11·12번 심폐지구력, 시니어, PAPS.
+- 확인 못 함: 실기기에서 저장 후 재저장 동작, 다른 측정(리프팅·스탠스·스쿼트 등)의 같은 유형 문제는 점검 범위 밖.
+- 테스트 +1 파일(`test_resave_1202`). 전체 통과, 빌드 통과.

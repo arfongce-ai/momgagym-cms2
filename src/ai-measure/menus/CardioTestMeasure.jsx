@@ -49,6 +49,8 @@ import {
 import { vo2maxRating } from '../core/norms';
 import CardioReportSheet from '../../components/report/CardioReportSheet';
 import { saveVideoToPhone } from '../core/recordSink';
+import { inputSignature } from '../core/resave';
+import { useResave, ResaveBar } from './useResave.jsx';
 
 // [2026-11-25] 18번(초시계·타이머)의 메트로놈을 스텝테스트에 그대로 연결한다(박자는 성별로 자동: 여 88·남 96).
 const Metronome = lazy(() => import('./TimerTool.jsx').then((m) => ({ default: m.Metronome })));
@@ -163,7 +165,7 @@ function RpePanel({ phase, protocolId, elapsed, workEndSec, log, onAdd }) {
   );
 }
 
-export default function CardioTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, venue = null }) {
+export default function CardioTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, venue = null, onUpdate = null }) {
   const supported = isHeartRateBleSupported();
   const [machineId, setMachineId] = useState(venue === 'field' ? 'field' : 'rower');
   const [protocolId, setProtocolId] = useState(venue === 'field' ? (protocolsForMachine('field')[0]?.id || 'field_cooper15') : 'rower_2k');
@@ -349,6 +351,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
     setRpeLog([]);
     setSaveState({ state: 'idle', error: '' });
     setSavedRecord(null);
+    resave.clear();
     setPhase('running');
     try { if (navigator.wakeLock?.request) wakeRef.current = await navigator.wakeLock.request('screen'); } catch { /* 지원 안 함 */ }
   };
@@ -356,6 +359,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
   const reset = () => {
     runRef.current = null;
     recRef.current = createRecorder();
+    resave.clear();
     setPhase('setup');
   };
 
@@ -398,9 +402,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
     return 'none';
   };
 
-  const save = async () => {
-    if (!computed || !onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
-    setSaveState({ state: 'saving', error: '' });
+  const makeRecord = () => {
     const run = runRef.current;
     const record = buildCardioRecord({
       protocolId: run.protocolId,
@@ -427,9 +429,23 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
         videoRecorded: stepVideo.state !== 'none',
       };
     }
+    return record;
+  };
+
+  // [재저장 2026-12-02] 결과가 계산되면 곧바로 자동 저장되므로, 그 뒤에 적은 거리·시간·메모는 저장본에 없었다.
+  //  저장 당시와 입력이 달라지면 '수정한 내용 저장' 버튼으로 같은 기록(세션)을 덮어쓴다.
+  const sig = inputSignature(resultInputs, subject);
+  const resave = useResave({ onUpdate, sig });
+  const doResave = () => resave.run(makeRecord, (record) => setSavedRecord(record));
+
+  const save = async () => {
+    if (!computed || !onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
+    setSaveState({ state: 'saving', error: '' });
+    const record = makeRecord();
     try {
-      await onSave(record);
+      const session = await onSave(record);
       setSavedRecord(record);
+      resave.markSaved(session);
       setSaveState({ state: 'saved', error: '' });
     } catch (err) {
       setSaveState({ state: 'error', error: err?.message || '저장에 실패했습니다.' });
@@ -965,6 +981,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
               )}
             </div>
           )}
+          {saveState.state === 'saved' && <ResaveBar resave={resave} onResave={doResave} testId="cardio-resave" />}
           {saveState.error && <p className="text-xs font-bold text-red-600 dark:text-red-400">{saveState.error}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button onClick={reset} disabled={saveState.state === 'saving'} className="rounded-xl border-2 border-slate-300 dark:border-slate-600 py-3 text-sm font-bold text-slate-700 dark:text-slate-200 disabled:opacity-50">

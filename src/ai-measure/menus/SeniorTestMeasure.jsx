@@ -8,6 +8,8 @@
 //  · 화면을 나가면 심박 밴드 연결을 끊는다.
 // ════════════════════════════════════════════════════════════════════════
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { inputSignature } from '../core/resave';
+import { useResave, ResaveBar } from './useResave.jsx';
 import { store } from '../../demoData';
 import { resolveBodyMetrics } from '../../services/bodyMetrics';
 import {
@@ -77,7 +79,7 @@ const STATUS_TONE = {
   unknown: 'border-slate-300 bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
 };
 
-export default function SeniorTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null }) {
+export default function SeniorTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, onUpdate = null }) {
   const [testId, setTestId] = useState('chair30');
   const meta = SENIOR_TESTS[testId];
   const bm = resolveBodyMetrics(member);
@@ -130,7 +132,7 @@ export default function SeniorTestMeasure({ onBack, member = null, onSave = null
   const resetRun = () => {
     runRef.current = null; samplesRef.current = [];
     setCount(0); setElapsedMs(0); setLead(3); setPhase('setup');
-    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null);
+    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null); resave.clear();
     counterRef.current?.reset(); setAutoSnap(null);
     setResult({ value: '', armsUsed: false, completed: true, note: '' });
   };
@@ -278,9 +280,7 @@ export default function SeniorTestMeasure({ onBack, member = null, onSave = null
     age: subject.age, sex: subject.sex, armsUsed: result.armsUsed, completed: result.completed,
   });
 
-  const save = async () => {
-    if (!onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
-    setSaveState({ state: 'saving', error: '' });
+  const makeRecord = () => {
     const run = runRef.current || {};
     const record = buildSeniorRecord({
       testId, value: result.value, subject, armsUsed: result.armsUsed, completed: result.completed,
@@ -289,9 +289,21 @@ export default function SeniorTestMeasure({ onBack, member = null, onSave = null
       repLog: run.repLog || [],
       auto: mode === 'auto' ? { used: true, autoValue: run.autoValue ?? null, autoCount: autoSnap?.count ?? null, walked: run.autoWalked ?? autoSnap?.walked ?? null, offset: run.offset || 0 } : null,
     });
+    return record;
+  };
+
+  // [재저장 2026-12-02] 저장 뒤에 고친 값을 같은 기록에 다시 저장한다.
+  const resave = useResave({ onUpdate, sig: inputSignature(result, subject) });
+  const doResave = () => resave.run(makeRecord, (record) => setSavedRecord(record));
+
+  const save = async () => {
+    if (!onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
+    setSaveState({ state: 'saving', error: '' });
+    const record = makeRecord();
     try {
-      await onSave(record);
+      const session = await onSave(record);
       setSavedRecord(record);
+      resave.markSaved(session);
       setSaveState({ state: 'saved', error: '' });
     } catch (e) {
       setSaveState({ state: 'error', error: e?.message || '저장에 실패했습니다.' });
@@ -456,6 +468,7 @@ export default function SeniorTestMeasure({ onBack, member = null, onSave = null
               )}
             </div>
           )}
+          {saveState.state === 'saved' && <ResaveBar resave={resave} onResave={doResave} testId="senior-resave" />}
           {saveState.error && <p className="text-xs font-bold text-red-600 dark:text-red-400">{saveState.error}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={resetRun} disabled={saveState.state === 'saving'} className="rounded-xl border-2 border-slate-300 py-3 text-sm font-bold dark:border-slate-600">
