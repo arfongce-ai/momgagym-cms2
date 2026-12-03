@@ -35,7 +35,7 @@ const MODEL_URLS = {
   heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
 };
 
-export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, maxPoses = FRONT_PERSON_MAX_POSES } = {}) {
+export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, maxPoses = FRONT_PERSON_MAX_POSES, light = false } = {}) {
   const videoRef = useRef(null);
   const landmarkerRef = useRef(null);
   const streamRef = useRef(null);
@@ -87,7 +87,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, max
       }
 
       // 2) 카메라 시작 — 후면 "메인(광각)" 렌즈를 명시 선택해 초광각 왜곡 방지.
-      const stream = await openMainCameraStream({ audio: false, preferFps });
+      const stream = await openMainCameraStream({ audio: false, preferFps, light });
 
       streamRef.current = stream;
       streamFpsRef.current = readStreamFps(stream);
@@ -157,7 +157,7 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, max
       setStatus('error');
       stop();
     }
-  }, [modelTier]);
+  }, [modelTier, light]);
 
   // 자원 회수: 카메라 트랙 정지 + landmarker close + 루프 중단
   const stop = useCallback(() => {

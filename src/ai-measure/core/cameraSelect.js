@@ -126,8 +126,19 @@ export async function findMainBackCameraId() {
   }
 }
 
-function baseVideoConstraints(deviceId, preferFps = 0) {
-  const base = [
+function baseVideoConstraints(deviceId, preferFps = 0, light = false) {
+  // [2026-12-03] light(바벨 리프팅 경량 모드): 1280×720 을 먼저 요청한다. 1080p 프레임은 자세·원판 인식 전
+  //  축소·복사 비용이 커서 프레임이 떨어지는데, 바 궤적·속도는 720p 로도 충분하다.
+  const hd = (extra = {}) => ({ width: { ideal: 1280 }, height: { ideal: 720 }, ...extra });
+  const base = light ? [
+    deviceId ? { deviceId: { exact: deviceId }, ...hd() } : null,
+    { facingMode: { exact: 'environment' }, ...hd() },
+    { facingMode: { exact: 'environment' } },
+    { facingMode: { ideal: 'environment' }, ...hd() },
+    { facingMode: 'environment', ...hd() },
+    { facingMode: 'environment' },
+    true,
+  ].filter(Boolean) : [
     deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : null,
     { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -187,10 +198,10 @@ export function resetCameraSelectionCache() {
 
 /**
  * Open the rear/main camera stream.
- * @param {{audio?: boolean, preferExactDevice?: boolean, preferFps?: number}} opt
+ * @param {{audio?: boolean, preferExactDevice?: boolean, preferFps?: number, light?: boolean}} opt
  * @returns {Promise<MediaStream>}
  */
-export async function openMainCameraStream({ audio = false, preferExactDevice = true, preferFps = 0 } = {}) {
+export async function openMainCameraStream({ audio = false, preferExactDevice = true, preferFps = 0, light = false } = {}) {
   assertMediaDevices();
 
   let deviceId = cachedBackCameraId;
@@ -218,7 +229,7 @@ export async function openMainCameraStream({ audio = false, preferExactDevice = 
     }
   }
 
-  const videoChoices = baseVideoConstraints(deviceId, preferFps);
+  const videoChoices = baseVideoConstraints(deviceId, preferFps, light);
   const audioChoices = audio ? [true, false] : [false];
   let lastError = null;
 

@@ -28,6 +28,7 @@ import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbe
 import { beepRep } from '../core/audioCue';
 import { pickRecorderMime } from '../core/recordSink';
 import { drawGaugeHud } from '../core/recordingOverlay';
+import { BARBELL_MODEL_TIER } from '../core/barbellLight';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
 import FramingIntro from './FramingIntro';
@@ -362,7 +363,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     }
   };
 
-  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1 });
+  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true });
 
   const stopCompose = () => {
     if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
@@ -371,7 +372,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
 
   const createRecordedStream = () => {
     const video = videoRef.current;
-    const size = outputSize(aspectRef.current); // 인스타 비율 통일
+    const size = outputSize(aspectRef.current, true); // 인스타 비율 통일
     const canvas = recordCanvasRef.current || document.createElement('canvas');
     canvas.width = size.width; canvas.height = size.height;
     recordCanvasRef.current = canvas;

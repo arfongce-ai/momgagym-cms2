@@ -14,7 +14,7 @@ describe('공통 포즈 엔진 — 최신 콜백 ref(스테일 클로저 방지)
     expect(src).toContain('onResultRef.current?.(lms, ts, video)');
   });
   it('start 의존성에서 onResult 를 제거해 카메라 재시작 없이 갱신된다', () => {
-    expect(src).toContain('}, [modelTier]);');
+    expect(src).toContain('}, [modelTier, light]);'); // [2026-12-03] light(경량 카메라) 추가 — onResult 는 여전히 의존성 아님
     expect(src).not.toContain('}, [onResult, modelTier]);');
   });
 });

@@ -25,6 +25,7 @@ import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTra
 import { fpsLevel } from '../core/fpsMeter';
 import { resetCaptureSnapshots } from '../core/captureQuality';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
+import { BARBELL_MODEL_TIER } from '../core/barbellLight';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, coverMapPath, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
 import { detectView, viewStatusText } from '../core/cameraViewGuide';
@@ -328,7 +329,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     };
   }, [heightCm, referenceScale, rotationDeg, referenceLengthCm]);
 
-  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1 });
+  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true });
   const fpsInfoRef = useRef(fps);
   fpsInfoRef.current = fps;
   // 거리 환산 신뢰도 — 1초마다 갱신(키·기준물·선 자세 표본 기준)
@@ -428,7 +429,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
 
   const createRecordedStream = () => {
     const video = videoRef.current;
-    const size = outputSize(aspectRef.current); // 인스타 비율 통일(3:4 / 1:1)
+    const size = outputSize(aspectRef.current, true); // 인스타 비율 통일(3:4 / 1:1)
     const canvas = recordCanvasRef.current || document.createElement('canvas');
     canvas.width = size.width; canvas.height = size.height;
     recordCanvasRef.current = canvas;
