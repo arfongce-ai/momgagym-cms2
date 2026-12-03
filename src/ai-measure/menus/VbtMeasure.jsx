@@ -18,7 +18,9 @@ import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../
 import { pickRecorderMime } from '../core/recordSink';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { autoReferenceFromPlate } from '../core/plateDisc';
-import { createPlateTracker, grabGrayFrame, detectCircles, createBarSourceSelector, drawPlateRing } from '../core/plateTracker';
+import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing, plateHintFromPose, pickPlateAt } from '../core/plateTracker';
+import { LEG_BONES, LEG_DOTS, ARM_BONES, ARM_DOTS } from '../core/drawPoseSkeleton';
+import { isSkeletonEnabled } from '../core/skeletonPref';
 import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
 import { fpsLevel } from '../core/fpsMeter';
 import { resetCaptureSnapshots } from '../core/captureQuality';
@@ -43,9 +45,27 @@ import LiftingResultSheet from './LiftingResultSheet';
 const MAX_RECORDING_MS = 60000;
 const ZONE_HEX = { blue: '#60a5fa', green: '#4ade80', yellow: '#facc15', orange: '#fb923c', red: '#f87171' };
 const PLATE_FRAME_PX = 288;   // 원판 추적용 축소 흑백 이미지 긴 변(px) — 매 프레임 이 크기 1장만 읽는다
-const PLATE_SCAN_MS = 400;
 // 영상·화면에 함께 보여 줄 숫자 기준(속도 구간은 performance.js VBT_ZONES)
 const VBT_LEGEND = '평균속도 = 바를 올리는 구간의 평균(m/s) · 저하 = 이 세트 가장 빠른 렙 대비 감소율\n속도 구간: 1.0↑ 파워 · 0.75~1.0 근력·파워 · 0.5~0.75 근비대·근력 · 0.5↓ 최대근력\n저하 10%↑ 주의 · 20%↑ 세트 종료 권장 · 수직이동 = 바가 위아래로 움직인 폭(cm)';
+
+/** 화면 표시용 스켈레톤(원본 좌표 = 캔버스 좌표). 스켈레톤 끄기 설정이면 그리지 않는다. */
+function drawLiveSkeleton(ctx, w, h, lms) {
+  if (!Array.isArray(lms) || !lms.length || !isSkeletonEnabled()) return;
+  const ok = (p) => !!p && (p.visibility == null || p.visibility >= 0.3);
+  const u = Math.max(w, h) / 100;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(52,211,153,0.9)'; ctx.lineWidth = Math.max(2, u * 0.45); ctx.lineCap = 'round';
+  [...LEG_BONES, ...ARM_BONES].forEach(([a, b]) => {
+    if (!ok(lms[a]) || !ok(lms[b])) return;
+    ctx.beginPath(); ctx.moveTo(lms[a].x * w, lms[a].y * h); ctx.lineTo(lms[b].x * w, lms[b].y * h); ctx.stroke();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  [...LEG_DOTS, ...ARM_DOTS, 0].forEach((i) => {
+    if (!ok(lms[i])) return;
+    ctx.beginPath(); ctx.arc(lms[i].x * w, lms[i].y * h, Math.max(3, u * 0.6), 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
 
 /** 화면 표시용: 원판 추적 고리 + 거리 보정 점·선. 판정·속도 계산에는 관여하지 않는다. */
 function drawVbtOverlays(ctx, w, h, plate, calib, refCm) {
@@ -80,7 +100,6 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   // [2026-12-02 밤] 원판 원형 추적 — 색 덩어리·슬리브 색 추적을 대체(랙의 원판 오인·처리 7fps 문제)
   const plateTrRef = useRef(createPlateTracker());   // 원판 후보 → 움직이는 원판 하나를 잠금
   const grayRef = useRef({});                        // 축소 흑백 프레임(재사용)
-  const plateScanTsRef = useRef(-1e9);
   const plateScaleTsRef = useRef(-1e9);
   const barSelRef = useRef(createBarSourceSelector()); // 세트마다 바 위치 출처(원판/손목) 하나로 고정
   const [plateState, setPlateState] = useState('search'); // search | candidate | locked
@@ -165,13 +184,8 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     if (_video) {
       gf = grabGrayFrame(_video, grayRef.current, PLATE_FRAME_PX);
       if (gf) {
-        const cur0 = tr.current();
-        if ((!tr.isLocked() || cur0?.lost) && ts - plateScanTsRef.current > PLATE_SCAN_MS) {
-          plateScanTsRef.current = ts;
-          const wb = barbellPoint(rawLms);
-          tr.scan(gf.gray, gf.w, gf.h, wb ? { x: wb.x, y: wb.y } : null);
-        }
-        plate = tr.update(gf.gray, gf.w, gf.h, ts);
+        // [2026-12-03] 사람 기준: 손목 근처·사람 키에 맞는 크기·정중앙 슬리브가 있는 원만 원판(머리·몸통 곡선·배경 원 제외)
+        plate = tr.update(gf.gray, gf.w, gf.h, ts, plateHintFromPose(rawLms, gf.w, gf.h));
       }
     }
     plateMarkRef.current = plate && gf
@@ -202,6 +216,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       if (trailOnRef.current && recordingRef.current) {
         drawSolidBarTrail(ctx, trailRef.current, canvas.width, canvas.height, { minWidthDivisor: canvas.width / 6 });
       }
+      drawLiveSkeleton(ctx, canvas.width, canvas.height, rawLms);   // [2026-12-03] 사람 인식 확인용(화면만, 녹화 영상에는 안 남김)
       drawVbtOverlays(ctx, canvas.width, canvas.height, plateMarkRef.current, calibDrawRef.current, referenceLengthCm);
     }
 
@@ -313,7 +328,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     };
   }, [heightCm, referenceScale, rotationDeg, referenceLengthCm]);
 
-  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60 });
+  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1 });
   const fpsInfoRef = useRef(fps);
   fpsInfoRef.current = fps;
   // 거리 환산 신뢰도 — 1초마다 갱신(키·기준물·선 자세 표본 기준)
@@ -531,11 +546,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     // 거리 보정 중이 아니면: 누른 곳의 원판으로 고정(자동 확정이 안 될 때) — 그 원판 테두리를 찾아 바로 잠근다.
     const gf = grayRef.current;
     if (!gf?.gray) return;
-    const cands = detectCircles(gf.gray, gf.w, gf.h, { maxCandidates: 6, minCoverage: 0.25, minPeak: 0.07 });
-    const tx = nx * gf.w, ty = ny * gf.h;
-    const hit = cands
-      .filter((c) => Math.hypot(c.cx - tx, c.cy - ty) <= c.r * 1.15)
-      .sort((a, b) => b.r - a.r)[0];
+    const hit = pickPlateAt(gf.gray, gf.w, gf.h, nx * gf.w, ny * gf.h, plateTrRef.current.radiusRange());
     if (hit && plateTrRef.current.forceLock(hit)) {
       euroRef.current.reset();
       setCalMsg('누른 원판으로 고정했습니다');

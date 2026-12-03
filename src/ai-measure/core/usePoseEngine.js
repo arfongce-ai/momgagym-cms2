@@ -35,7 +35,7 @@ const MODEL_URLS = {
   heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
 };
 
-export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = {}) {
+export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, maxPoses = FRONT_PERSON_MAX_POSES } = {}) {
   const videoRef = useRef(null);
   const landmarkerRef = useRef(null);
   const streamRef = useRef(null);
@@ -67,7 +67,9 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0 } = 
       const buildOpts = (delegate, tier = modelTier) => ({
         baseOptions: { modelAssetPath: MODEL_URLS[tier] || MODEL_URLS.full, delegate },
         runningMode: 'VIDEO',
-        numPoses: FRONT_PERSON_MAX_POSES, // 여러 명이면 맨 앞 1명(frontPerson.js)
+        // 여러 명이면 맨 앞 1명(frontPerson.js). [2026-12-03] 바벨 화면(VBT·1RM)은 1명만 찾는다 —
+        //  여러 명을 찾게 하면 사람이 1명뿐이어도 매 프레임 '사람 찾기' 단계가 다시 돌아 처리 속도가 떨어질 수 있다.
+        numPoses: maxPoses,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,

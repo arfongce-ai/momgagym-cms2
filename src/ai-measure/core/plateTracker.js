@@ -206,7 +206,7 @@ export function detectCircles(g, w, h, opts = {}) {
       const i = (2 * y) * w + 2 * x;
       half[y * hw + x] = (g[i] + g[i + 1] + g[i + w] + g[i + w + 1]) * 0.25;
     }
-    const small = detectCircles(half, hw, hh, { ...opts, _half: true, maxCandidates: (opts.maxCandidates ?? 4) + 2, minCoverage: (opts.minCoverage ?? 0.3) * 0.9, minPeak: (opts.minPeak ?? 0.09) * 0.8 });
+    const small = detectCircles(half, hw, hh, { ...opts, _half: true, rMinPx: opts.rMinPx != null ? opts.rMinPx / 2 : undefined, rMaxPx: opts.rMaxPx != null ? opts.rMaxPx / 2 : undefined, maxCandidates: (opts.maxCandidates ?? 4) + 2, minCoverage: (opts.minCoverage ?? 0.3) * 0.9, minPeak: (opts.minPeak ?? 0.09) * 0.8 });
     const out = [];
     for (const c of small) {
       const ref = refineCircle(g, w, h, { cx: c.cx * 2 + 0.5, cy: c.cy * 2 + 0.5, r: c.r * 2 }, { search: 3, radii: [0.97, 1, 1.03], reRadius: true, reRadiusLo: 0.7, reRadiusHi: 1.45 });
@@ -217,8 +217,8 @@ export function detectCircles(g, w, h, opts = {}) {
     return out.slice(0, opts.maxCandidates ?? 4);
   }
   const short = Math.min(w, h);
-  const rMin = Math.max(5, Math.round((opts.rMinFrac ?? 0.07) * short));
-  const rMax = Math.max(rMin + 2, Math.round((opts.rMaxFrac ?? 0.48) * short));
+  const rMin = Math.max(5, Math.round(opts.rMinPx ?? (opts.rMinFrac ?? 0.07) * short));
+  const rMax = Math.max(rMin + 2, Math.round(opts.rMaxPx ?? (opts.rMaxFrac ?? 0.48) * short));
   const maxOut = opts.maxCandidates ?? 4;
   const G = gradients(g, w, h, 1, 1, w - 1, h - 1);
   const thr = magThreshold(G.mag, opts.edgeQuantile ?? 0.88, opts.edgeFloor ?? 40);
@@ -285,6 +285,68 @@ export function detectCircles(g, w, h, opts = {}) {
   }
   uniq.sort((a, b) => (b.cov * Math.sqrt(b.r)) - (a.cov * Math.sqrt(a.r)));
   return uniq.slice(0, maxOut);
+}
+
+/**
+ * [2026-12-03] 사람 위치로 좁힌 원판 찾기 — 손목·어깨(anchors) 근처, 사람 키에 맞는 크기(rMin~rMax)의 원만 원판으로 본다.
+ *  실제 체육관 영상에서 머리·배경 메디신볼·랙 원판·허브 같은 원으로 옮겨붙던 문제를 막는다.
+ *  옆에서 찍으면 바 끝(원판 중심)과 손이 거의 같은 자리에 겹친다(스쿼트는 어깨 쪽).
+ * @param anchors [{x,y}] px, rMin/rMax px
+ * @returns 점수순 후보 [{cx,cy,r,cov,peak,anchorDist}] (px)
+ */
+/**
+ * 포즈(원본 좌표, 정규화) → 원판 찾기 힌트(px). 손목 중점 = 바 위치 기준, 코~발목 = 사람 키(원판 크기 범위).
+ *  사람이 안 잡히면 anchors 가 빈 배열(추적기는 마지막 손목·원판 위치로 이어 간다).
+ */
+export function plateHintFromPose(lms, w, h) {
+  const ok = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+  if (!Array.isArray(lms) || !ok(lms[15]) || !ok(lms[16])) return { anchors: [], bodyPx: 0 };
+  const anchors = [{ x: (lms[15].x + lms[16].x) / 2 * w, y: (lms[15].y + lms[16].y) / 2 * h }];
+  let bodyPx = 0;
+  if (ok(lms[0]) && ok(lms[27]) && ok(lms[28])) {
+    const ax = (lms[27].x + lms[28].x) / 2 * w, ay = (lms[27].y + lms[28].y) / 2 * h;
+    bodyPx = Math.hypot(lms[0].x * w - ax, lms[0].y * h - ay);
+  }
+  return { anchors, bodyPx };
+}
+
+/**
+ * 원판 정중앙의 바 끝(슬리브) 작은 원 확인 — 원판에만 있고, 몸통·허벅지 곡선이나 배경에는 없다.
+ *  실제 영상 측정: 진짜 원판 둘레 0.6~1.0·선명도 0.67(바닥 검정 원판)~2.1, 몸통·허벅지 곡선은 둘레·선명도가 함께 낮다.
+ * @returns {{cov:number, peak:number, cx:number, cy:number}|null}
+ */
+export function hubCheck(g, w, h, c) {
+  const hr = refineCircle(g, w, h, { cx: c.cx, cy: c.cy, r: Math.max(3, c.r * 0.13) }, { search: Math.max(2, c.r * 0.1), radii: [0.6, 0.8, 1, 1.25, 1.55] });
+  return hr ? { cov: hr.cov, peak: hr.peak, cx: hr.cx, cy: hr.cy } : null;
+}
+export const HUB_OK = (hb) => !!hb && hb.cov >= 0.55 && hb.peak >= 0.6;
+
+export function detectPlateNear(g, w, h, { anchors = [], rMin, rMax, maxDist = 1.8, minCoverage = 0.28, minPeak = 0.07, requireHub = true } = {}) {
+  if (!anchors.length || !(rMax > rMin)) return [];
+  const pad = rMax * 2.6;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (const a of anchors) { bx0 = Math.min(bx0, a.x); by0 = Math.min(by0, a.y); bx1 = Math.max(bx1, a.x); by1 = Math.max(by1, a.y); }
+  const x0 = Math.max(0, Math.floor(bx0 - pad)), y0 = Math.max(0, Math.floor(by0 - pad));
+  const x1 = Math.min(w, Math.ceil(bx1 + pad)), y1 = Math.min(h, Math.ceil(by1 + pad));
+  const sw = x1 - x0, sh = y1 - y0;
+  if (sw < rMin * 2 || sh < rMin * 2) return [];
+  let sub = g;
+  if (sw !== w || sh !== h) {
+    sub = new Float32Array(sw * sh);
+    for (let y = 0; y < sh; y++) sub.set(g.subarray((y + y0) * w + x0, (y + y0) * w + x0 + sw), y * sw);
+  }
+  const cands = detectCircles(sub, sw, sh, { maxCandidates: 6, rMinPx: rMin, rMaxPx: rMax, minCoverage, minPeak });
+  const out = [];
+  for (const c of cands) {
+    const cx = c.cx + x0, cy = c.cy + y0;
+    if (c.r < rMin * 0.9 || c.r > rMax * 1.1) continue;
+    const d = Math.min(...anchors.map((a) => Math.hypot(cx - a.x, cy - a.y))) / c.r;
+    if (d > maxDist) continue;
+    const hub = requireHub ? hubCheck(g, w, h, { cx, cy, r: c.r }) : null;
+    if (requireHub && !HUB_OK(hub)) continue;
+    out.push({ ...c, cx, cy, anchorDist: d, hub, score: c.cov * Math.max(0.02, c.peak) * (1 - 0.35 * d / maxDist) * (hub ? Math.min(2, hub.peak) : 1) });
+  }
+  return out.sort((a, b) => b.score - a.score);
 }
 
 /**
@@ -441,7 +503,23 @@ export function createPlateTracker(opts = {}) {
   let locked = null;
   let W = 0, H = 0;
   let nextId = 1;
-  let lastDeep = -Infinity;                      // 마지막 전체 탐색 시각(잠금 중 도전자 후보 찾기)
+  let lastDeep = -Infinity;
+  // [사람 기준 모드 2026-12-03] update(…, hint) 로 손목·어깨 위치를 받으면 그 근처의 사람 키에 맞는 원만 원판으로 본다.
+  let anchored = false;
+  let bodyHist = [];                             // 최근 8초 코~발목 길이(px) — 선 자세 기준 원판 크기 범위
+  let pend = null;                               // 잠금 전 후보(연속 2번 같은 자리면 잠금)
+  let lastAnchorScan = -Infinity;
+  let prevAnchor = null;
+  let lastAnchors = null;
+  let offAnchor = 0;
+  const ANCHOR_SCAN_MS = opts.anchorScanMs ?? 150;
+  const radiusRange = () => {
+    const body = bodyHist.length ? Math.max(...bodyHist.map((b) => b.v)) : 0;
+    const short = Math.min(W || 1, H || 1);
+    return body > short * 0.25
+      ? { rMin: body * 0.13, rMax: body * 0.42 }
+      : { rMin: short * 0.06, rMax: short * 0.5 };
+  };                      // 마지막 전체 탐색 시각(잠금 중 도전자 후보 찾기)
   const quality = (t) => t.covEma * Math.max(0.02, t.pkEma);   // 테두리가 얼마나 뚜렷하고 빙 둘러 보이는가
   const travelOf = (t) => t.maxY - t.minY;
   const isMover = (t, h) => travelOf(t) >= Math.max(t.r * LOCK_TRAVEL, h * 0.035) && t.lost === 0 && t.age >= 4 && t.r >= Math.min(W, H) * 0.06;
@@ -480,8 +558,9 @@ export function createPlateTracker(opts = {}) {
     },
 
     /** 프레임별 추적(축소 흑백 이미지). 잠금되면 그 원판만 따라간다. */
-    update(g, w, h, ts) {
+    update(g, w, h, ts, hint = null) {
       W = w; H = h;
+      if (hint) return api._updateAnchored(g, w, h, ts, hint);
       // 잠금 중에도 도전자(다른 후보 원)를 함께 따라간다 — 처음에 몸통처럼 약한 원을 잘못 잠갔을 때 진짜 원판으로 갈아타기 위해
       const list = locked ? [locked, ...tracks.filter((t) => t !== locked)] : tracks;
       if (locked && ts != null) {
@@ -576,9 +655,125 @@ export function createPlateTracker(opts = {}) {
       return api.current();
     },
 
+    /**
+     * 사람 기준 모드(실시간 VBT·1RM). hint = { anchors:[{x,y}] px(손목 중점·어깨 중점), bodyPx: 코~발목(px) }.
+     *  · 잠금 전: 손목·어깨 근처에서 사람 키 비율에 맞는 원을 찾고(150ms마다), 같은 자리에서 2번 연속 잡히면 잠금
+     *  · 잠금 후: 그 원만 프레임마다 따라간다. 예측은 손목이 움직인 만큼(저fps에서도 원판은 손과 함께 움직인다)
+     *  · 원판이 손·어깨에서 3프레임 연속 멀어지면 잘못 잡은 것으로 보고 풀어 다시 찾는다(눌러서 고른 원판은 예외)
+     *  · 놓치면 손 근처에서 다시 찾아 이어 붙인다
+     */
+    _updateAnchored(g, w, h, ts, hint) {
+      anchored = true;
+      let anchors = (hint.anchors || []).filter((a) => a && Number.isFinite(a.x) && Number.isFinite(a.y));
+      // 원판이 몸을 가리면 사람 인식이 끊긴다(클린 받기·스쿼트) → 1.5초 안의 마지막 손목 위치와 마지막 원판 위치 근처에서 찾는다
+      let fallback = false;
+      if (anchors.length) lastAnchors = { pts: anchors, ts };
+      else if (lastAnchors && ts - lastAnchors.ts <= 1500) {
+        anchors = [...lastAnchors.pts];
+        if (locked) anchors.push({ x: locked.cx, y: locked.cy });
+        fallback = true;
+      }
+      if (hint.bodyPx > 0) { bodyHist.push({ ts, v: hint.bodyPx }); }
+      bodyHist = bodyHist.filter((b) => ts - b.ts <= 8000);
+      const { rMin, rMax } = radiusRange();
+      const lead = fallback ? null : (anchors[0] || null);
+      const delta = lead && prevAnchor ? { x: lead.x - prevAnchor.x, y: lead.y - prevAnchor.y } : null;
+      prevAnchor = lead;
+
+      if (locked) {
+        const t = locked;
+        // 손목이 움직인 만큼 앞질러 본다(없으면 직전 속도의 절반)
+        let px = delta ? delta.x : t.vx * 0.5, py = delta ? delta.y : t.vy * 0.5;
+        const step = Math.hypot(px, py), cap = t.r * 1.2;
+        if (step > cap) { px *= cap / step; py *= cap / step; }
+        const lo = t.rRef * 0.6, hi = t.rRef * 1.6;
+        const res0 = refineCircle(g, w, h, { cx: t.cx + px, cy: t.cy + py, r: t.r }, {
+          alternatives: true,
+          search: Math.max(3, t.r * (0.4 + 0.2 * Math.min(t.lost, 3))),
+          radii: t.age >= 5 ? [0.97, 1, 1.03] : [0.92, 1, 1.08],
+          supRange: [lo, hi],
+        });
+        let res = null, sig = null;
+        for (const cand of res0 ? [res0, ...(res0.alts || [])] : []) {
+          if (cand.cov < Math.max(MIN_COV, t.age >= 5 ? t.covEma * 0.5 : 0)) continue;
+          if (anchors.length && !t.forced) {
+            const d = Math.min(...anchors.map((a) => Math.hypot(cand.cx - a.x, cand.cy - a.y))) / t.r;
+            if (d > 2.2) continue;
+          }
+          const sg = ringSignature(g, w, h, cand.cx, cand.cy, t.r);
+          if (t.sig && signatureDist(sg, t.sig) > SIG_TOL * 1.3) continue;
+          res = cand; sig = sg; break;
+        }
+        if (res) {
+          t.sig = t.sig ? t.sig.map((v, i) => (v == null || sig[i] == null ? (v ?? sig[i]) : v * 0.9 + sig[i] * 0.1)) : sig;
+          api._accept(t, res, w, h, ts, lo, hi);
+          // 슬리브(정중앙 작은 원)가 3프레임 연속 안 보이면 원판이 아닌 곳(몸통·배경)으로 미끄러진 것 → 풀고 다시 찾는다
+          if (!t.forced) {
+            const hb = hubCheck(g, w, h, t);
+            t.hubMiss = hb && hb.cov >= 0.45 && hb.peak >= 0.6 ? 0 : (t.hubMiss || 0) + 1;
+            if (t.hubMiss >= 3) { locked = null; tracks = []; pend = null; offAnchor = 0; return api.current(); }
+          }
+        } else {
+          t.lost += 1; t.vx *= 0.5; t.vy *= 0.5;
+        }
+        // 손·어깨에서 멀리 떨어져 있으면(머리·배경 원) 풀고 다시 찾는다
+        if (anchors.length && !fallback && !t.forced && t.lost === 0) {
+          const d = Math.min(...anchors.map((a) => Math.hypot(t.cx - a.x, t.cy - a.y))) / t.r;
+          offAnchor = d > 1.8 ? offAnchor + 1 : 0;
+          if (offAnchor >= 3 || t.r < rMin * 0.75 || t.r > rMax * 1.25) { locked = null; tracks = []; offAnchor = 0; pend = null; }
+        }
+        if (locked && locked.lost >= LOST_LIMIT * 3) { locked = null; tracks = []; pend = null; }
+      }
+
+      // 아직 못 잡았거나 놓친 상태: 손·어깨 근처에서 찾는다
+      if ((!locked || locked.lost > 0) && anchors.length && ts - lastAnchorScan >= ANCHOR_SCAN_MS) {
+        lastAnchorScan = ts;
+        const best = detectPlateNear(g, w, h, { anchors, rMin, rMax, maxDist: fallback ? 2.6 : 1.8 })[0];
+        if (best && locked) {
+          if (Math.abs(best.r - locked.r) / locked.r < 0.25) {
+            Object.assign(locked, { cx: best.cx, cy: best.cy, lost: 0, vx: 0, vy: 0 });
+            locked.hist.push({ x: best.cx / w, y: best.cy / h, ts });
+          }
+        } else if (best) {
+          const same = pend && Math.hypot(best.cx - pend.cx, best.cy - pend.cy) < Math.max(best.r, pend.r) * 0.6 && Math.abs(best.r - pend.r) / pend.r < 0.2;
+          pend = same ? { ...best, n: pend.n + 1, hist: [...pend.hist, { x: best.cx / w, y: best.cy / h, ts }], ts } : { ...best, n: 1, hist: [{ x: best.cx / w, y: best.cy / h, ts }], ts };
+          if (pend.n >= 2) {
+            locked = mkTrack(best); locked.age = 5; locked.hist = pend.hist; tracks = [locked];
+            locked.minY = Math.min(...pend.hist.map((p) => p.y * h)); locked.maxY = Math.max(...pend.hist.map((p) => p.y * h));
+            pend = null; offAnchor = 0;
+          }
+        } else if (pend && ts - pend.ts > 1000) {
+          pend = null;
+        }
+      }
+      return api.current();
+    },
+    /** 추적 성공 프레임 반영(위치·속도·반지름 누적·기록) — 사람 기준 모드 전용 */
+    _accept(t, res, w, h, ts, lo, hi) {
+      const nvx = res.cx - t.cx, nvy = res.cy - t.cy;
+      t.vx = t.vx * 0.5 + nvx * 0.5; t.vy = t.vy * 0.5 + nvy * 0.5;
+      t.cx = res.cx; t.cy = res.cy; t.cov = res.cov; t.lost = 0; t.age += 1;
+      t.covEma = t.covEma * 0.85 + res.cov * 0.15; t.pkEma = t.pkEma * 0.85 + (res.peak ?? t.pkEma) * 0.15;
+      if (res.sect && (!t.lastAccPos || Math.hypot(res.cx - t.lastAccPos.x, res.cy - t.lastAccPos.y) >= t.rRef * 0.15)) {
+        if (!t.sectAcc || t.sectAcc.length < res.sect.length) {
+          const nn = new Float32Array(res.sect.length); if (t.sectAcc) nn.set(t.sectAcc); t.sectAcc = nn;
+        }
+        for (let i = 0; i < res.sect.length; i++) t.sectAcc[i] += res.sect[i];
+        t.nAcc += 1; t.lastAccPos = { x: res.cx, y: res.cy };
+        if (t.nAcc >= 8) { const rim = rimFromSectors(t.sectAcc, lo, hi); if (rim) t.r = rim.r; }
+      }
+      if (res.cy < t.minY) t.minY = res.cy;
+      if (res.cy > t.maxY) t.maxY = res.cy;
+      t.ts = ts;
+      t.hist.push({ x: res.cx / w, y: res.cy / h, ts });
+      if (t.hist.length > 3600) t.hist.shift();
+    },
+    /** 사람 기준 모드의 원판 반지름 범위(px) — 화면을 눌러 고를 때도 같은 범위로 찾는다 */
+    radiusRange() { return radiusRange(); },
+
     /** 현재 원판(정규화). locked=false 면 아직 움직임으로 확정 전(가장 그럴듯한 후보). */
     current() {
-      const t = locked || [...tracks].filter((q) => q.lost === 0).sort((a, b) => (b.cov * b.r) - (a.cov * a.r))[0];
+      const t = locked || (anchored ? (pend ? { ...pend, lost: 0 } : null) : [...tracks].filter((q) => q.lost === 0).sort((a, b) => (b.cov * b.r) - (a.cov * a.r))[0]);
       if (!t || !W || !H) return null;
       return {
         x: t.cx / W, y: t.cy / H, r: t.r,
@@ -593,7 +788,7 @@ export function createPlateTracker(opts = {}) {
     /** 사용자가 원판을 눌러 고른 경우: 움직임 확인 없이 바로 잠근다. c = detectCircles 결과(px) */
     forceLock(c) {
       if (!c) return false;
-      locked = mkTrack(c); locked.age = 5; tracks = [locked];
+      locked = mkTrack(c); locked.age = 5; locked.forced = true; tracks = [locked]; pend = null; offAnchor = 0;
       return true;
     },
     /** 잠긴 원판의 반지름(px) — 추적한 모든 프레임의 테두리 지지도를 누적해 고른 값(업로드 분석의 거리 기준용) */
@@ -605,9 +800,9 @@ export function createPlateTracker(opts = {}) {
       rimFromSectors(locked.sectAcc, locked.rRef * 0.6, locked.rRef * 1.6, { debug: dbg });
       return { rRef: locked.rRef, r: locked.r, nAcc: locked.nAcc, dbg };
     },
-    hasCandidates() { return tracks.some((t) => t.lost === 0) || (!!locked && locked.lost === 0); },
+    hasCandidates() { return (anchored && !!pend) || tracks.some((t) => t.lost === 0) || (!!locked && locked.lost === 0); },
     candidates() { return tracks.map((t) => ({ x: t.cx / (W || 1), y: t.cy / (H || 1), r: t.r, lost: t.lost })); },
-    reset() { tracks = []; locked = null; },
+    reset() { tracks = []; locked = null; pend = null; offAnchor = 0; prevAnchor = null; lastAnchors = null; lastAnchorScan = -Infinity; },
     /** 잠금만 풀고 다시 움직임으로 확정(세트 사이에 랙에 걸었다 다시 들 때 등) */
     unlock() { if (locked) { tracks = [locked]; locked.minY = locked.maxY = locked.cy; locked = null; } },
   };
@@ -617,6 +812,20 @@ export function createPlateTracker(opts = {}) {
 function median(a) {
   const s = [...a].sort((x, y) => x - y);
   return s[s.length >> 1];
+}
+
+/**
+ * 화면을 눌러 원판 고르기: 누른 점 근처에서 사람 키에 맞는 크기의 원을 찾는다(슬리브 확인 없이 — 사람이 고른 것).
+ *  전체 화면 탐색은 어두운·흔들린 원판에서 자주 실패했다("눌러도 안 됨"). 못 찾으면 누른 점에서 반지름까지 다시 맞춰 본다.
+ * @returns 원(px) 또는 null
+ */
+export function pickPlateAt(g, w, h, tx, ty, range) {
+  const { rMin, rMax } = range;
+  const near = detectPlateNear(g, w, h, { anchors: [{ x: tx, y: ty }], rMin, rMax, maxDist: 1.0, minCoverage: 0.2, minPeak: 0.05, requireHub: false })[0];
+  if (near) return near;
+  const mid = (rMin + rMax) / 2;
+  const ref = refineCircle(g, w, h, { cx: tx, cy: ty, r: mid }, { search: Math.max(3, mid * 0.5), radii: [0.8, 1, 1.25], reRadius: true, reRadiusLo: rMin / mid, reRadiusHi: rMax / mid });
+  return ref && ref.cov >= 0.2 ? ref : null;
 }
 
 /**
