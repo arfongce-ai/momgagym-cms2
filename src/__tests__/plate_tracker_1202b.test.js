@@ -117,6 +117,40 @@ describe('추적·잠금', () => {
   });
 });
 
+describe('잠금 오인·저fps 보정(2026-12-03 영상)', () => {
+  const weak = (cx, cy) => ({ cx, cy, r: 38, body: 150, letters: false });   // 몸통처럼 대비가 약한 큰 원(먼저 움직임)
+  it('약한 원이 먼저 움직여 잠겨도, 뚜렷한 원판이 움직이면 원판으로 갈아탄다', () => {
+    const tr = createPlateTracker();
+    let id = 0;
+    for (let i = 0; i <= 70; i++) {
+      const wy = 60 + 40 * Math.min(1, i / 16);                         // 약한 원: 처음부터 아래로 움직임
+      const py = i < 24 ? 165 : 165 - 90 * Math.min(1, (i - 24) / 14);  // 원판: 24프레임부터 위로
+      const g = scene([weak(110, wy), blackPlate(70, py, { rot: i * 0.02 })], { seed: i + 11 });
+      if (!tr.isLocked() && i % 2 === 0) tr.scan(g, W, H);
+      tr.update(g, W, H, i * 100);
+      id = i;
+    }
+    const cur = tr.current();
+    expect(tr.isLocked()).toBe(true);
+    expect(Math.abs(cur.x * W - 70)).toBeLessThan(4);
+    expect(Math.abs(cur.y * H - 75)).toBeLessThan(5);
+    expect(id).toBe(70);
+  });
+  it('저fps(4fps 화면녹화처럼 한 프레임에 반지름 가까이 이동)에서도 원판을 놓치지 않고 따라간다', () => {
+    const tr = createPlateTracker();
+    let lost = 0, n = 0;
+    for (let i = 0; i <= 40; i++) {
+      const y = 150 - 80 * (1 - Math.cos((i / 20) * Math.PI)) / 2;     // 20프레임에 70px 오르내림(≈ 프레임당 최대 5px×… 가속 구간 큼)
+      const g = scene([blackPlate(85, y, { rot: i * 0.3 }), storagePlate(180, 200)], { seed: i + 5 });
+      if ((!tr.isLocked() || tr.current()?.lost) && i % 2 === 0) tr.scan(g, W, H);
+      const c = tr.update(g, W, H, i * 250);
+      if (c?.locked) { n += 1; if (c.lost) lost += 1; }
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(lost / n).toBeLessThan(0.15);
+  });
+});
+
 describe('바 위치 출처 선택(한 세트 안에서 섞지 않음)', () => {
   const toMeasure = (p) => ({ x: p.x, y: p.y });
   it('원판이 확정되면 녹화 시작 이후 원판 기록을 처음부터 다시 넣는다(reset + 재생)', () => {

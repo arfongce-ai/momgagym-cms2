@@ -113,10 +113,20 @@ export function createCaptureTracker(now = () => Date.now()) {
       else if (!framing.fullBody) reasons.notFull += 1;
       else if (framing.fillRatio != null && framing.fillRatio < (minDistanceMm ? fillMinForDistanceMm(minDistanceMm * FAR_LIMIT_FACTOR) : 0.55)) reasons.tooFar += 1;
       else reasons.tooClose += 1;
+      // [시작 사진 수정 2026-12-03] 전신이 제대로 잡힌 순간(framing.ok)만 '좋은 사진'으로 보고, 그것을 우선 보관한다.
+      //  예전에는 세션에서 처음 사람이 인식된 프레임(카메라를 아직 랙·원판 쪽으로 돌려 둔 상태의 오인식 포함)이 영원히 '시작'이 됐다.
       if (landmarks && landmarks.length && t - lastSnapAt >= SNAP_EVERY_MS) {
-        lastSnapAt = t;
-        const url = grabThumb(video);
-        if (url) { snaps.push({ at: t, dataUrl: url }); if (snaps.length > SNAP_MAX) snaps.splice(1, 1); }
+        const good = !!framing.ok;
+        const hasGood = snaps.some((q) => q.ok);
+        if (good || !hasGood) {
+          lastSnapAt = t;
+          const url = grabThumb(video);
+          if (url) {
+            if (good && !hasGood) snaps = [];          // 첫 좋은 사진이 나오면 그 전의 어정쩡한 사진은 버린다
+            snaps.push({ at: t, dataUrl: url, ok: good });
+            if (snaps.length > SNAP_MAX) snaps.splice(1, 1);
+          }
+        }
       }
       const fps = this.fps();
       if (fps != null && times.length >= 10) { fpsSum += fps; fpsN += 1; }
@@ -153,9 +163,12 @@ export function createCaptureTracker(now = () => Date.now()) {
     /** 저장용 사진 최대 2장(처음·중간). 없으면 []. */
     snapshots() {
       if (!snaps.length) return [];
-      const picks = snaps.length === 1 ? [snaps[0]] : [snaps[0], snaps[Math.floor(snaps.length / 2)]];
+      const pool = snaps.some((q) => q.ok) ? snaps.filter((q) => q.ok) : snaps;
+      const picks = pool.length === 1 ? [pool[0]] : [pool[0], pool[Math.floor(pool.length / 2)]];
       return picks.map((p, i) => ({ label: i === 0 ? '시작' : '중간', dataUrl: p.dataUrl }));
     },
+    /** 사진만 비운다(세트·녹화 시작 때: 그 전에 찍힌 준비 장면이 '시작'이 되지 않게) */
+    resetSnapshots() { snaps = []; lastSnapAt = 0; },
     reset() {
       snaps = []; lastSnapAt = 0;
       times = []; last = null; total = 0; fullBody = 0; fpsSum = 0; fpsN = 0;
@@ -187,6 +200,7 @@ export function getCaptureLive() { return _tracker.live(); }
 export function getCaptureSummary() { return _tracker.summary(); }
 export function getCaptureSnapshots() { return _tracker.snapshots(); }
 export function resetCaptureQuality() { _tracker.reset(); notify(true); }
+export function resetCaptureSnapshots() { _tracker.resetSnapshots(); }
 export function subscribeCapture(fn) {
   _subs.add(fn);
   return () => _subs.delete(fn);

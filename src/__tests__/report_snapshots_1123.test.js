@@ -32,3 +32,32 @@ describe('측정 사진(썸네일) — 2026-11-23', () => {
     expect(src).toContain('enrichedData = { ...enrichedData, snapshots }');
   });
 });
+
+describe('시작 사진 선택(2026-12-03)', () => {
+  const okLms = Array.from({ length: 33 }, (_, i) => ({ x: 0.5, y: 0.05 + (i / 32) * 0.9, visibility: 0.95 }));
+  const partial = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));   // 전신이 아님(한 점에 몰림)
+  it('전신이 잡히기 전의 사진은 버리고, 전신이 잡힌 첫 사진을 시작으로 쓴다', () => {
+    const calls = [];
+    const orig = globalThis.document;
+    globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage: () => {}, translate() {}, rotate() {} }), toDataURL: () => `data:image/jpeg;base64,S${calls.push(1)}` }) };
+    globalThis.window = globalThis.window || { localStorage: { getItem: () => null } };
+    let t = 0;
+    const tr = createCaptureTracker(() => (t += 2500));
+    const vid = { videoWidth: 1080, videoHeight: 1440 };
+    tr.record(partial, vid);          // 준비 장면(전신 아님)
+    tr.record(partial, vid);
+    tr.record(okLms, vid);            // 전신 인식
+    tr.record(okLms, vid);
+    tr.record(okLms, vid);
+    const snaps = tr.snapshots();
+    globalThis.document = orig;
+    expect(snaps.length).toBe(2);
+    expect(snaps[0].dataUrl).toBe('data:image/jpeg;base64,S3');   // 3번째가 첫 전신 사진
+    expect(snaps[0].label).toBe('시작');
+  });
+  it('resetSnapshots 는 사진만 비운다', () => {
+    const tr = createCaptureTracker(() => 1);
+    tr.resetSnapshots();
+    expect(tr.snapshots()).toEqual([]);
+  });
+});

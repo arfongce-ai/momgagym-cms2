@@ -441,9 +441,13 @@ export function createPlateTracker(opts = {}) {
   let locked = null;
   let W = 0, H = 0;
   let nextId = 1;
+  let lastDeep = -Infinity;                      // 마지막 전체 탐색 시각(잠금 중 도전자 후보 찾기)
+  const quality = (t) => t.covEma * Math.max(0.02, t.pkEma);   // 테두리가 얼마나 뚜렷하고 빙 둘러 보이는가
+  const travelOf = (t) => t.maxY - t.minY;
+  const isMover = (t, h) => travelOf(t) >= Math.max(t.r * LOCK_TRAVEL, h * 0.035) && t.lost === 0 && t.age >= 4 && t.r >= Math.min(W, H) * 0.06;
 
   const SIG_TOL = opts.signatureTolerance ?? 30;  // 링 밝기 지문이 이보다 크게 달라지면 다른 원으로 본다(0~255)
-  const mkTrack = (c) => ({ sig: null, id: nextId++, cx: c.cx, cy: c.cy, r: c.r, cov: c.cov, vx: 0, vy: 0, minY: c.cy, maxY: c.cy, lost: 0, age: 0, rs: [c.r], rAll: [c.r], hist: [], rRef: c.r, sectAcc: null, nAcc: 0 });
+  const mkTrack = (c) => ({ sig: null, id: nextId++, cx: c.cx, cy: c.cy, r: c.r, cov: c.cov, vx: 0, vy: 0, minY: c.cy, maxY: c.cy, lost: 0, age: 0, rs: [c.r], rAll: [c.r], hist: [], rRef: c.r, sectAcc: null, nAcc: 0, covEma: c.cov, pkEma: c.peak ?? 0.1 });
 
   const api = {
     /** 전체 탐색 — 잠금 전에는 후보를 갱신, 잠금 후에는 놓쳤을 때만 의미가 있다. hint: 손목(정규화) */
@@ -478,11 +482,24 @@ export function createPlateTracker(opts = {}) {
     /** 프레임별 추적(축소 흑백 이미지). 잠금되면 그 원판만 따라간다. */
     update(g, w, h, ts) {
       W = w; H = h;
-      const list = locked ? [locked] : tracks;
+      // 잠금 중에도 도전자(다른 후보 원)를 함께 따라간다 — 처음에 몸통처럼 약한 원을 잘못 잠갔을 때 진짜 원판으로 갈아타기 위해
+      const list = locked ? [locked, ...tracks.filter((t) => t !== locked)] : tracks;
+      if (locked && ts != null) {
+        const every = locked.covEma < 0.55 || locked.lost > 0 ? 400 : 1500;
+        if (ts - lastDeep >= every) {
+          lastDeep = ts;
+          for (const c of detectCircles(g, w, h, { maxCandidates: 4 })) {
+            if (c.cov < 0.4) continue;
+            if (tracks.some((q) => Math.hypot(q.cx - c.cx, q.cy - c.cy) < Math.max(q.r, c.r) * 0.5)) continue;
+            if (tracks.length < 4) tracks.push(mkTrack(c));
+          }
+        }
+      }
       for (const t of list) {
         // 직전 속도의 절반만 앞질러 본다(멈추는 순간 지나쳐 엉뚱한 곳으로 가는 것 방지), 한 번에 반지름의 35%까지
-        let px = t.vx * 0.5, py = t.vy * 0.5;
-        const step = Math.hypot(px, py), cap = t.r * 0.35;
+        // [저fps 수정 2026-12-03] 4fps 화면에서는 원판이 한 프레임에 반지름만큼 움직인다 → 속도를 더 믿고 상한도 넓힌다
+        let px = t.vx * 0.6, py = t.vy * 0.6;
+        const step = Math.hypot(px, py), cap = t.r * 0.8;
         if (step > cap) { px *= cap / step; py *= cap / step; }
         const pred = { cx: t.cx + px, cy: t.cy + py, r: t.r };
         const settled = t.age >= 5;
@@ -501,7 +518,8 @@ export function createPlateTracker(opts = {}) {
         let res = null, sig = null, why = 'none', altIdx = -1;
         for (const cand of res0 ? [res0, ...(res0.alts || [])] : []) {
           altIdx += 1;
-          if (cand.cov < MIN_COV) { why = `cov ${cand.cov.toFixed(2)}`; continue; }
+          // 이미 뚜렷하게 따라가던 원판이면 테두리가 절반 아래로 떨어질 때(배경 잡동사니에 붙는 경우)도 놓친 것으로 본다
+          if (cand.cov < Math.max(MIN_COV, t.age >= 5 ? t.covEma * 0.5 : 0)) { why = `cov ${cand.cov.toFixed(2)}`; continue; }
           const sg = ringSignature(g, w, h, cand.cx, cand.cy, t.r);
           if (t.sig && signatureDist(sg, t.sig) > SIG_TOL) { why = `sig ${signatureDist(sg, t.sig).toFixed(0)}`; continue; }
           res = cand; sig = sg; break;
@@ -512,6 +530,7 @@ export function createPlateTracker(opts = {}) {
         const nvx = res.cx - t.cx, nvy = res.cy - t.cy;
         t.vx = t.vx * 0.5 + nvx * 0.5; t.vy = t.vy * 0.5 + nvy * 0.5;
         t.cx = res.cx; t.cy = res.cy; t.cov = res.cov; t.lost = 0; t.age += 1;
+        t.covEma = t.covEma * 0.85 + res.cov * 0.15; t.pkEma = t.pkEma * 0.85 + (res.peak ?? t.pkEma) * 0.15;
         // 반지름: 원판이 반지름의 15% 이상 옮겨 간 프레임마다 "방향×반지름" 지지도를 쌓고(rimFromSectors),
         //  서로 다른 위치 8곳 이상 쌓이면 그 값으로 바꾼다(그전에는 처음 찾은 반지름).
         //  프레임마다 따로 고르거나 현재 반지름 기준 범위로 고르면 랙 기둥·뒤 원판 쪽으로 커졌다(검정 원판 +20~50%).
@@ -540,12 +559,19 @@ export function createPlateTracker(opts = {}) {
         tracks = tracks.filter((t) => t.lost < LOST_LIMIT);
         const mover = tracks
           // 움직임 기준: 반지름의 35% 이상 + 화면 높이의 3.5% 이상(작은 원의 흔들림을 움직임으로 오인하지 않게)
-          .filter((t) => (t.maxY - t.minY) >= Math.max(t.r * LOCK_TRAVEL, h * 0.035) && t.lost === 0 && t.age >= 4 && t.r >= Math.min(w, h) * 0.06)
-          .sort((a, b) => (b.maxY - b.minY) / b.r - (a.maxY - a.minY) / a.r)[0];
-        if (mover) { locked = mover; tracks = [mover]; }
+          .filter((t) => isMover(t, h))
+          // 여럿이 움직이면 테두리가 가장 뚜렷한 원(원판)을 고른다 — 같이 움직이는 몸통·옷 주름 원은 약하다
+          .sort((a, b) => quality(b) - quality(a))[0];
+        if (mover) { locked = mover; tracks = [mover, ...tracks.filter((t) => t !== mover)].slice(0, 4); }
       } else if (locked.lost >= LOST_LIMIT * 3) {
         // 오래 놓치면 잠금을 풀고 다시 찾는다
         tracks = []; locked = null;
+      } else {
+        tracks = tracks.filter((t) => t === locked || t.lost < LOST_LIMIT);
+        // 갈아타기: 움직이는 도전자가 지금 잠근 원보다 훨씬 뚜렷하면(약한 원을 잘못 잠근 경우) 도전자가 원판이다
+        const ch = tracks.filter((t) => t !== locked && isMover(t, h) && quality(t) >= quality(locked) * 1.6)
+          .sort((a, b) => quality(b) - quality(a))[0];
+        if (ch) { locked = ch; tracks = [ch, ...tracks.filter((t) => t !== ch)].slice(0, 4); }
       }
       return api.current();
     },
