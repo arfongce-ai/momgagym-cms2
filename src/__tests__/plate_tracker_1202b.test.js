@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import {
   detectCircles, refineCircle, createPlateTracker, createBarSourceSelector, ringSignature, pickOuterRadius,
-  smoothTrack, frameDiff, decimateTrack,
+  smoothTrack, frameDiff, decimateTrack, detectPlateNear, hubCheck, HUB_OK, plateHintFromPose, pickPlateAt,
 } from '../ai-measure/core/plateTracker';
 
 const W = 216, H = 288;
@@ -33,7 +33,7 @@ function scene(plates, { seed = 1, noise = 6, upright = null } = {}) {
           const a = Math.atan2(y - p.cy, x - p.cx) + (p.rot || 0);
           if (Math.sin(a * 9) > 0.1) v = 215;
         }
-        if (d < p.r * 0.12) v = 200;                       // 허브(슬리브 끝)
+        if (!p.noHub && d < p.r * 0.12) v = 200;           // 허브(슬리브 끝)
         g[y * W + x] = v;
       }
     }
@@ -148,6 +148,70 @@ describe('잠금 오인·저fps 보정(2026-12-03 영상)', () => {
     }
     expect(n).toBeGreaterThan(20);
     expect(lost / n).toBeLessThan(0.15);
+  });
+});
+
+describe('사람 기준 원판 찾기(2026-12-03 실제 영상: 머리·몸통 곡선·배경 원 오인)', () => {
+  const ring = (cx, cy, r, extra = {}) => ({ cx, cy, r, body: 28, letters: true, ...extra });
+  it('손목 근처·사람 키 비율에 맞고 정중앙 슬리브가 있는 원만 원판 후보', () => {
+    // 손목(85,120) 근처 원판, 멀리 같은 크기 원판(랙), 손목 근처 작은 원(머리 크기), 손목 근처 슬리브 없는 큰 원(몸통 곡선)
+    const g = scene([ring(85, 130, 36), ring(190, 60, 36), ring(115, 95, 12), ring(60, 200, 34, { noHub: true })], { seed: 7 });
+    const cs = detectPlateNear(g, W, H, { anchors: [{ x: 85, y: 120 }], rMin: 26, rMax: 84 });
+    expect(cs.length).toBeGreaterThan(0);
+    expect(Math.abs(cs[0].cx - 85)).toBeLessThan(3);
+    expect(Math.abs(cs[0].cy - 130)).toBeLessThan(3);
+    expect(cs.every((c) => Math.hypot(c.cx - 190, c.cy - 60) > 20)).toBe(true);
+  });
+  it('슬리브 없는 원은 hubCheck 를 통과하지 못한다', () => {
+    const g = scene([ring(85, 130, 36), ring(190, 140, 36, { noHub: true })], { seed: 9 });
+    expect(HUB_OK(hubCheck(g, W, H, { cx: 85, cy: 130, r: 36 }))).toBe(true);
+    expect(HUB_OK(hubCheck(g, W, H, { cx: 190, cy: 140, r: 36 }))).toBe(false);
+  });
+  it('손목 힌트로 잠그고 따라가며, 사람이 잠깐 안 잡혀도 이어 간다(저fps)', () => {
+    const tr = createPlateTracker();
+    let tracked = 0;
+    for (let i = 0; i <= 40; i++) {
+      const y = 170 - 90 * (1 - Math.cos((i / 20) * Math.PI)) / 2;
+      const g = scene([ring(90, y, 36, { rot: i * 0.3 }), ring(190, 60, 36)], { seed: i + 21 });
+      const noPose = i >= 18 && i <= 21;                       // 원판이 몸을 가려 사람 인식 끊김
+      const hint = noPose ? { anchors: [], bodyPx: 0 } : { anchors: [{ x: 92, y: y - 25 }], bodyPx: 200 };
+      const c = tr.update(g, W, H, i * 250, hint);
+      if (c?.locked && !c.lost) { tracked += 1; expect(Math.abs(c.x * W - 90)).toBeLessThan(4); expect(Math.abs(c.y * H - y)).toBeLessThan(5); }
+    }
+    expect(tracked).toBeGreaterThan(34);
+  });
+  it('손목에서 멀어진 원을 잡고 있으면 풀고 손목 근처 원판을 다시 잡는다', () => {
+    const tr = createPlateTracker();
+    // 처음엔 랙 원판만 보이고 손목이 그 옆 → 잠긴 뒤, 손목이 다른 원판 쪽으로 가면 갈아탄다
+    for (let i = 0; i < 6; i++) tr.update(scene([ring(190, 60, 36), ring(80, 190, 36)], { seed: i + 41 }), W, H, i * 200, { anchors: [{ x: 190, y: 55 }], bodyPx: 200 });
+    expect(Math.abs(tr.current().x * W - 190)).toBeLessThan(4);
+    for (let i = 6; i < 20; i++) tr.update(scene([ring(190, 60, 36), ring(80, 190, 36)], { seed: i + 41 }), W, H, i * 200, { anchors: [{ x: 82, y: 180 }], bodyPx: 200 });
+    expect(Math.abs(tr.current().x * W - 80)).toBeLessThan(4);
+  });
+  it('화면을 누르면 누른 원판을 사람 키 범위로 찾는다(어두운 원판·슬리브 확인 없이)', () => {
+    const g = scene([ring(120, 150, 40, { noHub: true })], { seed: 3 });
+    const c = pickPlateAt(g, W, H, 125, 145, { rMin: 26, rMax: 84 });
+    expect(c).not.toBeNull();
+    expect(Math.abs(c.cx - 120)).toBeLessThan(4);
+    expect(Math.abs(c.r - 40) / 40).toBeLessThan(0.15);
+  });
+  it('포즈 → 힌트: 손목 중점·코~발목 길이(px), 손목 없으면 빈 힌트', () => {
+    const lms = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5 }));
+    lms[0] = { x: 0.5, y: 0.1 }; lms[27] = { x: 0.5, y: 0.9 }; lms[28] = { x: 0.5, y: 0.9 };
+    lms[15] = { x: 0.4, y: 0.5 }; lms[16] = { x: 0.6, y: 0.5 };
+    const hnt = plateHintFromPose(lms, 200, 300);
+    expect(hnt.anchors[0]).toEqual({ x: 100, y: 150 });
+    expect(hnt.bodyPx).toBeCloseTo(240, 5);
+    expect(plateHintFromPose(null, 200, 300)).toEqual({ anchors: [], bodyPx: 0 });
+  });
+  it('VBT·1RM 은 사람 기준 힌트를 넘기고 포즈는 1명만 찾는다, 스켈레톤을 화면에 그린다', () => {
+    const vbt = fs.readFileSync('src/ai-measure/menus/VbtMeasure.jsx', 'utf8');
+    const orm = fs.readFileSync('src/ai-measure/menus/OneRMEstimate.jsx', 'utf8');
+    const eng = fs.readFileSync('src/ai-measure/core/usePoseEngine.js', 'utf8');
+    for (const s of [vbt, orm]) { expect(s).toContain('plateHintFromPose(rawLms, gf.w, gf.h)'); expect(s).toContain('maxPoses: 1'); expect(s).not.toContain('tr.scan('); }
+    expect(vbt).toContain('pickPlateAt(');
+    expect(vbt).toContain('drawLiveSkeleton(ctx');
+    expect(eng).toContain('numPoses: maxPoses');
   });
 });
 

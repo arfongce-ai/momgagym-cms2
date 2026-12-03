@@ -22,7 +22,7 @@ import { assessFraming, FRAMING_PRESETS, MIN_CAMERA_DISTANCE_MM } from '../core/
 import { personHeightRatio, bodyLengthRatio, barbellPoint } from '../core/barbell';
 import { getFrameAspect } from '../core/geometry';
 import { autoReferenceFromPlate } from '../core/plateDisc';
-import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing } from '../core/plateTracker';
+import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing, plateHintFromPose } from '../core/plateTracker';
 import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../core/calibration';
 import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
 import { beepRep } from '../core/audioCue';
@@ -118,7 +118,6 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
   //  예전 색 덩어리 자동 인식은 랙에 세워 둔 원판을 골라 거리 기준이 틀어졌다. 1RM은 탭 지정 없이 자동만 쓴다.
   const plateTrRef = useRef(createPlateTracker());
   const grayRef = useRef({});
-  const plateScanTsRef = useRef(-1e9);
   const plateScaleTsRef = useRef(-1e9);
   const barSelRef = useRef(createBarSourceSelector());
   const plateScaleRef = useRef(null);
@@ -235,13 +234,8 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     if (_video) {
       gf = grabGrayFrame(_video, grayRef.current, 288);
       if (gf) {
-        const cur0 = tr.current();
-        if ((!tr.isLocked() || cur0?.lost) && ts - plateScanTsRef.current > 400) {
-          plateScanTsRef.current = ts;
-          const rb = rawLms ? barbellPoint(rawLms) : null;
-          tr.scan(gf.gray, gf.w, gf.h, rb ? { x: rb.x, y: rb.y } : null);
-        }
-        plate = tr.update(gf.gray, gf.w, gf.h, ts);
+        // [2026-12-03] 사람 기준 원판 찾기(VBT 와 같음): 손목 근처·사람 키 비율·정중앙 슬리브
+        plate = tr.update(gf.gray, gf.w, gf.h, ts, plateHintFromPose(rawLms, gf.w, gf.h));
       }
     }
     if (canvas && plate && gf) {
@@ -368,7 +362,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     }
   };
 
-  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handleResult, preferFps: 60 });
+  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1 });
 
   const stopCompose = () => {
     if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
