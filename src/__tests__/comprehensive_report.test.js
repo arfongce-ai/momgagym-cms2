@@ -245,3 +245,29 @@ describe('측정 이력 세션(래퍼) — 빈 결과 오판 방지 [2026-11-17]
     expect(recs).toHaveLength(1);
   });
 });
+
+describe('신체정보는 이상 데이터로 보지 않는다 [2026-12-03]', () => {
+  const flatBody = (id, ymd, data) => ({
+    id, menu: 'body', menuTitle: '신체 정보',
+    recordedAt: ymd, recordedAtFull: `${ymd}T08:30:00.000Z`, data,
+  });
+
+  it('필요한 항목만(키만) 입력한 평평한 저장 모양도 지표로 읽고 빈 결과로 보지 않는다', () => {
+    const r = normalizeRecord('ai', flatBody('b1', '2026-07-06', { height: 170, weight: null, systolic: null, diastolic: null }));
+    expect(r.keyMetrics.map(k => k.label)).toEqual(['키']);
+    expect(findAnomalies([r], { today: '2026-12-01' })).toEqual([]);
+  });
+
+  it('컨디션만 저장한 신체정보(체중·키 없음)도 이상 데이터로 잡지 않는다', () => {
+    const r = normalizeRecord('ai', flatBody('b2', '2026-07-06', { height: null, weight: null, fatigue: 3 }));
+    expect(findAnomalies([r], { today: '2026-12-01' })).toEqual([]);
+  });
+
+  it('같은 시각 중복·값 편차가 커도 신체정보는 제외하고, 다른 측정은 그대로 잡는다', () => {
+    const a = normalizeRecord('ai', flatBody('b3', '2026-07-06', { weight: 70 }));
+    const b = normalizeRecord('ai', flatBody('b4', '2026-07-06', { weight: 70 }));
+    const empty = normalizeRecord('ai', { id: 'e1', menu: 'other', recordedAtFull: '2026-07-06T08:30:00.000Z', data: {} });
+    const out = findAnomalies([a, b, empty], { today: '2026-12-01' });
+    expect(out.map(x => x.record.id)).toEqual(['e1']);
+  });
+});
