@@ -66,7 +66,8 @@ describe('녹화 비율 통일(recordAspect)', () => {
     it(`${file} → outputSize + drawVideoCover 로 고정 비율 녹화`, () => {
       const src = read(file);
       expect(src).toContain("from '../core/recordAspect'");
-      expect(src).toContain('outputSize(aspectRef.current)');
+      // [2026-12-03] VBT·1RM 은 경량 해상도(outputSize(aspect, true)), 나머지는 기존 해상도.
+      expect(/outputSize\(aspectRef\.current(, true)?\)/.test(src)).toBe(true);
       expect(src).toContain('drawVideoCover(ctx, video');
     });
   }

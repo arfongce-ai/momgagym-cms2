@@ -16,14 +16,22 @@ export const OUTPUT_SIZE = {
   '1/1': { width: 1080, height: 1080 },
 };
 
+// [2026-12-03] 바벨 리프팅(VBT·1RM) 경량 녹화 해상도 — 1RM·VBT·바 궤적 인식만 잘 되면 되므로 화질을 낮춰
+//  합성·인코딩 부담을 줄인다(3:4 = 720×960, 1:1 = 720×720). 인스타 비율은 그대로.
+export const OUTPUT_SIZE_LIGHT = {
+  '3/4': { width: 720, height: 960 },
+  '1/1': { width: 720, height: 720 },
+};
+
 // 유효한 비율 키로 정규화(잘못된 값이면 기본 3:4).
 export function normalizeAspect(aspect) {
   return ASPECT_KEYS.includes(aspect) ? aspect : DEFAULT_ASPECT;
 }
 
 // 출력 캔버스 크기(px) 반환.
-export function outputSize(aspect) {
-  return OUTPUT_SIZE[normalizeAspect(aspect)] || OUTPUT_SIZE[DEFAULT_ASPECT];
+export function outputSize(aspect, light = false) {
+  const table = light ? OUTPUT_SIZE_LIGHT : OUTPUT_SIZE;
+  return table[normalizeAspect(aspect)] || table[DEFAULT_ASPECT];
 }
 
 // CSS aspect-ratio 문자열('3 / 4' | '1 / 1') — 미리보기 프레임용.

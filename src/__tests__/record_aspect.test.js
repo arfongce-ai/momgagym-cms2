@@ -106,3 +106,13 @@ describe('cover 크롭 + 회전 보정(카메라 원본이 90/180/270도 돌아�
     expect(calls[0][0]).toBe('drawImage');
   });
 });
+
+describe('바벨 리프팅 경량 녹화 해상도 [2026-12-03]', () => {
+  it('light=true 면 720 기준, 기본은 기존 1080 기준 그대로', async () => {
+    const m = await import('../ai-measure/core/recordAspect');
+    expect(m.outputSize('3/4', true)).toEqual({ width: 720, height: 960 });
+    expect(m.outputSize('1/1', true)).toEqual({ width: 720, height: 720 });
+    expect(m.outputSize('3/4')).toEqual(m.OUTPUT_SIZE['3/4']);
+    expect(m.outputSize('bogus', true)).toEqual({ width: 720, height: 960 });
+  });
+});
