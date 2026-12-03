@@ -45,6 +45,17 @@
 
 ## 작업 로그
 
+### 2026-12-03 · Claude Code · 보행·러닝 3카메라(옆·뒤·앞) 실시간 분석 1차 (브랜치 feat/gait-3cam-1203)
+- 허브(`GaitAnalysisHub.jsx`)에 '🎥 3카메라' 모드 추가(촬영 중엔 전환 버튼 숨김). 기존 4번 실시간(`GaitRunningAnalysis.jsx`)·업로드는 변경 없음. 저장·리포트는 기존 `liveSave`→`openLiveReport` 흐름 재사용.
+- 신규 `menus/GaitMultiCamLive.jsx`: USB 웹캠을 deviceId로 지정(옆/뒤/앞, 선택 저장), 카메라마다 포즈 세션을 따로 두고 한 번에 한 카메라씩 분석(옆 가중치 2), 3대 동시 MediaRecorder 녹화(원본, 캔버스 합성 없음), 카메라별 '카메라 fps / 분석 fps' 칩·안내, '빠른 셔터' 버튼(지원 카메라만).
+- 신규 core: `multiCamera.js`(목록·배정·60fps 열기·노출), `multiCamSync.js`(FrameClock·스케줄러·동기 요약), `multiCamMetrics.js`(방향별 지표 합치기). `poseBackend.js` 끝에 `createPoseSession` 추가(기존 전역 인스턴스·인식률 집계는 건드리지 않음).
+- 시간 기준: 프레임 captureTime(`requestVideoFrameCallback`)을 트래커 타임스탬프로 사용 → 분석이 늦어도 접지·체공 시간이 처리 지연에 안 흔들림. 동기 정보(시작 오프셋·속도 차이·간격 흔들림)는 리포트 `multiCam`과 PC 저장용 `_sync.json`에 기록.
+- 리포트: `orientation:'multi'` 신설 — `scoring.js computeGaitScore`, `GaitReportDashboard.jsx`(전후 비교·표시 4곳), `ClinicalFlagCard.jsx buildClinicalFlags`(세 방향 플래그 합침), `runMechanics.js buildRunningFeedback`(3곳)이 'multi'를 허용. 기존 'side/back/front/null' 동작은 그대로. 이전 측정 비교는 같은 'multi'끼리만(`sameSubtype` 키가 방향 포함).
+- 지표 출처: 옆=케이던스·입각·몸통·무릎각·수직진폭·보폭 비대칭·접지/체공/오버스트라이드/팔, 뒤=골반 낙하·보행폭·가위·교차·팔 교차·발 진행각, 앞=무릎 정렬(뒤가 없으면 보행폭 등 대체). 카메라가 없는 방향은 null(측정 안 됨).
+- 검증: 테스트 4261 통과(신규 `gait_multicam.test.js` 20개, 실패 0), 빌드 통과.
+- **미확인(실기기 필요)**: 웹캠 3대 동시 60fps 유지 여부, 포즈 엔진 3개 동시 처리 fps(낮으면 뒤·앞 모델은 이미 lite), 3대 동시 녹화 부하·USB 대역폭, 접지·체공 정확도(60fps=±16.7ms), 커브드 트레드밀 가림. 3영상을 하나로 합성한 파일은 아직 없음(원본 3개 + `_sync.json` 저장까지).
+- 다음 후보: 녹화 영상 3개를 올려 다시 분석하는 업로드 모드(고속·정밀), 3분할 합성 영상(리포트·카톡 공유용), 옆 카메라 120fps 교체 시 `RUN_MECH_TUNING.minFps` 점검.
+
 ### 2026-12-02 · Claude Code · VBT·1RM·고속영상 궤적·속도: 원판 원형 추적으로 교체 + 녹화 HUD 시인성 (브랜치 fix/vbt-plate-track-1202)
 - 현장 영상(밤) 원인: ① 색 원판 덩어리 자동 인식(#135)이 랙에 세워 둔 노랑·초록 원판(정지)을 골라 거리 기준·슬리브 자동 지정이 틀어짐 → ROM 175~255cm, 속도 4~7m/s, 28초에 24렙. ② 슬리브 색 추적이 원본 해상도로 매 프레임 픽셀을 읽어 처리 7~8fps.
 - 새 `core/plateTracker.js`: 축소 흑백(긴 변 288px) 1장/프레임 → 그래디언트 허프로 원 후보 → 위아래로 움직이는 원만 잠금(랙 원판 탈락) → 같은 반지름으로 국소 추적(반지름은 "가장 바깥 뚜렷한 테두리" 중앙값 — 검정 원판의 흰 글자 링에 걸리지 않게, 링 밝기 지문으로 다른 원 옮겨붙음 방지). `createBarSourceSelector`: 세트마다 원판/손목 중 하나만(원판 확정 시 녹화 시작부터 원판 기록 재생, 후보 없이 2초·확정 없이 6초면 손목).

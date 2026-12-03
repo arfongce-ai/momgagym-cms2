@@ -4,6 +4,7 @@ import { pickPreviousReport } from '../core/measurementComparison';
 import { useHardwareBack } from '../core/useHardwareBack';
 import GaitRunningAnalysis from './GaitRunningAnalysis';
 import GaitUploadAnalysis from './GaitUploadAnalysis';
+import GaitMultiCamLive from './GaitMultiCamLive';
 import GaitReportDashboard from './GaitReportDashboard';
 import MeasureRecordConfirm from '../components/MeasureRecordConfirm.jsx';
 import { aiStore } from '../../demoData';
@@ -26,7 +27,8 @@ import { aiStore } from '../../demoData';
 export default function GaitAnalysisHub({ member, onBack, saveToFirebase, onSave, onSaveToFirebase, onCommentSave, onViewInReport }) {
   const save = saveToFirebase || onSaveToFirebase || onSave;
 
-  const [mode, setMode] = useState('live');     // live | upload
+  const [mode, setMode] = useState('live');     // live | upload | multi(3카메라)
+  const [multiActive, setMultiActive] = useState(false); // 3카메라 촬영 중이면 모드 전환 버튼 숨김
   const [view, setView] = useState('measure');  // measure | record | report
   const [report, setReport] = useState(null);
   const [pending, setPending] = useState(null); // 측정완료~확인 사이 데이터
@@ -183,10 +185,10 @@ export default function GaitAnalysisHub({ member, onBack, saveToFirebase, onSave
     <div className="fixed inset-0 z-[80] bg-slate-50 dark:bg-slate-950" style={{ height: '100dvh' }}>
       {/* 모드 전환 UI — 상단 중앙, 라이브 타이틀 아래로 오프셋해 헤더와 겹치지 않게.
           z 는 라이브 헤더(기본)보다 위, 측정 컨트롤보다 아래. */}
-      {view === 'measure' && (
+      {view === 'measure' && !(mode === 'multi' && multiActive) && (
         <div className="absolute top-[max(64px,calc(env(safe-area-inset-top)+64px))] inset-x-0 z-[86] flex justify-center pointer-events-none">
           <div className="pointer-events-auto flex gap-1 rounded-full bg-black/55 backdrop-blur p-1 border border-white/10 shadow-lg">
-            {[['live', '🔴 실시간'], ['upload', '📁 업로드']].map(([k, label]) => (
+            {[['live', '🔴 실시간'], ['multi', '🎥 3카메라'], ['upload', '📁 업로드']].map(([k, label]) => (
               <button key={k} onClick={() => setMode(k)}
                 className={`rounded-full px-3.5 py-1 text-xs font-black transition-colors ${
                   mode === k ? 'bg-amber-500 text-slate-950' : 'text-slate-600 dark:text-slate-300'
@@ -215,6 +217,14 @@ export default function GaitAnalysisHub({ member, onBack, saveToFirebase, onSave
           onBack={onBack}
           onSaveToFirebase={liveSave}
           onOpenSavedReport={openLiveReport}
+        />
+      ) : mode === 'multi' ? (
+        <GaitMultiCamLive
+          member={member}
+          onBack={onBack}
+          onSaveToFirebase={liveSave}
+          onOpenSavedReport={openLiveReport}
+          onActiveChange={setMultiActive}
         />
       ) : (
         <GaitUploadAnalysis

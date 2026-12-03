@@ -262,7 +262,7 @@ export function buildRunningFeedback(metrics = {}, { orientation = null, mode = 
 
   // 2) 몸통 기울기(측면)
   const tl = m.trunkLean?.avg;
-  if (tl != null && orientation === 'side') {
+  if (tl != null && (orientation === 'side' || orientation === 'multi')) {
     if (m.trunkLeanAssessment?.level === 'risk' || tl >= 15) add('trunk', 'risk', '몸통이 많이 기울었어요', '몸통이 곧게 서지 않고 많이 기울어 있어요. 시선은 멀리 두고, 가슴을 펴고 골반 위에 몸을 올린다는 느낌으로 달려보세요.');
     else if (m.trunkLeanAssessment?.level === 'caution' || tl >= 8) add('trunk', 'caution', '몸통 기울기를 확인해요', '몸통이 조금 기울어 있어요. 앞으로 숙이더라도 허리가 아니라 발목부터 살짝 기울인다고 생각하면 좋아요.');
   }
@@ -300,10 +300,10 @@ export function buildRunningFeedback(metrics = {}, { orientation = null, mode = 
   // 7) 좌우 무릎 대칭, 보폭 비대칭(측면)
   if (m.kneeSymmetry != null && m.kneeSymmetry < 90) add('knee_sym', 'caution', '좌우 무릎 움직임이 달라요', '왼쪽과 오른쪽 무릎이 굽혀지는 정도가 달라요. 한쪽 다리가 덜 쓰이고 있을 수 있어요.');
   const sl = m.strideLengthAssessment;
-  if (orientation === 'side' && sl?.level && sl.level !== 'normal') add('stride_sym', sl.level === 'risk' ? 'risk' : 'caution', '좌우 보폭이 달라요', `${sl.shorterSide === 'left' ? '왼쪽' : sl.shorterSide === 'right' ? '오른쪽' : '한쪽'} 걸음이 더 짧아요. 짧은 쪽 엉덩이와 다리 힘을 확인해 보세요.`);
+  if ((orientation === 'side' || orientation === 'multi') && sl?.level && sl.level !== 'normal') add('stride_sym', sl.level === 'risk' ? 'risk' : 'caution', '좌우 보폭이 달라요', `${sl.shorterSide === 'left' ? '왼쪽' : sl.shorterSide === 'right' ? '오른쪽' : '한쪽'} 걸음이 더 짧아요. 짧은 쪽 엉덩이와 다리 힘을 확인해 보세요.`);
 
   // 8) 골반(후면)
-  if (orientation === 'back' && m.pelvicDropAssessment?.level && m.pelvicDropAssessment.level !== 'normal') {
+  if ((orientation === 'back' || orientation === 'multi') && m.pelvicDropAssessment?.level && m.pelvicDropAssessment.level !== 'normal') {
     add('pelvis', m.pelvicDropAssessment.level === 'risk' ? 'risk' : 'caution', '골반이 한쪽으로 처져요', '달릴 때 골반이 한쪽으로 처져요. 엉덩이 옆 근육(중둔근) 운동으로 골반을 잡아주세요.');
   }
 

@@ -40,8 +40,8 @@ function buildGaitChangeSummary(m, previousReport, orientation) {
   if (!previousReport) return null;
   const pm = previousReport?.metrics || previousReport || {};
   const prevOrientation = previousReport?.orientation;
-  const pelvicDropOk = (!orientation || orientation === 'back') && (!prevOrientation || prevOrientation === 'back');
-  const trunkLeanOk = (!orientation || orientation === 'side') && (!prevOrientation || prevOrientation === 'side');
+  const pelvicDropOk = (!orientation || orientation === 'back' || orientation === 'multi') && (!prevOrientation || prevOrientation === 'back' || prevOrientation === 'multi');
+  const trunkLeanOk = (!orientation || orientation === 'side' || orientation === 'multi') && (!prevOrientation || prevOrientation === 'side' || prevOrientation === 'multi');
   // computeChangeRow는 값이 숫자가 아니면 null을 돌려주고 summarizeChanges가
   // null을 걸러내므로, 각도가 안 맞을 때는 값 대신 null을 넘기기만 하면 된다.
   const sameMode = resolveGaitMode(pm.cadence, pm.gaitMode) === resolveGaitMode(m.cadence, m.gaitMode);
@@ -103,8 +103,8 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
   const clinicalFlags = useMemo(() => buildClinicalFlags(m, report?.orientation), [m, report?.orientation]);
   // [2026-09-22 버그수정] computeScore와 동일한 이유로 골반드롭/몸통기울기
   // 게이지·박스 표시에도 같은 각도 게이팅을 적용(§ computeScore 주석 참고).
-  const pelvicDropDisplayOk = !report?.orientation || report.orientation === 'back';
-  const trunkLeanDisplayOk = !report?.orientation || report.orientation === 'side';
+  const pelvicDropDisplayOk = !report?.orientation || report.orientation === 'back' || report.orientation === 'multi';
+  const trunkLeanDisplayOk = !report?.orientation || report.orientation === 'side' || report.orientation === 'multi';
 
   // 측정 직후 화면에서만 넘어오는 videoBlob(메모리 상 녹화본)을 재생 가능한
   // object URL로 변환 — 저장된 이력 화면(Report.jsx)에서는 videoBlob이 없으므로

@@ -26,6 +26,15 @@ export const SIDE_LABEL = { left: '왼쪽', right: '오른쪽' };
 // m: normalizeMetrics()가 만든 지표 객체(pelvicDropAssessment/kneeAlignment/
 //    stepWidthAssessment 포함). orientation: 'back' | 'front' | 'side' | null.
 export function buildClinicalFlags(m, orientation) {
+  // [2026-12-03] 'multi' = 3카메라 합산 리포트 — 뒤·앞·옆 지표가 한 리포트에 같이 있어 세 방향 플래그를 모두 모은다.
+  if (orientation === 'multi') {
+    const seen = new Set();
+    const all = [];
+    for (const o of ['back', 'front', 'side']) {
+      for (const f of buildClinicalFlags(m, o)) { if (!seen.has(f.key)) { seen.add(f.key); all.push(f); } }
+    }
+    return all;
+  }
   const flags = [];
 
   if (orientation === 'back' && m.pelvicDropAssessment && m.pelvicDropAssessment.level !== 'normal') {

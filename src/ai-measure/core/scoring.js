@@ -61,8 +61,8 @@ export function normalizeGaitMetrics(report) {
 // 잘못 표시됨). orientation을 알 때는 맞는 각도의 값만 점수에 반영하고, 구버전
 // 리포트처럼 orientation이 없어 알 수 없을 때만 기존처럼 그대로 반영한다.
 export function computeGaitScore(m, orientation) {
-  const pelvicDropOk = !orientation || orientation === 'back';
-  const trunkLeanOk = !orientation || orientation === 'side';
+  const pelvicDropOk = !orientation || orientation === 'back' || orientation === 'multi'; // multi = 3카메라 합산
+  const trunkLeanOk = !orientation || orientation === 'side' || orientation === 'multi';
   const checks = [
     [m.cadence, cadenceRangeFor(m.cadence, m.gaitMode)],
     [m.stancePct, stanceRangeFor(m.cadence, m.gaitMode)],

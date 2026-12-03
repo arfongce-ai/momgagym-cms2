@@ -131,3 +131,45 @@ export function closePoseLandmarker() {
 export function isPoseReady() {
   return !!_landmarker;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [2026-12-03] 3카메라용 독립 포즈 세션 (기존 단일 카메라 전역 인스턴스와 무관)
+// VIDEO 모드 landmarker 는 타임스탬프가 단조 증가해야 해서, 서로 다른 카메라 영상을 한 인스턴스에
+// 번갈아 넣으면 추적이 깨진다 → 카메라마다 인스턴스를 따로 만든다. 인식률·촬영품질 집계(전역)는 건드리지 않는다.
+// 처리 fps 가 낮으면 modelTier 를 'lite' 로 낮춰 쓴다(옆 카메라만 'full' 권장).
+// ─────────────────────────────────────────────────────────────────────────────
+export async function createPoseSession({ modelTier = 'full', numPoses = 1 } = {}) {
+  const vision = await import(/* @vite-ignore */ TV_ROOT);
+  const { FilesetResolver, PoseLandmarker } = vision;
+  if (!FilesetResolver || !PoseLandmarker) throw new Error('MediaPipe named export 로드 실패 (CDN 경로 확인 필요)');
+  const fileset = await FilesetResolver.forVisionTasks(WASM_ROOT);
+  const modelUrl = MODEL_URLS[modelTier] || MODEL_URLS.full;
+  const make = (delegate) => PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: modelUrl, delegate },
+    runningMode: 'VIDEO',
+    numPoses: Math.max(numPoses, FRONT_PERSON_MAX_POSES), // 여러 명이면 맨 앞 1명(frontPerson.js)
+    minPoseDetectionConfidence: 0.5,
+    minPosePresenceConfidence: 0.5,
+    minTrackingConfidence: 0.5,
+  });
+  let delegate = 'GPU';
+  let lm;
+  try { lm = await make('GPU'); } catch (gpuErr) { delegate = 'CPU'; lm = await make('CPU'); }
+  const picker = createFrontPersonPicker();
+  let lastTs = 0;
+  return {
+    delegate,
+    /** @returns {{landmarks:Array}|null} 타임스탬프는 세션 안에서 자동으로 단조 증가 보정 */
+    detect(video, timestampMs) {
+      if (!video || video.readyState < 2) return null;
+      let ts = Number.isFinite(timestampMs) ? timestampMs : performance.now();
+      if (ts <= lastTs) ts = lastTs + 1;
+      lastTs = ts;
+      const result = lm.detectForVideo(video, ts);
+      const aspect = (video.videoWidth || 1) / (video.videoHeight || 1);
+      const pick = picker.pick(result?.landmarks, aspect);
+      return pick && pick.length ? { landmarks: pick } : null;
+    },
+    close() { try { lm.close?.(); } catch (e) { /* noop */ } },
+  };
+}
