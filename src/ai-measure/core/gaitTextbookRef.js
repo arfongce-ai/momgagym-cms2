@@ -493,3 +493,76 @@ export const GAIT_SPEED_BY_PACE = {
   note: '빈칸은 책 표에 값이 없는 칸이다. 속도 단위는 km/h.',
 };
 export const GAIT_SPEED_BOOK_UNREAD = '운동의 정석 보행분석 보행 속도 단원: 쪽번호(사진에 안 보임), 단원 이후 쪽, 그림·사진 설명은 옮기지 않음. 위 값은 건강한 사람의 평균이며 개인 판정 기준이 아님.';
+
+// ── Perry 보행분석 제4장 '발목관절-발 복합체' (p.51~81) ── 책에 적힌 내용만. 판정 기준이 아니라 읽는 법 안내.
+// 단면적(cm²)·지레팔(cm)은 표 4-1~4-4를 그대로 옮긴 건강한 사람의 책 값이며 개인 비교 기준이 아니다.
+export const GAIT_PERRY_ANKLE_SRC = 'Perry 보행분석 제4장 (p.51~81)';
+export const GAIT_PERRY_ANKLE_SUPPORT = [
+  { term: '뒤꿈치보행(calcaneograde)', desc: '뒤꿈치가 먼저 닿는 시기' },
+  { term: '발바닥보행(plantigrade)', desc: '뒤꿈치와 앞발이 함께 닿는 시기' },
+  { term: '발가락보행(digigrade)', desc: '앞발(전족)만 닿는 시기' },
+  { term: '발끝보행(unguligrade)', desc: '발끝만 닿는 시기' },
+];
+export const GAIT_PERRY_ANKLE_SUPPORT_NOTE = '뒤꿈치와 앞발이 지면에 닿는 시기 변화가 발 지지의 세 주기(뒤꿈치→발바닥→앞발)를 이루며 연속해서 일어난다(그림 4-1).';
+export const GAIT_PERRY_ANKLE_JOINTS = [
+  { name: '발목관절(족근관절)', desc: '정강뼈-목말뼈. 주로 배측굴곡·저측굴곡' },
+  { name: '목말밑관절', desc: '목말뼈-발꿈치뼈. 내번·외번 쪽 움직임' },
+  { name: '중간뼈사이관절(중족간관절)', desc: '목말발배관절 + 발꿈치입방관절. 후족과 전족을 잇는다' },
+  { name: '발허리발가락관절(MTP)', desc: '발가락이 들릴 때 쓰는 관절. 발가락 신전' },
+];
+export const GAIT_PERRY_ANKLE_ARCS = [
+  { arc: '첫째 호', phase: '부하반응기', desc: '발목 저측굴곡' },
+  { arc: '둘째 호', phase: '중간입각기~말기입각기', desc: '발목 배측굴곡' },
+  { arc: '셋째 호', phase: '전유각기', desc: '발목 저측굴곡(추진)' },
+  { arc: '넷째 호', phase: '유각기', desc: '발목 배측굴곡(발 들기)' },
+];
+export const GAIT_PERRY_ANKLE_ARCS_NOTE = '한 걸음 주기 동안 발목은 4개의 동작 호로 움직인다. 전체 동작 범위는 활동에 따라 평균 약 25° 쓴다고 서술한다.';
+export const GAIT_PERRY_ANKLE_PHASES = [
+  { phase: '초기접지기', gc: '0~2%', motion: '발목 중립 유지', fn: '뒤꿈치 착지의 시작, 충격 감속', muscles: '앞정강근 등 정강이 앞쪽 근육' },
+  { phase: '부하반응기', gc: '2~12%', motion: '발목 저측굴곡, 목말밑관절 외번', fn: '진행을 위한 뒤꿈치 락커의 시작', muscles: '앞정강근(저측굴곡 속도를 조절하는 편심수축)' },
+  { phase: '중간입각기', gc: '12~31%', motion: '발목 배측굴곡', fn: '진행을 위한 발목 락커', muscles: '가자미근 · 장딴지근' },
+  { phase: '말기입각기', gc: '31~50%', motion: '뒤꿈치 올리기, 목말밑관절 외번 감소', fn: '진행을 위한 전족 락커', muscles: '가자미근 · 장딴지근(종아리 근육)' },
+  { phase: '전유각기', gc: '50~62%', motion: '발목 저측굴곡(셋째 호)', fn: '추진력', muscles: '긴엄지굽힘근 · 긴발가락굽힘근 등 발 안쪽 근육' },
+  { phase: '초기유각기', gc: '62~75%', motion: '발목 배측굴곡(넷째 호 시작)', fn: '지면에서 발 들기', muscles: '앞정강근 · 긴발가락폄근 · 긴엄지폄근' },
+  { phase: '중간유각기', gc: '75~87%', motion: '발목 지속적인 배측굴곡', fn: '지면에서 발 들기', muscles: '앞정강근 등 정강이 앞쪽 근육' },
+  { phase: '말기유각기', gc: '87~100%', motion: '중립에서 발목 지지', fn: '초기접지의 준비', muscles: '앞정강근 등 정강이 앞쪽 근육' },
+];
+// 표 4-1~4-4. cm2 = 근육 횡단면적, arm = 시상면 모멘트 팔(cm). null = 책에 '일정치 않음/없음'
+export const GAIT_PERRY_ANKLE_TABLES = [
+  { id: '표 4-1', title: '배측굴곡 근육', rows: [
+    { name: '앞정강근', cm2: 13.5, arm: 4.2 },
+    { name: '긴발가락폄근', cm2: 4.6, arm: 4.0 },
+    { name: '긴엄지폄근', cm2: 2.4, arm: 4.0 },
+    { name: '셋째종아리근', cm2: 1.0, arm: null, armNote: '일정치 않음' },
+  ] },
+  { id: '표 4-2', title: '저측굴곡 근육', rows: [
+    { name: '가자미근', cm2: 84.1, arm: 5.2 },
+    { name: '장딴지근', cm2: 57.3, arm: 5.2 },
+    { name: '뒤정강근', cm2: 16.9, arm: 0.5 },
+    { name: '긴종아리근', cm2: 13.9, arm: 1.0 },
+    { name: '긴엄지굽힘근', cm2: 13.4, arm: 1.0 },
+    { name: '긴발가락굽힘근', cm2: 5.5, arm: 2.0 },
+    { name: '짧은종아리근', cm2: 6.7, arm: 0.7 },
+  ] },
+  { id: '표 4-3', title: '내번 근육', rows: [
+    { name: '앞정강근', cm2: 13.5, arm: 2.6 },
+    { name: '긴엄지폄근', cm2: 2.4, arm: 0 },
+    { name: '뒤정강근', cm2: 16.9, arm: 3.4 },
+    { name: '긴발가락굽힘근', cm2: 5.5, arm: 1.4 },
+    { name: '긴엄지굽힘근', cm2: 13.4, arm: 1.2 },
+    { name: '가자미근', cm2: 84.1, arm: 1.1 },
+  ] },
+  { id: '표 4-4', title: '외번 근육', rows: [
+    { name: '긴발가락폄근', cm2: 4.6, arm: 1.7 },
+    { name: '셋째종아리근', cm2: 1.0, arm: 2.0 },
+    { name: '긴종아리근', cm2: 13.9, arm: 3.1 },
+    { name: '짧은종아리근', cm2: 6.7, arm: 2.6 },
+    { name: '장딴지근', cm2: 57.3, arm: 1.1 },
+  ] },
+];
+export const GAIT_PERRY_ANKLE_NOTES = [
+  '종아리 세갈래근(가자미근+장딴지근)은 발목 저측굴곡 근육 단면적의 대부분을 차지한다(표 4-2).',
+  '앞정강근은 정강이 앞쪽 배측굴곡 근육 중 가장 크다(표 4-1). 발이 처지는 족하수는 이 근육의 힘이 모자랄 때 나타난다.',
+  '뒤꿈치가 땅에 닿은 직후 앞정강근이 발이 쿵 떨어지지 않게 저측굴곡 속도를 조절한다.',
+];
+export const GAIT_PERRY_ANKLE_UNREAD = 'Perry 4장 p.58~61 일부, 근전도(EMG) 그래프의 %MMT·활동 시작/최대 시점 수치, 관절 각도(%GC별), 힘·모멘트·파워 수치(p.62), 축 각도(그림 4-3·4-10)는 사진에서 확신하기 어려워 담지 않았습니다.';
