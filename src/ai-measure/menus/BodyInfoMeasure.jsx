@@ -94,8 +94,8 @@ export default function BodyInfoMeasure({ member, onSave, onConfirmSave, onBack,
 
   // [모미 신규] 컨디션만 입력한 날(체중 없음)도 저장 가능해야 하므로, "체중 필수"가
   // 아니라 "체중 또는 컨디션 항목 중 하나는 필수"로 완화한다. 체중이 없으면 체성분/혈압
-  // 분석(analyzeBody)은 건너뛰고 컨디션만 저장한다.
-  const hasBodyInput = !!form.weight;
+  // 분석(analyzeBody)은 건너뛰고 컨디션만 저장한다. 키·혈압만 입력해도 필요한 항목만 저장·분석한다.
+  const hasBodyInput = !!(form.weight || form.height || form.systolic || form.diastolic);
   const hasConditionInput = !!(form.fatigue || form.painNrs || form.prs !== '' || form.sleepQuality || form.sleepHours !== '' || form.memo.trim());
 
   const analyze = async () => {
@@ -106,7 +106,7 @@ export default function BodyInfoMeasure({ member, onSave, onConfirmSave, onBack,
     if (hasBodyInput) {
       const measurements = {
         height:    form.height    ? Number(form.height)    : null,
-        weight:    Number(form.weight),
+        weight:    form.weight    ? Number(form.weight)    : null,
         systolic:  form.systolic  ? Number(form.systolic)  : null,
         diastolic: form.diastolic ? Number(form.diastolic) : null,
       };

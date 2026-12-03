@@ -95,7 +95,10 @@ export function periodLabelOf(key, unit) {
 // ── 레코드 정규화 ──────────────────────────────────────────
 // ai 세션은 { menu, data: payload } 래퍼 — 신체정보(body 메뉴)면 measurements 로 지표 보강.
 function bodyInfoMetrics(raw) {
-  const m = raw?.data?.measurements || raw?.measurements || null;
+  // [2026-12-03] 신체정보 화면은 {height,weight,systolic,diastolic,...}을 평평하게 저장한다(data.weight).
+  // measurements 래퍼만 읽으면 '일부만 입력'한 기록이 지표 0개 → 빈 결과로 오판되므로 평평한 모양도 읽는다.
+  const d = raw?.menu === 'body' && raw?.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : null;
+  const m = raw?.data?.measurements || raw?.measurements || d || null;
   if (!m) return [];
   const out = [];
   if (m.weight != null)    out.push({ label: '체중', value: Number(m.weight), unit: 'kg' });
@@ -270,6 +273,10 @@ export function buildComprehensiveReport(records = [], unit = 'day') {
   };
 }
 
+function isBodyInfoRecord(r) {
+  return r?.source === 'ai' && (r.raw?.menu === 'body' || r.raw?.data?.menu === 'body');
+}
+
 // ── 이상 데이터 감지 ───────────────────────────────────────
 //  삭제 "후보"를 사유와 함께 제안한다. 규칙:
 //   ① 날짜 없음/형식 오류  ② 미래 날짜  ③ 원시 점수 범위 이탈(0~100 밖)
@@ -312,6 +319,9 @@ export function findAnomalies(records = [], { today = todayYMD() } = {}) {
   });
 
   records.forEach(r => {
+    // [2026-12-03] 신체정보(menu 'body')는 필요한 항목만 입력하는 기록이라 '이상 데이터'로 보지 않는다.
+    //  회차별 비교만 하면 되므로 모든 이상 규칙에서 제외한다.
+    if (isBodyInfoRecord(r)) return;
     if (!r.dateYMD || !isValidYMD(r.dateYMD)) add(r, '측정일 없음/형식 오류');
     else if (r.dateYMD > today) add(r, `미래 날짜(${r.dateYMD})`);
     const scoreForRange = r.rawScore != null ? r.rawScore : r.score;
