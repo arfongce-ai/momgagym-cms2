@@ -1062,3 +1062,8 @@
 - 수정: `onComment`가 없으면 `aiStore.updateGaitReport(회원, 리포트, { trainerComment })`로 직접 저장(두 화면). `updateGaitReport`는 trainerComment 변경으로 analysisUpdatedAt을 바꾸지 않음. 실패 시 오류 표시.
 - 확인 못 함: 실기기 동작, 저장된 코멘트가 인쇄·공유 이미지에 나오는지(표시 위치는 이번에 안 건드림).
 - 테스트 +1 파일(`trainer_comment_save_1202`).
+
+## 2026-12-03 — Perry 보행분석 4장(발목관절-발 복합체) 참고 자료 추가
+- `gaitTextbookRef.js`: `GAIT_PERRY_ANKLE_*` (발 지지 용어, 관절, 발목 4개 호, 8개 시기별 동작·기능·근육, 표 4-1~4-4 단면적/모멘트 팔, `…_UNREAD`).
+- `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-ankle"` 섹션 추가(데이터만, 판정 아님).
+- 테스트 `gait_perry_ankle_1203.test.js`. 전체 vitest·vite build 통과. 미반영: EMG %MMT·각도·힘/파워 수치(사진 판독 불확실).

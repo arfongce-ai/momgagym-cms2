@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import MuscleAtlas from './MuscleAtlas';
 import { muscleById } from '../core/muscleAtlas';
-import { GAIT_SPEED_BOOK, GAIT_SPEED_BY_AGE, GAIT_SPEED_BY_PACE, GAIT_SPEED_BOOK_UNREAD, GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD } from '../core/gaitTextbookRef';
+import { GAIT_SPEED_BOOK, GAIT_SPEED_BY_AGE, GAIT_SPEED_BY_PACE, GAIT_SPEED_BOOK_UNREAD, GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD, GAIT_PERRY_ANKLE_SRC, GAIT_PERRY_ANKLE_SUPPORT, GAIT_PERRY_ANKLE_SUPPORT_NOTE, GAIT_PERRY_ANKLE_JOINTS, GAIT_PERRY_ANKLE_ARCS, GAIT_PERRY_ANKLE_ARCS_NOTE, GAIT_PERRY_ANKLE_PHASES, GAIT_PERRY_ANKLE_TABLES, GAIT_PERRY_ANKLE_NOTES, GAIT_PERRY_ANKLE_UNREAD } from '../core/gaitTextbookRef';
 
 function MuscleChips({ items, onOpen }) {
   if (!items || !items.length) return null;
@@ -203,6 +203,30 @@ export default function GaitPhaseGuideCard() {
           <p className="mt-1 font-bold">성별 차이(책 정리)</p>
           <ul className="mt-0.5 space-y-0.5">{GAIT_SPEED_BY_PACE.sex.map((t) => <li key={t}>· {t}</li>)}</ul>
           <p className="mt-1 text-[10px] text-slate-500">건강한 사람의 평균 참고값이며 개인 판정 기준이 아닙니다. {GAIT_SPEED_BOOK_UNREAD}</p>
+        </div>
+        <div data-testid="gait-perry-ankle">
+          <p className="font-black text-slate-900 dark:text-white">발목관절-발 복합체 <span className="text-[10px] font-normal text-slate-500">{GAIT_PERRY_ANKLE_SRC}</span></p>
+          <p className="mt-1">{GAIT_PERRY_ANKLE_SUPPORT_NOTE}</p>
+          <ul className="mt-0.5 space-y-0.5">{GAIT_PERRY_ANKLE_SUPPORT.map((x) => <li key={x.term}>· <b>{x.term}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-bold">관절</p>
+          <ul className="mt-0.5 space-y-0.5">{GAIT_PERRY_ANKLE_JOINTS.map((x) => <li key={x.name}>· <b>{x.name}</b> — {x.desc}</li>)}</ul>
+          <p className="mt-2 font-bold">발목 동작 4개 호</p>
+          <ul className="mt-0.5 space-y-0.5">{GAIT_PERRY_ANKLE_ARCS.map((x) => <li key={x.arc}>· <b>{x.arc}</b> ({x.phase}) — {x.desc}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">{GAIT_PERRY_ANKLE_ARCS_NOTE}</p>
+          <p className="mt-2 font-bold">시기별 발목 동작·기능</p>
+          <div className="mt-1 overflow-x-auto"><table className="w-full text-[11px]"><thead><tr className="text-left text-slate-500"><th className="pr-2">시기</th><th className="pr-2">주기</th><th className="pr-2">동작</th><th className="pr-2">기능</th><th>주요 근육</th></tr></thead>
+            <tbody>{GAIT_PERRY_ANKLE_PHASES.map((x) => (
+              <tr key={x.phase} className="border-t border-slate-100 dark:border-slate-800 align-top"><td className="pr-2 font-bold">{x.phase}</td><td className="pr-2">{x.gc}</td><td className="pr-2">{x.motion}</td><td className="pr-2">{x.fn}</td><td>{x.muscles}</td></tr>
+            ))}</tbody></table></div>
+          <p className="mt-2 font-bold">근육 횡단면적·모멘트 팔 (책 표)</p>
+          {GAIT_PERRY_ANKLE_TABLES.map((t) => (
+            <div key={t.id} className="mt-1">
+              <p className="text-[11px] font-bold">{t.id} {t.title}</p>
+              <ul className="space-y-0.5">{t.rows.map((r) => <li key={r.name}>· {r.name} — 단면적 {r.cm2} cm² · 모멘트 팔 {r.arm == null ? (r.armNote || '-') : `${r.arm} cm`}</li>)}</ul>
+            </div>
+          ))}
+          <ul className="mt-1 space-y-0.5">{GAIT_PERRY_ANKLE_NOTES.map((t) => <li key={t}>· {t}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-slate-500">건강한 사람 기준의 책 값이며 개인 판정 기준이 아닙니다. {GAIT_PERRY_ANKLE_UNREAD}</p>
         </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
