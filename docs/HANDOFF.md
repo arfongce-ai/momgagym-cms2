@@ -1067,3 +1067,6 @@
 - `gaitTextbookRef.js`: `GAIT_PERRY_ANKLE_*` (발 지지 용어, 관절, 발목 4개 호, 8개 시기별 동작·기능·근육, 표 4-1~4-4 단면적/모멘트 팔, `…_UNREAD`).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-ankle"` 섹션 추가(데이터만, 판정 아님).
 - 테스트 `gait_perry_ankle_1203.test.js`. 전체 vitest·vite build 통과. 미반영: EMG %MMT·각도·힘/파워 수치(사진 판독 불확실).
+
+## 2026-12-03 — Perry 4장 근육 → 근육 도감 연결
+- `GAIT_PERRY_ANKLE_ATLAS`(앞정강근48·뒤정강근49·가자미근35·장딴지근34·종아리근50·발가락폄근53·발가락굽힘근52), 표 4-1~4-4 각 행에 '도감' 버튼. 종아리 세갈래근 93%/외과주변 7% 서술 노트 추가(p.59). 58~61쪽은 사진 재확인으로 이미 판독 범위였음.

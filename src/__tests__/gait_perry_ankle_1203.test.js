@@ -21,3 +21,16 @@ describe('Perry 4장 발목-발 참고', () => {
     expect(src).toContain('data-testid="gait-perry-ankle"');
   });
 });
+
+import { muscleById } from '../ai-measure/core/muscleAtlas';
+describe('Perry 4장 도감 연결', () => {
+  it('모든 표 근육이 도감 번호에 연결되고 번호가 실제 존재', () => {
+    for (const t of R.GAIT_PERRY_ANKLE_TABLES) for (const r of t.rows) {
+      const no = R.GAIT_PERRY_ANKLE_ATLAS[r.name];
+      expect(no, r.name).toBeTruthy();
+      expect(muscleById(no), r.name).not.toBeNull();
+    }
+    expect(muscleById(R.GAIT_PERRY_ANKLE_ATLAS['가자미근']).name).toContain('가자미');
+    expect(muscleById(R.GAIT_PERRY_ANKLE_ATLAS['앞정강근']).name).toBe('앞정강근');
+  });
+});
