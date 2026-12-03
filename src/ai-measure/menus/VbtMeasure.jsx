@@ -21,6 +21,7 @@ import { autoReferenceFromPlate } from '../core/plateDisc';
 import { createPlateTracker, grabGrayFrame, detectCircles, createBarSourceSelector, drawPlateRing } from '../core/plateTracker';
 import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
 import { fpsLevel } from '../core/fpsMeter';
+import { resetCaptureSnapshots } from '../core/captureQuality';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, coverMapPath, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
@@ -621,6 +622,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     if (countdown != null) return;
     if (!recording) {
       runStartCountdown(() => {
+        resetCaptureSnapshots();   // [시작 사진 2026-12-03] 녹화 전 준비 장면(카메라가 랙을 보던 때 등)이 '시작' 사진이 되지 않게
         fusedRef.current.reset();
     resetTrail();
     olySamplesRef.current = [];
