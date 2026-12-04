@@ -1118,3 +1118,7 @@
 - `gaitTextbookRef.js`: `GAIT_WHITTLE_VISUAL/SETUP/VIDEO/VARIABLES/FORMULAS/EQUIPMENT/CLINICAL/…_UNREAD`(눈 관찰 한계, 측정 환경, 영상 기록, 시간·공간 변수, 공식, 장비, 임상 적용).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-whittle-method"` 섹션. 테스트 `gait_whittle_method_1204.test.js`.
 - 미반영: 표 4.1 방향별 항목, 표 5-1 원인·근거, 그림 5.1 순서도, 마커 세트 세부.
+
+## 2026-12-04 — 휘틀 4·5장 사진 대조 보정
+- 대표님이 보낸 선명한 p.92·p.132~134 사진으로 확인: 시작 거리 8m·12m, MDP-GDI r²=0.927은 책과 일치. Perry p.110의 엉덩관절 모멘트 0.84(2% GC)·1.06 N·m/kg(51% GC)도 일치.
+- 추가: 표 4.1 비정상 보행별 관찰 방향 17항목(`GAIT_WHITTLE_OBS_DIRECTION`), 보행로 폭(시각 3m·비디오 4m·운동학 5~6m), 근전도 보조 모델 상관, 지수 명칭 보정.

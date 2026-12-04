@@ -24,3 +24,15 @@ describe('휘틀 4~5장 측정·평가 방법 참고', () => {
     expect(src).toContain('GAIT_WHITTLE_EQUIPMENT.map');
   });
 });
+
+describe('휘틀 4·5장 사진 대조 반영', () => {
+  it('표 4.1 관찰 방향 17항목', () => {
+    expect(R.GAIT_WHITTLE_OBS_DIRECTION.length).toBe(17);
+    expect(R.GAIT_WHITTLE_OBS_DIRECTION[0]).toEqual({ name: '체간의 외측 굽힘', dir: '옆' });
+    expect(R.GAIT_WHITTLE_OBS_DIRECTION.at(-1)).toEqual({ name: '리듬 불균형', dir: '옆' });
+  });
+  it('보행로 길이·폭, MDP 상관 값이 책과 같다', () => {
+    const txt = JSON.stringify([R.GAIT_WHITTLE_SETUP, R.GAIT_WHITTLE_CLINICAL]);
+    for (const s of ['8m(26ft)', '12m(39ft)', '3m(10ft)', '4m(13ft)', '5~6m(16~20ft)', 'r²=0.927']) expect(txt).toContain(s);
+  });
+});
