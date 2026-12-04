@@ -1102,23 +1102,28 @@
 ## 2026-12-04 — Perry 5장(무릎관절) 참고 자료 추가
 - `gaitTextbookRef.js`: `GAIT_PERRY_KNEE_*`(동작, 8개 시기별 동작·기능·근육, 근육별 역할 + 근육 도감 번호, 결론 노트, `…_UNREAD`).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-knee"` 섹션(근육별 도감 버튼). 테스트 `gait_perry_knee_1204.test.js`.
-- 미반영: 근전도 %MMT·힘/모멘트/파워 수치·관상면/횡단면 시기별 각도(판독 불확실).
+- 미반영: 그림 2.66·2.74 근육 활동 막대 그래프 수치, 임상 힌트·인용 문헌. 본문 항목은 전 관절 반영.
 
 ## 2026-12-04 — Perry 6장(엉덩관절) 참고 자료 추가
 - `gaitTextbookRef.js`: `GAIT_PERRY_HIP_*`(동작 요약, 8개 시기별 넙다리 각도·기능·근육, 근육별 역할 + 근육 도감 번호, 모멘트, 결론 노트, `…_UNREAD`).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-hip"` 섹션. 테스트 `gait_perry_hip_1204.test.js`.
-- 미반영: 근전도 %MMT·파워 수치·관상면/횡단면 시기별 각도(판독 불확실).
+- 미반영: 그림 2.66·2.74 근육 활동 막대 그래프 수치, 임상 힌트·인용 문헌. 본문 항목은 전 관절 반영.
 
 ## 2026-12-04 — Perry 7장(머리·체간·골반) 참고 자료 추가
 - `gaitTextbookRef.js`: `GAIT_PERRY_TRUNK_*`(변위·골반 각도 요약, 시기별 골반·체간 움직임, 근육별 역할 + 근육 도감 번호, 결론 노트, `…_UNREAD`).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-trunk"` 섹션. 테스트 `gait_perry_trunk_1204.test.js`.
-- 미반영: 속도별 변위 수치, 체간 근육 %MMT·시점, 시기별 골반 각도 일부.
+- 미반영: 그림 2.66·2.74 근육 활동 막대 그래프 수치, 임상 힌트·인용 문헌. 본문 항목은 전 관절 반영.
 
 ## 2026-12-04 — 휘틀 4·5장(보행분석 방법·적용) 참고 자료 추가
 - `gaitTextbookRef.js`: `GAIT_WHITTLE_VISUAL/SETUP/VIDEO/VARIABLES/FORMULAS/EQUIPMENT/CLINICAL/…_UNREAD`(눈 관찰 한계, 측정 환경, 영상 기록, 시간·공간 변수, 공식, 장비, 임상 적용).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-whittle-method"` 섹션. 테스트 `gait_whittle_method_1204.test.js`.
-- 미반영: 표 4.1 방향별 항목, 표 5-1 원인·근거, 그림 5.1 순서도, 마커 세트 세부.
+- 미반영: 그림 2.66·2.74 근육 활동 막대 그래프 수치, 임상 힌트·인용 문헌. 본문 항목은 전 관절 반영.
 
 ## 2026-12-04 — 휘틀 4·5장 사진 대조 보정
 - 대표님이 보낸 선명한 p.92·p.132~134 사진으로 확인: 시작 거리 8m·12m, MDP-GDI r²=0.927은 책과 일치. Perry p.110의 엉덩관절 모멘트 0.84(2% GC)·1.06 N·m/kg(51% GC)도 일치.
 - 추가: 표 4.1 비정상 보행별 관찰 방향 17항목(`GAIT_WHITTLE_OBS_DIRECTION`), 보행로 폭(시각 3m·비디오 4m·운동학 5~6m), 근전도 보조 모델 상관, 지수 명칭 보정.
+
+## 2026-12-04 관찰을 통한 보행분석 2.6 관절별 (p.54~93) 반영
+- `gaitTextbookRef.js` `GAIT_OBSJ_*` 추가, 카드 `gait-obs-joints` 섹션(관절별 접기 + 도감 버튼), 테스트 `gait_obs_joints_1204.test.js`.
+- 족관절·중족지(8구간)·거골하관절(3묶음)은 표 2.16 항목 반영. 슬관절·고관절은 확인된 항목(무릎 중·말기 유각기 모멘트/ROM, 고관절 회전 각도, 말기 유각기 모멘트)만 반영.
+- 미반영: 그림 2.66·2.74 근육 활동 막대 그래프 수치, 임상 힌트·인용 문헌. 본문 항목은 전 관절 반영.
