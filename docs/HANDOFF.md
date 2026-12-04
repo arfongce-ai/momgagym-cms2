@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-04 · Claude Code · 자세·체형 측정 저장 팝업/저장 상태 보강 (브랜치 fix/posture-save-1204)
+- 증상: 측정 후 '저장하시겠습니까?' 창이 안 뜨고 리포트에 저장 안 됨(화면엔 '리포트 저장' 버튼만 보임).
+- 확인: jsdom 재현(PostureMeasure 단독 + 허브 안)에서는 리포트 생성 즉시 onSave 호출 → 팝업 표시 → '저장' 시 세션 저장까지 정상. 실제 기기 원인은 재현 못 함(확인 못 함).
+- 보강: `AiMeasureHub.jsx` askSaveConfirm 의 품질 계산을 try/catch 로 감싸 예외가 나도 팝업은 항상 표시. `PostureMeasure.jsx` 저장 중(saving) 상태 문구 추가(예전엔 아무 표시 없음). 테스트 `posture_save_visible_1204.test.js`.
+- 기기 확인 필요: 최신 배포 반영 여부(PWA 캐시 새로고침) 후 재측정.
+
 ### 2026-12-03 · Claude Code · 바벨 리프팅(8번 VBT·1RM) 화면 경량화 (브랜치 perf/barbell-light-1203, #143 위에 쌓음)
 - 요청: 8번 한정으로 1RM·VBT·바 궤적 인식만 잘 되게 두고 나머지는 가벼워도 됨(프레임 확보).
 - 수정: 자세 모델 lite(`core/barbellLight.js` BARBELL_MODEL_TIER), 카메라 1280×720 우선(`cameraSelect.js` light 옵션 → `usePoseEngine` light), 녹화 캔버스 720×960 / 720×720(`recordAspect.js` outputSize(aspect, true)). `VbtMeasure.jsx`·`OneRMEstimate.jsx` 에만 적용, 다른 측정 화면은 기존 그대로.

@@ -56,7 +56,10 @@ export default function AiMeasureHub() {
   const askSaveConfirm = () => new Promise((resolve) => {
     savePromptResolve.current?.(false);
     savePromptResolve.current = resolve;
-    setSaveQuality(currentQuality());
+    // 품질 계산이 어떤 이유로든 실패해도 '저장하시겠습니까?' 창은 반드시 띄운다(예외가 나면 창이 안 떠 저장이 멈췄다).
+    let q = null;
+    try { q = currentQuality(); } catch (e) { q = null; }
+    setSaveQuality(q);
     setSavePrompt(true);
   });
   const answerSavePrompt = (yes) => {
