@@ -1103,3 +1103,13 @@
 - `gaitTextbookRef.js`: `GAIT_PERRY_KNEE_*`(동작, 8개 시기별 동작·기능·근육, 근육별 역할 + 근육 도감 번호, 결론 노트, `…_UNREAD`).
 - `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-knee"` 섹션(근육별 도감 버튼). 테스트 `gait_perry_knee_1204.test.js`.
 - 미반영: 근전도 %MMT·힘/모멘트/파워 수치·관상면/횡단면 시기별 각도(판독 불확실).
+
+## 2026-12-04 — Perry 6장(엉덩관절) 참고 자료 추가
+- `gaitTextbookRef.js`: `GAIT_PERRY_HIP_*`(동작 요약, 8개 시기별 넙다리 각도·기능·근육, 근육별 역할 + 근육 도감 번호, 모멘트, 결론 노트, `…_UNREAD`).
+- `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-hip"` 섹션. 테스트 `gait_perry_hip_1204.test.js`.
+- 미반영: 근전도 %MMT·파워 수치·관상면/횡단면 시기별 각도(판독 불확실).
+
+## 2026-12-04 — Perry 7장(머리·체간·골반) 참고 자료 추가
+- `gaitTextbookRef.js`: `GAIT_PERRY_TRUNK_*`(변위·골반 각도 요약, 시기별 골반·체간 움직임, 근육별 역할 + 근육 도감 번호, 결론 노트, `…_UNREAD`).
+- `GaitPhaseGuideCard.jsx`: `data-testid="gait-perry-trunk"` 섹션. 테스트 `gait_perry_trunk_1204.test.js`.
+- 미반영: 속도별 변위 수치, 체간 근육 %MMT·시점, 시기별 골반 각도 일부.
