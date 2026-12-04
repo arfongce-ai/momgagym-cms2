@@ -580,6 +580,11 @@ export default function PostureMeasure({ member, onSave, onBack, onViewInReport 
             simpleMember={member}
           />
           {actionMsg && <p className="text-center text-xs text-slate-500 dark:text-slate-400">{actionMsg}</p>}
+          {saveState === 'saving' && (
+            <p className="text-center text-xs font-bold text-amber-700 dark:text-amber-400" data-testid="posture-saving">
+              저장 확인 중… ‘저장하시겠습니까?’ 창에서 ‘저장’을 눌러 주세요. 창이 안 보이면 ‘리포트 저장’을 눌러 주세요.
+            </p>
+          )}
           {saveState === 'saved' && (
             <p className="text-center text-xs font-bold text-emerald-700 dark:text-emerald-400">회원 기록에 저장되었습니다.</p>
           )}
