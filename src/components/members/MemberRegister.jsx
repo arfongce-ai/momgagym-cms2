@@ -6,6 +6,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { store } from '../../demoData';
 import { todayYMD, addMonthsYMD } from '../../utils/dates';
+import MemberIntakeForm from './MemberIntakeForm';
+import { emptyIntake, normalizeIntake, isIntakeBlank, validateIntake, INTAKE_VERSION } from '../../ai-measure/core/memberIntake';
 
 // [2026-07-28 갱신] 3항: "등록일 기준 6개월 이내 소진" → 실제 운영 기준(10회/20회 등록 시
 // 소진 기한 차등)으로 변경하고, 회원이 놓치기 쉬운 핵심 조항이라 빨간 굵은 글씨로 강조한다.
@@ -190,6 +192,8 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
   // 보낸다 — 기존 호출부(Members.jsx)는 인자를 안 받으므로 그대로 무해하고,
   // 새 호출부(양도 화면의 "신규 회원" 흐름)는 이 값으로 바로 대상 회원을 잡는다.
   const [createdMember, setCreatedMember] = useState(null);
+  // [2026-12-07] 맞춤 테스트용 문진 — 약관 앞 단계('intake'). 건너뛰기 가능, 건강정보는 별도 동의 시에만 저장.
+  const [intake, setIntake] = useState(() => emptyIntake());
   const today = todayYMD(); // CV-A: 로컬 날짜
 
   const [form, setForm] = useState({
@@ -233,8 +237,15 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
     if (!form.name.trim() || !form.phone.trim()) { setError('이름과 연락처는 필수입니다.'); return; }
     if (!form.gender) { setError('성별을 선택해 주세요. (자세·체형 측정의 성별 기준 적용에 필요)'); return; }
     if (!form.birthDate) { setError('생년월일을 입력해 주세요. (체형나이·연령대 기준 적용에 필요)'); return; }
+    setError(''); setStep('intake');
+  };
+
+  const handleIntakeNext = () => {
+    const msg = validateIntake(intake);
+    if (msg) { setError(msg); return; }
     setError(''); setStep('terms');
   };
+  const handleIntakeSkip = () => { setIntake(emptyIntake()); setError(''); setStep('terms'); };
 
   const handleSubmit = async () => {
     if (isEmpty()) { setError('서명을 입력해 주세요.'); return; }
@@ -269,6 +280,7 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
         lastAttendedDate:null, memo:form.memo,
         classTypes, trainerSessions,
         targetSegment: form.targetSegment || null, snsConsent: !!form.snsConsent,
+        ...(isIntakeBlank(intake) ? {} : { intake: normalizeIntake(intake), intakeUpdatedAt: new Date().toISOString(), intakeVersion: INTAKE_VERSION }),
         signatureUrl:getDataUrl(), isActive:true,
         createdAt:new Date().toISOString(),
       });
@@ -286,13 +298,13 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex-shrink-0">
           <div>
             <h2 className="font-bold text-base">
-              {step==='form'&&'기본 정보 입력'}{step==='terms'&&'이용 약관'}{step==='sign'&&'자필 서명'}{step==='done'&&'등록 완료'}
+              {step==='form'&&'기본 정보 입력'}{step==='intake'&&'맞춤 측정 문진'}{step==='terms'&&'이용 약관'}{step==='sign'&&'자필 서명'}{step==='done'&&'등록 완료'}
             </h2>
-            {step!=='done'&&<p className="text-slate-500 text-xs mt-0.5">{['form','terms','sign'].indexOf(step)+1} / 3 단계</p>}
+            {step!=='done'&&<p className="text-slate-500 text-xs mt-0.5">{['form','intake','terms','sign'].indexOf(step)+1} / 4 단계</p>}
           </div>
           {step!=='done'&&(
             <div className="flex gap-1.5">
-              {[0,1,2].map(i=><div key={i} className={`h-1.5 rounded-full transition-all ${['form','terms','sign'].indexOf(step)>=i?'w-6 bg-amber-500':'w-3 bg-slate-200 dark:bg-slate-700'}`}/>)}
+              {[0,1,2,3].map(i=><div key={i} className={`h-1.5 rounded-full transition-all ${['form','intake','terms','sign'].indexOf(step)>=i?'w-6 bg-amber-500':'w-3 bg-slate-200 dark:bg-slate-700'}`}/>)}
             </div>
           )}
         </div>
@@ -423,6 +435,20 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
             </form>
           )}
 
+          {/* ─ STEP 1.5: 맞춤 측정 문진 (선택) ─────────── */}
+          {step==='intake'&&(
+            <div className="space-y-4" data-testid="register-intake-step">
+              <p className="text-xs text-slate-500 leading-relaxed">맞춤 테스트 추천과 안전 확인에 쓰입니다. 모르면 <b>건너뛰기</b>를 눌러도 되고, 나중에 회원상세에서 입력할 수 있습니다.</p>
+              <MemberIntakeForm value={intake} onChange={setIntake} gender={form.gender} birthDate={form.birthDate} />
+              {error&&<p className="text-red-700 dark:text-red-400 text-xs bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>}
+              <div className="flex gap-3">
+                <button onClick={()=>{setError('');setStep('form');}} className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-white text-sm font-semibold transition-colors">← 이전</button>
+                <button onClick={handleIntakeSkip} data-testid="intake-skip" className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold transition-colors">건너뛰기</button>
+                <button onClick={handleIntakeNext} data-testid="intake-next" className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition-colors">다음: 약관 확인 →</button>
+              </div>
+            </div>
+          )}
+
           {/* ─ STEP 2: 약관 ─────────────────────────── */}
           {step==='terms'&&(
             <div className="p-5 flex flex-col" style={{minHeight:'60vh'}}>
@@ -436,7 +462,7 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
                 ))}
               </div>
               <div className="flex gap-2">
-                <button onClick={()=>setStep('form')} className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-white text-sm font-semibold transition-colors">← 이전</button>
+                <button onClick={()=>setStep('intake')} className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-white text-sm font-semibold transition-colors">← 이전</button>
                 <button onClick={()=>setStep('sign')} className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition-colors">동의하고 서명 ✍️</button>
               </div>
             </div>
