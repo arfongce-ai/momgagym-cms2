@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONDITION_TUNING } from '../ai-measure/core/conditionAssessment';
 import {
   emptyIntake, normalizeIntake, isIntakeBlank, validateIntake, buildIntakeSafety,
-  ageFromBirthDate, ageGroupOf, summarizeIntake, PAIN_LEVEL_OPTIONS, DYNAMIC_TEST_IDS,
+  ageFromBirthDate, ageGroupOf, summarizeIntake, PAIN_LEVEL_OPTIONS, DYNAMIC_TEST_IDS, WORK_PATTERN_OPTIONS,
 } from '../ai-measure/core/memberIntake';
 
 const NOW = new Date('2026-12-07T03:00:00.000Z');
@@ -16,6 +16,12 @@ describe('문진 정규화·검증', () => {
     expect(n.workPattern).toEqual(['prolonged_sitting']);
     expect(n.sports).toEqual(['running']);
     expect(n.level).toBe('');
+  });
+
+  it('작업 패턴에 운동선수 항목이 있고, 해당 없음과는 같이 두지 않는다', () => {
+    expect(WORK_PATTERN_OPTIONS.map((o) => o.value)).toContain('athlete_training');
+    expect(normalizeIntake({ workPattern: ['athlete_training'] }).workPattern).toEqual(['athlete_training']);
+    expect(normalizeIntake({ workPattern: ['none', 'athlete_training'] }).workPattern).toEqual(['athlete_training']);
   });
 
   it('움직임 특성은 종목을 고른 경우에만 저장한다', () => {
