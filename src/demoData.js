@@ -11,6 +11,7 @@ import { toYMD, todayYMD } from './utils/dates';
 import { buildUnifiedReportDocument, inferReportType } from './ai-measure/core/unifiedReport';
 import { computeTransferBasis, mergeTransferBasis } from './services/finance';
 import { moveSessionAdds } from './services/sessionExpiry';
+import { renameSchedule, renameInDoc } from './services/memberRename';
 
 // v6.3: 로그인 권한 복구 배포 후 모바일의 오래된 스냅샷을 한 번 폐기한다.
 // v6.2: 델타 동기화 도입 직후, 원자 배치(예약+차감 등)가 updatedAt 도장 없이
@@ -735,6 +736,61 @@ async function renumberSessionAtBooking(memberId, trainerId) {
   }
 }
 
+// ── 회원 이름 변경 전파 (2026-12-07) ──────────────────────────────
+// 스케줄·측정 리포트는 저장 시점의 회원 이름을 복사해 두기 때문에, 회원 이름만 고치면
+// 옛 이름이 남는다. 이름이 바뀌면(또는 옛 이름이 남은 걸 발견하면) 복사본을 모두 맞춘다.
+// 멱등: 이미 맞는 문서는 건드리지 않아 여러 번 실행해도 안전하다.
+async function __syncMemberNameCopies(mid, newName, { includeReports }) {
+  const result = { schedules: 0, reports: 0 };
+  // 1) 스케줄(캐시 기준 — 앱이 전체 스케줄을 이미 들고 있음)
+  const nextSchedules = [];
+  cache.schedules.forEach(sc => { const n = renameSchedule(sc, mid, newName); if (n) nextSchedules.push(n); });
+  if (nextSchedules.length) {
+    await fbWriteBatch(nextSchedules.map(sc => ({ op: 'set', name: 'schedules', id: sc.id, data: sc })));
+    const byId = new Map(nextSchedules.map(sc => [sc.id, sc]));
+    cache.schedules = cache.schedules.map(sc => byId.get(sc.id) || sc);
+    result.schedules = nextSchedules.length;
+  }
+  if (!includeReports && !result.schedules) return result;
+
+  // 2) 측정 세션·리포트(지연 로딩 컬렉션이라 Firestore 에서 회원별로 직접 조회)
+  const cols = [
+    { name: 'ai', get: () => cache.ai },
+    { name: 'gait_reports', get: () => cache.gaitReports },
+    { name: 'posture_reports', get: () => cache.postureReports },
+    { name: 'rom_reports', get: () => cache.romReports },
+  ];
+  const ops = [];
+  for (const col of cols) {
+    const snap = await getDocs(query(collection(db, col.name), where('__mid', '==', mid)));
+    snap.docs.forEach(d => {
+      const next = renameInDoc(d.data(), newName);
+      if (next) ops.push({ op: 'set', name: col.name, id: d.id, data: next });
+    });
+  }
+  if (ops.length) {
+    await fbWriteBatch(ops);
+    cols.forEach(col => {
+      const store_ = col.get();
+      if (!store_ || !store_[mid]) return;
+      store_[mid] = store_[mid].map(r => renameInDoc(r, newName) || r);
+    });
+    result.reports += ops.length;
+  }
+
+  // 3) 통합 리포트 미러(users/{mid}/reports) — best-effort(본래 저장이 아닌 사본이라 실패해도 막지 않음)
+  try {
+    const mirror = await getDocs(collection(db, 'users', mid, 'reports'));
+    for (const d of mirror.docs) {
+      const next = renameInDoc(d.data(), newName);
+      if (next) { await setDoc(doc(db, 'users', mid, 'reports', d.id), next, { merge: true }); result.reports += 1; }
+    }
+  } catch (e) {
+    console.warn('[memberRename] 통합 리포트 미러 갱신 생략:', e?.code || e?.message);
+  }
+  return result;
+}
+
 export const store = {
   getMembers:    ()     => cache.members,
   addMember:     async m => {
@@ -752,6 +808,33 @@ export const store = {
     if (!u) { cache.members = prev; throw new Error('회원을 찾을 수 없습니다.'); }
     try { await fbSet('members',id,u); }
     catch(e){ cache.members=prev; throw e; }
+    // [2026-12-07] 이름을 고치면 스케줄·측정 리포트에 복사돼 있던 옛 이름도 함께 맞춘다.
+    // 회원 저장은 이미 끝난 뒤라, 전파가 실패하면 nameSyncPending 표시를 남기고 알린다 —
+    // 이후 이 회원을 다시 저장하면 이어서 마저 반영된다(멱등).
+    const before = prev.find(m => m.id === id);
+    const touchesName = !!p && Object.prototype.hasOwnProperty.call(p, 'name');
+    if ((touchesName || u.nameSyncPending) && u.name) {
+      const renamed = !!before && before.name !== u.name;
+      const hasStaleSchedule = cache.schedules.some(sc => sc.memberId === id && sc.memberName !== u.name);
+      if (renamed || hasStaleSchedule || u.nameSyncPending) {
+        try {
+          await __syncMemberNameCopies(id, u.name, { includeReports: true });
+          if (u.nameSyncPending) {
+            const { nameSyncPending: _pending, ...clean } = u;
+            cache.members = cache.members.map(m => m.id === id ? clean : m);
+            await fbSet('members', id, clean);
+          }
+        } catch (e) {
+          console.warn('[updateMember] 이름 전파 실패:', e?.code || e?.message);
+          if (!u.nameSyncPending) {
+            const flagged = { ...u, nameSyncPending: true };
+            cache.members = cache.members.map(m => m.id === id ? flagged : m);
+            try { await fbSet('members', id, flagged); } catch { /* 표시 실패는 무시 */ }
+          }
+          throw new Error('회원 정보는 저장됐지만 스케줄·리포트의 이름 갱신 일부가 실패했습니다. 네트워크 확인 후 한 번 더 저장하면 마저 반영됩니다.');
+        }
+      }
+    }
   },
   deleteMember:  async id => {
     const prev=cache.members;

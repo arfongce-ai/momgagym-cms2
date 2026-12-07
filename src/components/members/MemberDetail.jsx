@@ -216,7 +216,7 @@ export default function MemberDetail({ member:initMember, trainers, members=[], 
         targetSegment: editForm.targetSegment || null, snsConsent: !!editForm.snsConsent,
       });
       refresh(); setEdit(false); onUpdate?.();
-    } catch (e) { alert('저장에 실패했습니다. 네트워크 확인 후 다시 시도하세요.'); }
+    } catch (e) { alert(String(e?.message || '').includes('이름 갱신') ? e.message : '저장에 실패했습니다. 네트워크 확인 후 다시 시도하세요.'); }
   };
 
   // ── 세션 재등록 (결제 + 세션을 함께 기록) ─────────────────
