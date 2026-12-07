@@ -32,6 +32,7 @@ export const WORK_PATTERN_OPTIONS = [
   opt('prolonged_standing', '장시간 서 있거나 걸음 (서비스직·교사·의료진)'),
   opt('heavy_lifting', '무거운 물건을 들거나 허리를 자주 숙임 (현장직·물류·육아)'),
   opt('overhead_work', '팔을 앞으로 뻗거나 머리 위로 자주 듦 (미용·요리·치과·작업직)'),
+  opt('athlete_training', '운동선수·체육 입시생 (종목 훈련·경기를 하루 수 시간 반복)'),
   opt('none', '특별히 해당 없음 / 활동량 적음'),
 ];
 

@@ -45,6 +45,11 @@
 
 ## 작업 로그
 
+### 2026-12-07 20:47 · Claude Code · 문진 작업 패턴에 운동선수 항목 추가 (브랜치 claude/intake-athlete-option-20261207)
+- 요청: 문진 2번 "하루 중 가장 오래 취하는 자세·작업 패턴"에 운동선수에게 해당하는 보기가 없음.
+- 수정: `core/memberIntake.js` `WORK_PATTERN_OPTIONS`에 `athlete_training`("운동선수·체육 입시생 (종목 훈련·경기를 하루 수 시간 반복)") 추가. 저장은 기존 배열 그대로(새 필드 없음), "해당 없음"과는 기존처럼 같이 선택되지 않음. 추천 규칙은 추가하지 않음(근거 없는 규칙 금지 — 종목·움직임 문항이 이미 선수 추천을 결정). 화면은 옵션 목록으로 그려지므로 `MemberIntakeForm.jsx` 변경 없음.
+- 테스트·빌드: 399파일 4555/4555 통과, 빌드·eslint 이상 없음(`member_intake.test.js` 1건 추가). 실기기 화면은 확인 못 함.
+
 ### 2026-12-07 · Claude Code · 목적별 측정 조합(프로토콜) — 탭 안 조합 + TEST별 조합 + 근거 등급 (브랜치 claude/test-protocols-20261207)
 - 요청: 점프를 예로, 모든 측정 탭의 테스트를 운동 목적에 맞게 다양한 조합으로 묶고 근거·연구·데이터 기반으로 분석.
 - 추가(기존 기록·허브에 얹음, 새 저장 없음): `core/testProtocols.js`(조합 29개·근거 레지스트리 17건·`protocolsForTest`·`testIndex`), `core/protocolAnalysis.js`(순수: 진행 상태 + 교차 분석 EUR·DJ 접지·좌우 LSI·내 기준선·왕복 차이·국민체력100·PAPS·ROM 좌우·낙상), `components/ai/MeasureProtocolPanel.jsx`(홈: 목적별/탭별/테스트별 보기, 측정 탭 안: 그 탭 조합 띠), `AiMeasureHub.jsx`(패널 연결·측정 기록 재조회·단계 클릭 시 해당 탭 열기), `JumpAnalysisHub.jsx`(`initialSubType`·`initialLeg`, 마운트 시 1회).
