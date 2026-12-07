@@ -45,6 +45,15 @@
 
 ## 작업 로그
 
+### 2026-12-07 · Claude Code · 목적별 측정 조합(프로토콜) — 탭 안 조합 + TEST별 조합 + 근거 등급 (브랜치 claude/test-protocols-20261207)
+- 요청: 점프를 예로, 모든 측정 탭의 테스트를 운동 목적에 맞게 다양한 조합으로 묶고 근거·연구·데이터 기반으로 분석.
+- 추가(기존 기록·허브에 얹음, 새 저장 없음): `core/testProtocols.js`(조합 29개·근거 레지스트리 17건·`protocolsForTest`·`testIndex`), `core/protocolAnalysis.js`(순수: 진행 상태 + 교차 분석 EUR·DJ 접지·좌우 LSI·내 기준선·왕복 차이·국민체력100·PAPS·ROM 좌우·낙상), `components/ai/MeasureProtocolPanel.jsx`(홈: 목적별/탭별/테스트별 보기, 측정 탭 안: 그 탭 조합 띠), `AiMeasureHub.jsx`(패널 연결·측정 기록 재조회·단계 클릭 시 해당 탭 열기), `JumpAnalysisHub.jsx`(`initialSubType`·`initialLeg`, 마운트 시 1회).
+- 추가 반영(같은 날 15:50 요청): ① 화면에서 근거 등급 배지·근거 보기·"안전 보장 아님" 문구 제거(데이터 `EVIDENCE`는 내부에 유지). ② 결과리포트(`pages/Report.jsx`)에 "조합리포트" 섹션 추가 — `components/ai/ProtocolReportSection.jsx`, `protocolAnalysis.protocolHistory/buildProtocolReport`: 측정일마다 단계 값과 교차 분석, 과거 날짜 기준 평가(그날 이후 기록은 제외). 새 저장 없음. 테스트 398파일 4451/4451, build 성공.
+- 근거 원칙: A 교재·공식(앱에 이미 반영) / B 연구(식별자 기록) / C 현장 설계. 출처 없는 규준 수치는 판정에 쓰지 않음(활동수준별 점프 높이표, RSI 등급표, 피로 5~10%, EUR 처방 구간 등). 좌우 90%는 Grindem 2016 계열 기준임을 밝히고 "통과가 안전 보장 아님"을 함께 표시.
+- 비교는 같은 날(EUR·DJ) 또는 14일 이내(좌우), 기준선은 최근 90일 이전 CMJ 3회 이상일 때만. 무효·재확인 필요 기록 제외.
+- 테스트: 신규 `test_protocols_integrity`·`protocol_analysis`·`measure_protocol_panel`. 전체 `npx vitest run` 397파일 4442/4442 통과(착수 전 394/4389), `npm run build` 성공, 변경 파일 eslint 경고 0.
+- 미확인: 실기기·실제 회원 데이터로 화면 확인 못 함. 6m 타임드 홉 없음. 조합 구성 자체의 효과는 직접 검증한 연구 없음(C 표기). 측정 탭 안 띠가 화면을 얼마나 차지하는지 폰에서 확인 필요.
+
 ### 2026-12-07 · Claude Code · 회원 이름 수정 시 스케줄·리포트 이름 함께 변경 (브랜치 claude/member-rename-cascade-20261207)
 - 증상: 회원 이름을 고쳤는데 스케줄에는 옛 이름이 그대로 남음.
 - 원인: 스케줄(`schedules.memberName`)과 측정 리포트(`ai`·`gait/posture/rom_reports`의 `memberName`·`member.name`, `users/{id}/reports` 미러)가 저장 시점의 이름을 복사해 둠. 수납·정산은 회원 이름을 그때그때 읽어 해당 없음(확인함).

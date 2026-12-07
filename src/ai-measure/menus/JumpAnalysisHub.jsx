@@ -27,7 +27,7 @@ import { aiStore } from '../../demoData';
 // 그대로 재사용하면서 쓴다(BROAD_JUMP_SUBTYPES). 1개짜리 배열을 넘기면 예전
 // fixedSubType처럼 선택 칩 자체가 숨겨진다(고를 게 하나뿐이므로). 안 넘기면
 // (undefined, 기존 '점프 & RSI' 탭) 기존 9종 전체 선택 UI가 100% 그대로 동작한다.
-export default function JumpAnalysisHub({ member, onBack, onSave, onSaveToFirebase, onMemberHeightChange, onViewInReport, allowedSubTypes = null }) {
+export default function JumpAnalysisHub({ member, onBack, onSave, onSaveToFirebase, onMemberHeightChange, onViewInReport, allowedSubTypes = null, initialSubType = null, initialLeg = null }) {
   const save = onSaveToFirebase || onSave;
   // 요구사항 7: 실시간 → 고속영상 순서, 실시간이 기본
   const [mode, setMode] = useState('live');
@@ -40,6 +40,13 @@ export default function JumpAnalysisHub({ member, onBack, onSave, onSaveToFireba
   const jumpType = engineOf(jumpSubType); // 파생값 — 'power' | 'reactive'
   // SLJ(한발 점프) 전용 — 테스트할 다리. 다른 종류에서는 쓰이지 않는다.
   const [leg, setLeg] = useState('left');
+  // [측정 조합 2026-12-07] 조합 패널에서 단계를 눌러 들어오면 그 세부 종류(·다리)로 시작한다(허용 목록 밖이면 무시).
+  // 허브가 key 로 다시 마운트하므로 마운트 시 1회만 적용한다.
+  useEffect(() => {
+    if (initialSubType && subTypeOrder.includes(initialSubType)) setJumpSubType(initialSubType);
+    if (initialLeg === 'left' || initialLeg === 'right') setLeg(initialLeg);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // [2026-11-17] 제자리멀리뛰기 측정 부위(발목 기본·뒤꿈치·발끝·골반·어깨) — 대표님 요청.
   const [measurePoint, setMeasurePoint] = useState('toeheel'); // 표준 기록법(출발 발끝 → 착지 뒤꿈치)을 기본으로
   // [DJ 박스높이 수동입력 2026-08-11] DJ 전용 — 카메라로는 박스 높이 자체를

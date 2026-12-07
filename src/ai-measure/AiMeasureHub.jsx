@@ -28,6 +28,9 @@ import { consumePendingVoiceTarget, setPendingVoiceTarget } from '../voice/pendi
 import { buildMemberTestRecommendations } from './core/memberTestRecommendation';
 import { isBroadJumpReport } from './core/memberTestRecommendation';
 import MemberTestRecommendationPanel from '../components/ai/MemberTestRecommendationPanel';
+import MeasureProtocolPanel from '../components/ai/MeasureProtocolPanel';
+import { loadMeasureEntries } from '../services/measureHistoryService';
+import { normalizeIntake } from './core/memberIntake';
 import { saveSafetyOverride, clearSafetyOverride } from './core/safetyOverride';
 // [사람찾기 추가 2026-09-17] Report.jsx/MemberDetail.jsx와 동일한 검색형 회원 선택기.
 // 회원 수가 많아지면 드롭다운 스크롤보다 이름/초성/전화 뒤4자리 검색이 훨씬 빠르다.
@@ -72,6 +75,10 @@ export default function AiMeasureHub() {
   };
   const [heightOverrides, setHeightOverrides] = useState({});
   const [active, setActive] = useState(null); // 선택된 메뉴 객체
+  // [측정 조합 2026-12-07] 조합 패널에서 단계를 눌러 들어온 경우의 초기 선택(점프 세부 종류·다리)과 안내 문구
+  const [protocolStart, setProtocolStart] = useState(null);
+  const [protocolEntries, setProtocolEntries] = useState([]);
+  const [protocolEntriesLoading, setProtocolEntriesLoading] = useState(false);
   // 회원 미선택 시 입력하는 '미등록회원(게스트)' 신체정보. 측정 데이터만 저장되며,
   // 측정 묶음마다 고유 guest id 로 개인별 분리 저장된다(회원 등록은 하지 않음).
   const [virtual, setVirtual] = useState({ sex: '', birthDate: '', height: '', weight: '' });
@@ -449,7 +456,8 @@ export default function AiMeasureHub() {
 
   // 측정 메뉴 진입. 미등록회원(실제 회원 미선택 + 신체정보 입력)이면 이 측정 묶음용
   // 고유 guest id 를 1회 발급해, 같은 사람의 여러 면/항목이 한 id 로 묶이게 한다.
-  const openMenu = (menu) => {
+  const openMenu = (menu, start = null) => {
+    setProtocolStart(start);
     const hasGuestInfo = !realMember && (virtual.sex || virtual.birthDate || virtual.height || virtual.weight);
     if (hasGuestInfo) setGuestId((prev) => prev || makeGuestId());
     setActive(menu);
@@ -553,6 +561,24 @@ export default function AiMeasureHub() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 회원의 측정 기록(조합 진행 상태·교차 분석용). 허브 홈·측정 탭을 오갈 때마다 다시 읽어 방금 저장한 기록을 반영한다.
+  useEffect(() => {
+    let cancelled = false;
+    if (!realMember?.id) { setProtocolEntries([]); return () => { cancelled = true; }; }
+    setProtocolEntriesLoading(true);
+    loadMeasureEntries(realMember.id)
+      .then((list) => { if (!cancelled) setProtocolEntries(Array.isArray(list) ? list : []); })
+      .catch(() => { if (!cancelled) setProtocolEntries([]); })
+      .finally(() => { if (!cancelled) setProtocolEntriesLoading(false); });
+    return () => { cancelled = true; };
+  }, [realMember?.id, active?.id]);
+
+  const startProtocolStep = (protocol, step) => {
+    const menu = MEASURE_MENUS.find((m) => m.id === step.tab && m.status === 'ready');
+    if (menu) openMenu(menu, { protocolId: protocol.id, step });
+  };
+  const protocolGoals = realMember ? normalizeIntake(realMember.intake).goal : [];
+
   // 측정 메뉴 → 허브(메뉴 목록)로 복귀. '← 뒤로' 버튼과 폰 뒤로가기 공통 경로.
   const closeActiveMenu = () => {
     setActive(null);
@@ -586,8 +612,18 @@ export default function AiMeasureHub() {
         {CAMERA_MEASURE_IDS.has(active.id) && <CaptureReadinessBar />}
         {CAMERA_MEASURE_IDS.has(active.id) && <CaptureGuideStrip menuId={active.id} />}
         <MeasureHowToPopup menuId={active.id} />
+        {protocolStart && (
+          <p data-testid="protocol-start-hint" className="mb-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-2 text-xs font-bold text-cyan-800 dark:text-cyan-200">
+            조합 측정 중 · {protocolStart.step.label}{protocolStart.step.tip ? ` — ${protocolStart.step.tip}` : ''}
+          </p>
+        )}
+        {realMember && (
+          <MeasureProtocolPanel mode="tab" tabId={active.id} member={realMember} entries={protocolEntries} loading={protocolEntriesLoading}
+            menus={MEASURE_MENUS} onStart={(protocol, step) => { const m = MEASURE_MENUS.find((x) => x.id === step.tab && x.status === 'ready'); if (m) { if (m.id === active.id) setProtocolStart({ protocolId: protocol.id, step }); else openMenu(m, { protocolId: protocol.id, step }); } }} />
+        )}
         <Suspense fallback={<div className="text-center text-slate-500 dark:text-slate-400 py-10 text-sm">모듈 로딩 중…</div>}>
           <Comp
+            key={protocolStart ? `${protocolStart.protocolId}:${protocolStart.step.id}` : active.id}
             member={member}
             onSave={handleSave}
             onUpdate={handleUpdate}
@@ -602,6 +638,7 @@ export default function AiMeasureHub() {
             // (JumpAnalysisHub.jsx allowedSubTypes 참고) — 'jump' 탭은 이 prop
             // 자체를 안 받아 기존 9종 전체 선택 그대로.
             {...(active.id === 'cardio' ? { venue: 'indoor' } : active.id === 'cardio_field' ? { venue: 'field' } : {})}
+            {...((active.id === 'jump' || active.id === 'broadjump') && protocolStart?.step?.open ? { initialSubType: protocolStart.step.open.jumpSubType, initialLeg: protocolStart.step.open.leg || null } : {})}
             {...(active.id === 'broadjump' ? { allowedSubTypes: BROAD_JUMP_SUBTYPES } : active.id === 'jump' ? { allowedSubTypes: VERTICAL_JUMP_SUBTYPES } : {})}
           />
         </Suspense>
@@ -750,6 +787,9 @@ export default function AiMeasureHub() {
           }}
         />
       )}
+
+      <MeasureProtocolPanel mode="home" member={realMember} entries={protocolEntries} loading={protocolEntriesLoading}
+        goals={protocolGoals} menus={MEASURE_MENUS} onStart={realMember ? startProtocolStep : undefined} />
 
       {/* [2607-3] 측정 사운드 볼륨 카드는 홈에서 제거 —
           볼륨 조절은 '초시계·메트로놈' 탭(SoundVolumeControl)에서 계속 가능 */}

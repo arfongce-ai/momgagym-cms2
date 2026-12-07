@@ -13,6 +13,7 @@ import { buildSummaryData, scoreToStatus, defaultRecommendation } from '../ai-me
 import { buildComprehensiveReport } from '../ai-measure/core/comprehensiveReport';
 import { loadAllMeasureRecords, deleteMeasureRound, deleteMeasureType, deleteMeasureRecord } from '../services/comprehensiveReportService';
 import { findAnomalies } from '../ai-measure/core/comprehensiveReport';
+import ProtocolReportSection from '../components/ai/ProtocolReportSection';
 import { captureNodeToA4Files, shareMeasurementSummaryToKakao } from '../ai-measure/core/reportShare';
 import { canCaptureUnifiedResult, isLiftingShapedSession } from '../components/report/sessionShare';
 import SessionShareReport from '../components/report/SessionShareReport';
@@ -1383,6 +1384,7 @@ export default function Report() {
     if (dailyGroups.length > 0) items.push({ id: 'section-calendar', label: '캘린더' });
     if (report?.hasData && report?.ai?.menuSummaries?.length > 0) items.push({ id: 'section-history', label: 'AI측정이력' });
     items.push({ id: 'section-comprehensive', label: '종합리포트' });
+    items.push({ id: 'section-protocols', label: '조합리포트' });
     if (testRecommendation) items.push({ id: 'section-recommendation', label: '추천테스트' });
     if (interpretationGuide.length > 0) items.push({ id: 'section-guide', label: '판독설명서' });
     return items;
@@ -1858,6 +1860,9 @@ export default function Report() {
             dataReady={dataReady}
             onRecordsChanged={() => setDataReady((v) => v + 1)}
           />
+
+          {/* 목적별 조합 리포트 — 개별 측정을 목적별로 묶어 측정일마다 보여 준다 */}
+          <ProtocolReportSection member={member} dataReady={dataReady} />
 
           <InterpretationGuideSection guide={interpretationGuide} />
 
