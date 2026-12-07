@@ -49,6 +49,21 @@ describe('MeasureProtocolPanel', () => {
   });
 });
 
+describe('심폐 탭 — 선택한 장비의 조합만', () => {
+  it('로잉을 고르면 로잉 조합만, 바이크면 바이크 조합만 나온다', () => {
+    const rower = render({ mode: 'tab', tabId: 'cardio', machineId: 'rower', member: { id: 'm1' } });
+    expect(rower).toContain('protocol-cardio-rower-max-submax');
+    expect(rower).not.toContain('protocol-cardio-bike-submax');
+    expect(rower).toContain('이 장비의 측정 조합');
+    const bike = render({ mode: 'tab', tabId: 'cardio', machineId: 'bike', member: { id: 'm1' } });
+    expect(bike).toContain('protocol-cardio-bike-submax');
+    expect(bike).not.toContain('2000m');
+  });
+  it('스키처럼 조합이 없는 장비는 아무것도 그리지 않는다(1000m 화면에 로잉 2000m 문구 없음)', () => {
+    expect(render({ mode: 'tab', tabId: 'cardio', machineId: 'ski', member: { id: 'm1' } })).toBe('');
+  });
+});
+
 describe('testIndex — TEST별 조합', () => {
   const idx = testIndex();
   it('좌·우 단계는 한 테스트로 묶인다', () => {

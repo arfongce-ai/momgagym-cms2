@@ -88,7 +88,7 @@ function ProtocolCard({ protocol, result, expanded, onToggle, onStart, menuTitle
 
 export default function MeasureProtocolPanel({
   member = null, entries = [], loading = false, goals = [], mode = 'home', tabId = '', menus = [], onStart,
-  now = undefined,
+  now = undefined, machineId = '',
 }) {
   const [view, setView] = useState(goals.length ? 'goal' : 'tab');
   const [openId, setOpenId] = useState('');
@@ -111,11 +111,13 @@ export default function MeasureProtocolPanel({
   if (mode === 'tab') {
     const home = protocolsHomedOn(tabId);
     const others = PROTOCOLS.filter((p) => !home.includes(p) && p.steps.some((s) => s.tab === tabId));
-    const list = [...home, ...others];
+    // 심폐 탭: 지금 고른 장비의 조합만 보여 준다(로잉 2000m 조합이 스키 1000m 화면에 뜨는 혼동 방지).
+    const forMachine = (p) => !machineId || p.steps.some((x) => x.tab === tabId && x.type === 'cardio_test' && String(x.keys?.[0] || '').startsWith(`${machineId}:`));
+    const list = [...home, ...others].filter(forMachine);
     if (!list.length) return null;
     return (
       <section data-testid="protocol-tab-strip" className="mb-3 space-y-2 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-3">
-        <p className="text-xs font-black text-cyan-800 dark:text-cyan-200">이 탭의 측정 조합 {loading ? '(기록 확인 중…)' : ''}</p>
+        <p className="text-xs font-black text-cyan-800 dark:text-cyan-200">{`${machineId ? '이 장비의 측정 조합' : '이 탭의 측정 조합'}${loading ? ' (기록 확인 중…)' : ''}`}</p>
         {list.map((p) => card(p, { menuTitle: p.tab === tabId ? '' : menuTitle(p.tab) }))}
       </section>
     );

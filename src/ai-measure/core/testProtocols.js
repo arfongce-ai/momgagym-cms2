@@ -318,7 +318,7 @@ export const PROTOCOLS = Object.freeze([
     who: '60세 이상, 최근 넘어진 적이 있거나 균형이 불안한 사람',
     steps: [
       { id: 'chair30', label: '30초 의자 일어서기', tab: 'senior', type: 'senior_test', keys: ['chair30'], tip: '팔짱 · 첫 동작에 팔을 쓰면 0회' },
-      { id: 'tug', label: 'TUG 일어나 걷기', tab: 'senior', type: 'senior_test', keys: ['tug'], tip: '평소 속도 · 12초 이상은 낙상 위험 신호' },
+      { id: 'tug', label: 'TUG (일어나 걷기)', tab: 'senior', type: 'senior_test', keys: ['tug'], tip: '평소 속도 · 12초 이상은 낙상 위험 신호' },
       { id: 'stance', label: '한다리서기', tab: 'stance', type: 'stance', tip: '벽·보조 옆에서 눈 뜨고 먼저' },
     ],
     analyses: ['fall'], evidence: ['steadi', 'center_design'],
