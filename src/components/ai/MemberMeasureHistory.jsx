@@ -3,9 +3,9 @@
 //   - 카드 나열식 렌더링
 //   - 과거 대비 변화 자동 요약 (예: 골격근량 +0.2kg)
 //   - try-catch 완비
-import { useState, useEffect, useMemo } from 'react';
+import { Component, useState, useEffect, useMemo, useRef } from 'react';
 import { deleteAiSession, calcChanges } from '../../services/aiService';
-import { loadMeasureEntries, describeEntry } from '../../services/measureHistoryService';
+import { loadMeasureEntriesDetailed, describeEntry } from '../../services/measureHistoryService';
 import { buildMemberTimelines } from '../../services/measureCompareService';
 import { buildPreConsultSummary } from '../../services/preConsultSummary';
 import TrendChart from '../report/TrendChart';
@@ -17,6 +17,24 @@ const FIELD_LABEL = {
   systolic:  { label: '최고혈압', unit: 'mmHg', icon: '🩸'  },
   diastolic: { label: '최저혈압', unit: 'mmHg', icon: '🩺'  },
 };
+
+// ── 기록 한 장이 깨져도 나머지 이력은 보이게 하는 경계 ───────────────────────
+// 한 기록의 표시 오류가 이력 탭 전체를 비우지 않도록 카드마다 감싼다.
+class CardBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.warn('[MemberMeasureHistory] 기록 표시 실패:', this.props.label, error?.message); }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200" data-testid="history-card-failed">
+          이 기록({this.props.label})을 표시하지 못했습니다. 다른 기록은 아래에 그대로 보입니다.
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // ── 변화율 배지 ───────────────────────────────────────────
 function ChangeBadge({ diff, unit, field }) {
@@ -333,25 +351,37 @@ export default function MemberMeasureHistory({ member, onNewMeasure }) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [counts, setCounts] = useState(null);
+  const [sourceErrors, setSourceErrors] = useState({});
   const isAdmin = user?.role === 'admin';
+  const retried = useRef(false);
 
   const load = async () => {
     setLoading(true);
     try {
       setLoadError('');
-      const list = await loadMeasureEntries(member.id);
-      setEntries(list);
+      const result = await loadMeasureEntriesDetailed(member.id);
+      setEntries(result.entries);
+      setCounts(result.counts);
+      setSourceErrors(result.errors);
       // ensureSessions 는 읽기 실패를 빈 목록으로 삼키므로, 실패 사유를 따로 확인해 안내한다.
-      if (list.length === 0 && aiStore._aiLoadError) setLoadError(aiStore._aiLoadError);
+      if (result.entries.length === 0 && aiStore._aiLoadError) setLoadError(aiStore._aiLoadError);
+      // 일시적인 연결 끊김이면 한 번 자동으로 다시 시도한다(실패한 컬렉션은 다음 시도에서 다시 읽는다).
+      if (Object.keys(result.errors).length && !retried.current) {
+        retried.current = true;
+        setTimeout(() => { load(); }, 1500);
+      }
     } catch (err) {
       console.error('[MemberMeasureHistory] 로드 오류:', err);
       setEntries([]);
+      setCounts(null);
+      setLoadError(err?.code || err?.message || 'unknown');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { load(); }, [member.id]);
+  useEffect(() => { retried.current = false; load(); }, [member.id]);
 
   // [버그 수정 2026-09] deleteAiSession은 async 함수인데 await 없이 호출하고
   // 바로 load()를 부르고 있었다. deleteAiSession 자체가 내부에서 오류를
@@ -393,6 +423,25 @@ export default function MemberMeasureHistory({ member, onNewMeasure }) {
         🤖 + 새 AI 측정 시작
       </button>
 
+      {/* 불러온 기록 요약 · 읽기 실패 안내 · 다시 불러오기 */}
+      {!loading && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300" data-testid="history-status">
+          <span data-testid="history-counts">
+            {counts
+              ? `불러온 기록 · 세션 ${counts.sessions} · 보행·점프 ${counts.gait} · 자세 ${counts.posture} · ROM ${counts.rom}`
+              : '기록을 불러오지 못했습니다'}
+          </span>
+          <button type="button" onClick={() => { retried.current = false; load(); }} data-testid="history-reload"
+            className="font-bold underline underline-offset-2">다시 불러오기</button>
+        </div>
+      )}
+      {!loading && Object.keys(sourceErrors).length > 0 && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-800 dark:text-red-200" data-testid="history-source-errors">
+          일부 기록을 불러오지 못했습니다: {Object.values(sourceErrors).map((e) => `${e.label}(${e.code})`).join(', ')}.
+          네트워크를 확인하고 <b>다시 불러오기</b>를 눌러 주세요. 이 상태에서는 이력이 실제보다 적게 보일 수 있습니다.
+        </div>
+      )}
+
       {/* 로딩 중 */}
       {loading && (
         <div className="text-center py-10 text-slate-600">
@@ -419,19 +468,23 @@ export default function MemberMeasureHistory({ member, onNewMeasure }) {
       {!loading && <PreConsultCard entries={entries} />}
       {!loading && <CompareSection entries={entries} />}
 
-      {/* 카드 나열 */}
+      {/* 카드 나열 — 카드마다 경계로 감싸 한 기록의 표시 오류가 전체를 비우지 않게 한다 */}
       {!loading && entries.map((entry) => {
         if (entry.type === 'body' && entry.session) {
           const bodies = entries.filter(e => e.type === 'body' && e.session);
           const prev = bodies[bodies.findIndex(e => e.id === entry.id) + 1]?.session || null;
           return (
-            <SessionCard key={entry.id} session={entry.session} prevSession={prev}
-              onDelete={handleDelete} isAdmin={isAdmin} />
+            <CardBoundary key={entry.id} label={`${entry.date || ''} ${entry.title || '신체정보'}`.trim()}>
+              <SessionCard session={entry.session} prevSession={prev}
+                onDelete={handleDelete} isAdmin={isAdmin} />
+            </CardBoundary>
           );
         }
         return (
-          <EntryCard key={entry.id} entry={entry} onDelete={handleDelete} onReview={handleReview}
-            isAdmin={isAdmin} canReview={user?.role === 'admin' || user?.role === 'trainer'} />
+          <CardBoundary key={entry.id} label={`${entry.date || ''} ${entry.title || '측정'}`.trim()}>
+            <EntryCard entry={entry} onDelete={handleDelete} onReview={handleReview}
+              isAdmin={isAdmin} canReview={user?.role === 'admin' || user?.role === 'trainer'} />
+          </CardBoundary>
         );
       })}
     </div>

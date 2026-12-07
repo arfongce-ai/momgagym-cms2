@@ -99,6 +99,14 @@ export default function MemberTestRecommendationPanel({ member, result, loading 
                   {item.reasons.filter((reason) => !reason.includes('중복 우선순위')).slice(0, 2).map((reason) => <li key={reason}>• {reason}</li>)}
                   {item.safetyReasons.slice(0, 1).map((reason) => <li key={reason} className="text-amber-700 dark:text-amber-300">• {reason}</li>)}
                 </ul>
+                {item.details?.length > 0 && (
+                  <div className="mt-2 ml-8 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5" data-testid={`recommendation-details-${item.id}`}>
+                    <p className="text-[10px] font-black text-emerald-700 dark:text-emerald-300">세부 권장</p>
+                    <ul className="mt-0.5 space-y-0.5 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">
+                      {item.details.map((text) => <li key={text}>▸ {text}</li>)}
+                    </ul>
+                  </div>
+                )}
               </button>
             ))}
           </div>
