@@ -27,6 +27,8 @@ import CombinedAssessmentPanel from '../components/report/CombinedAssessmentPane
 import ResearchExportPanel from '../components/report/ResearchExportPanel';
 import MemberTestRecommendationPanel from '../components/ai/MemberTestRecommendationPanel';
 import { buildMemberTestRecommendations } from '../ai-measure/core/memberTestRecommendation';
+import { saveSafetyOverride, clearSafetyOverride } from '../ai-measure/core/safetyOverride';
+import { isBroadJumpReport } from '../ai-measure/core/memberTestRecommendation';
 import { consumePendingVoiceTarget, setPendingVoiceTarget } from '../voice/pendingVoiceTarget';
 const JumpReportDashboard = lazy(() => import('../ai-measure/menus/JumpReportDashboard'));
 const GaitReportDashboard = lazy(() => import('../ai-measure/menus/GaitReportDashboard'));
@@ -1019,6 +1021,8 @@ export default function Report() {
   // [읽기 절감] 선택된 회원의 측정 데이터(ai · gait_reports)만 지연 로딩.
   // 로딩 완료 후 dataReady 가 바뀌면 아래 useMemo 들이 재계산된다.
   const [dataReady, setDataReady] = useState(0);
+  // 사유 입력 해제 저장 후 추천을 다시 계산하기 위한 신호(members 는 useMemo 스냅샷이라 별도로 필요).
+  const [overrideTick, setOverrideTick] = useState(0);
   useEffect(() => {
     if (!member) return;
     let alive = true;
@@ -1312,14 +1316,16 @@ export default function Report() {
       .filter((session) => session?.menu === menu)
       .map((session) => ({ createdAt: session.recordedAtFull || session.recordedAt, ...(session.data || {}) }));
     return buildMemberTestRecommendations({
-      member,
+      // 해제·문진 수정은 store 쪽이 최신이므로 store 의 회원을 우선 쓴다(트레이너 본인 가상 회원은 목록 값).
+      member: (store.getMembers() || []).find((m) => m.id === member.id) || member,
       bodyRecords,
       reportsByKind: {
         body: bodyRecords,
         posture: savedPostureReports,
         rom: savedRomReports,
         gait: savedReports.filter((item) => !isSprintKind(item) && item?.kind !== 'jump' && (item?.kind === 'gait' || item?.metrics || item?.cadence)),
-        jump: savedReports.filter((item) => item?.kind === 'jump'),
+        jump: savedReports.filter((item) => item?.kind === 'jump' && !isBroadJumpReport(item)),
+        broadjump: savedReports.filter((item) => item?.kind === 'jump' && isBroadJumpReport(item)),
         // [트레드밀/필드 구분 2026-09-05] sprint(5m/10m)·agility(5-0-5) — gait_reports를
         // 공유하지만 여기 분기가 없어 추천 엔진(memberTestRecommendation.js)에서
         // 완전히 빠져있었다.
@@ -1327,9 +1333,13 @@ export default function Report() {
         lifting: sessionReports('lifting'),
         stance: sessionReports('stance'),
         squat: sessionReports('squat'),
+        cardio: sessionReports('cardio'),        // 11·12번은 같은 'cardio' 세션으로 저장됨
+        cardio_field: sessionReports('cardio'),
+        senior: sessionReports('senior'),
+        paps: sessionReports('paps'),
       },
     });
-  }, [member, dataReady, bodyRecords, savedPostureReports, savedRomReports, savedReports]);
+  }, [member, dataReady, overrideTick, bodyRecords, savedPostureReports, savedRomReports, savedReports]);
 
   const latestBodyDate = useMemo(() => {
     if (!bodyRecords.length) return null;
@@ -1557,6 +1567,14 @@ export default function Report() {
           member={member}
           result={testRecommendation}
           onSelect={startRecommendedTest}
+          onOverride={async (testId, reason) => {
+            await saveSafetyOverride({ store, memberId: member.id, testId, reason, user });
+            setOverrideTick((n) => n + 1);
+          }}
+          onClearOverride={async (testId) => {
+            await clearSafetyOverride({ store, memberId: member.id, testId, user });
+            setOverrideTick((n) => n + 1);
+          }}
         />
       )}
 

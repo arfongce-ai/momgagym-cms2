@@ -26,7 +26,9 @@ import { useHardwareBack } from './core/useHardwareBack';
 import { useLockPortrait } from './core/useLockPortrait';
 import { consumePendingVoiceTarget, setPendingVoiceTarget } from '../voice/pendingVoiceTarget';
 import { buildMemberTestRecommendations } from './core/memberTestRecommendation';
+import { isBroadJumpReport } from './core/memberTestRecommendation';
 import MemberTestRecommendationPanel from '../components/ai/MemberTestRecommendationPanel';
+import { saveSafetyOverride, clearSafetyOverride } from './core/safetyOverride';
 // [사람찾기 추가 2026-09-17] Report.jsx/MemberDetail.jsx와 동일한 검색형 회원 선택기.
 // 회원 수가 많아지면 드롭다운 스크롤보다 이름/초성/전화 뒤4자리 검색이 훨씬 빠르다.
 import MemberPicker from '../components/common/MemberPicker';
@@ -82,6 +84,8 @@ export default function AiMeasureHub() {
   const [testRecommendation, setTestRecommendation] = useState(null);
   const [recommendationLoading, setRecommendationLoading] = useState(false);
   const [recommendationError, setRecommendationError] = useState('');
+  // 사유 입력 해제를 저장하면 올려서 추천을 다시 계산한다(members 는 최초 1회 스냅샷이라 따로 신호가 필요).
+  const [overrideTick, setOverrideTick] = useState(0);
 
   const baseMember = members.find(m => m.id === memberId);
   // 회원의 최근 신체기록에서 키·몸무게를 자동 연동
@@ -471,7 +475,8 @@ export default function AiMeasureHub() {
       return () => { cancelled = true; };
     }
 
-    const selectedMember = members.find((item) => item.id === memberId);
+    // 해제·문진 수정은 store 쪽이 최신이므로 store 의 회원을 먼저 쓰고, 없으면(트레이너 본인 등) 목록 값을 쓴다.
+    const selectedMember = (store.getMembers() || []).find((item) => item.id === memberId) || members.find((item) => item.id === memberId);
     if (!selectedMember) return () => { cancelled = true; };
     setRecommendationLoading(true);
     setRecommendationError('');
@@ -498,10 +503,17 @@ export default function AiMeasureHub() {
           posture: postureReports,
           rom: romReports,
           gait: (gaitReports || []).filter((report) => report?.kind !== 'sprint' && report?.kind !== 'agility' && report?.kind !== 'jump' && (report?.kind === 'gait' || report?.metrics || report?.cadence)),
-          jump: (gaitReports || []).filter((report) => report?.kind === 'jump'),
+          jump: (gaitReports || []).filter((report) => report?.kind === 'jump' && !isBroadJumpReport(report)),
+          // [2026-12-07] 추천 대상이 14개로 늘어 아래 기록도 함께 넘긴다(허브 쪽에서 빠져 있던 sprint 포함).
+          sprint: (gaitReports || []).filter((report) => report?.kind === 'sprint' || report?.kind === 'agility'),
+          broadjump: (gaitReports || []).filter((report) => report?.kind === 'jump' && isBroadJumpReport(report)),
           lifting: sessionReports('lifting'),
           stance: sessionReports('stance'),
           squat: sessionReports('squat'),
+          cardio: sessionReports('cardio'),        // 11·12번은 같은 'cardio' 세션으로 저장됨
+          cardio_field: sessionReports('cardio'),
+          senior: sessionReports('senior'),
+          paps: sessionReports('paps'),
         },
       }));
     }).catch((error) => {
@@ -514,7 +526,7 @@ export default function AiMeasureHub() {
     });
 
     return () => { cancelled = true; };
-  }, [memberId, members]);
+  }, [memberId, members, overrideTick]);
 
   // 미등록회원 신체정보 변경. 측정 진행 전(active 없음)이면 guest id 를 리셋해
   // 다음 측정에서 새 사람으로 새 id 가 발급되게 한다(측정 중에는 유지).
@@ -727,6 +739,14 @@ export default function AiMeasureHub() {
           onSelect={(testId) => {
             const menu = MEASURE_MENUS.find((item) => item.id === testId && item.status === 'ready');
             if (menu) openMenu(menu);
+          }}
+          onOverride={async (testId, reason) => {
+            await saveSafetyOverride({ store, memberId: realMember.id, testId, reason, user });
+            setOverrideTick((n) => n + 1);
+          }}
+          onClearOverride={async (testId) => {
+            await clearSafetyOverride({ store, memberId: realMember.id, testId, user });
+            setOverrideTick((n) => n + 1);
           }}
         />
       )}

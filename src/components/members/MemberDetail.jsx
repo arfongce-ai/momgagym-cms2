@@ -15,6 +15,8 @@ import { METHOD_LBL, METHOD_CLR, computeMonthRates, autoRefundUsedAmount, comput
 import { buildMemberSessionExpiry, computeExpirySettlement, EXPIRY_STATUS_LABEL } from '../../services/sessionExpiry';
 import ExpirySettleModal from './ExpirySettleModal';
 import { evaluateCondition } from '../../ai-measure/core/conditionAssessment';
+import MemberIntakeForm from './MemberIntakeForm';
+import { emptyIntake, normalizeIntake, isIntakeBlank, validateIntake, summarizeIntake, INTAKE_VERSION } from '../../ai-measure/core/memberIntake';
 import { issueNutritionLinkCode } from '../../services/nutritionLinkService';
 import { fetchNutritionSummaries, fetchNutritionFeedback, sendNutritionFeedback } from '../../services/teacherNutritionService';
 import QRCode from 'qrcode';
@@ -164,6 +166,30 @@ export default function MemberDetail({ member:initMember, trainers, members=[], 
   const [aiRefreshKey, setAiRefreshKey] = useState(0);
   const [refundDraft,  setRefundDraft]  = useState(null); // 환불 수정 모달: {payment, amount, penalty, usedAmount, cardFee, vat} | null
   const [bodyForm,     setBodyForm]    = useState({ recordedAt: todayYMD(), height:'', weight:'', systolic:'', diastolic:'', note:'', fatigue:'', painNrs:'', prs:'', sleepQuality:'', sleepHours:'', conditionMemo:'' });
+
+  // [2026-12-07] 맞춤 측정 문진 보기·수정 (기존 회원 입력 경로)
+  const [showIntake,  setShowIntake]  = useState(false);
+  const [intakeDraft, setIntakeDraft] = useState(null);
+  const [intakeError, setIntakeError] = useState('');
+  const [intakeSaving, setIntakeSaving] = useState(false);
+  const openIntake = () => {
+    setIntakeDraft(member.intake ? normalizeIntake(member.intake) : emptyIntake());
+    setIntakeError(''); setShowIntake(true);
+  };
+  const saveIntake = async () => {
+    const msg = validateIntake(intakeDraft);
+    if (msg) { setIntakeError(msg); return; }
+    setIntakeSaving(true);
+    try {
+      // 동의를 해제하고 저장하면 건강정보(통증·부상·스크리닝)는 normalizeIntake 가 비운다(철회).
+      const next = normalizeIntake(intakeDraft);
+      await store.updateMember(member.id, isIntakeBlank(next)
+        ? { intake: null, intakeUpdatedAt: new Date().toISOString(), intakeVersion: INTAKE_VERSION }
+        : { intake: next, intakeUpdatedAt: new Date().toISOString(), intakeVersion: INTAKE_VERSION });
+      refresh(); setShowIntake(false);
+    } catch (e) { setIntakeError('저장에 실패했습니다. 네트워크 확인 후 다시 시도하세요.'); }
+    finally { setIntakeSaving(false); }
+  };
 
   const refresh = () => {
     const fresh = store.getMembers().find(m => m.id === member.id);
@@ -887,6 +913,41 @@ export default function MemberDetail({ member:initMember, trainers, members=[], 
                     <span className="text-sm font-medium text-right break-all">{row.v}</span>
                   </div>
                 ))}
+                <div className="py-3 border-b border-slate-200 dark:border-slate-800" data-testid="member-intake-summary">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs text-slate-500 uppercase tracking-wide font-semibold">맞춤 측정 문진</span>
+                    <button type="button" onClick={openIntake} data-testid="member-intake-open"
+                      className="text-xs font-bold text-amber-700 dark:text-amber-400 border border-amber-500/40 rounded-lg px-2.5 py-1 hover:bg-amber-500/10">
+                      {member.intake ? '수정' : '입력'}
+                    </button>
+                  </div>
+                  {member.intake ? (
+                    <div className="space-y-1">
+                      {summarizeIntake(member.intake).map(row => (
+                        <div key={row.l} className="flex gap-2 text-xs">
+                          <span className="text-slate-500 w-16 flex-shrink-0">{row.l}</span>
+                          <span className="text-slate-700 dark:text-slate-200 break-words">{row.v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">미입력 — 입력하면 맞춤 테스트 추천과 안전 확인이 정확해집니다.</p>
+                  )}
+                </div>
+                {showIntake && intakeDraft && (
+                  <div className="fixed inset-0 z-[70] bg-black/60 flex items-end sm:items-center justify-center sm:p-4" data-testid="member-intake-modal">
+                    <div className="bg-white dark:bg-slate-900 w-full sm:max-w-xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-4">
+                      <h3 className="font-bold text-base">맞춤 측정 문진 · {member.name}</h3>
+                      <MemberIntakeForm value={intakeDraft} onChange={setIntakeDraft} gender={member.gender} birthDate={member.birthDate} />
+                      {intakeError && <p className="text-red-700 dark:text-red-400 text-xs bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{intakeError}</p>}
+                      <div className="flex gap-3">
+                        <button type="button" onClick={()=>setShowIntake(false)} className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold">취소</button>
+                        <button type="button" onClick={saveIntake} disabled={intakeSaving} data-testid="member-intake-save"
+                          className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm disabled:opacity-50">{intakeSaving ? '저장 중…' : '저장'}</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {member.memo&&(
                   <div className="py-3 border-b border-slate-200 dark:border-slate-800">
                     <span className="text-xs text-slate-500 uppercase tracking-wide font-semibold block mb-1">메모</span>

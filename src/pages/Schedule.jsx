@@ -14,6 +14,7 @@ import { consumePendingVoiceTarget } from '../voice/pendingVoiceTarget';
 // [예약 시간 통일 2026-09-17] PC/폰/테블릿마다 다르게 그려지던 네이티브 type="time"을
 // 대체 — 모든 기기에서 동일한 UI로 시간을 고른다.
 import TimeField from '../components/common/TimeField';
+import ClassCheckPopup from '../components/schedule/ClassCheckPopup';
 
 // ── 시간 유틸 ─────────────────────────────────────────────
 // 10분 단위 반올림 스냅
@@ -218,7 +219,9 @@ function ScheduleDetailModal({ schedule:initS, onClose, onUpdate, onDelete }) {
     setProcessing(true);
     try {
       await store.finalizeSchedule(s.id, status);  // 상태확정+출석일/세션복원 원자적 처리
-      onUpdate();
+      // [2026-12-07] 실회원 수업 출석이면 부모 화면이 "수업 후 컨디션 체크" 팝업을 띄운다(모달은 닫히므로 부모가 보유).
+      const askClassCheck = status === 'attended' && !isExt && !isConsult && !!s.memberId;
+      onUpdate(askClassCheck ? { attendedFor: { scheduleId: s.id, memberId: s.memberId, memberName: s.memberName || '회원' } } : undefined);
     } catch (e) {
       console.error('[상태 확정 실패]', e);
       alert(e?.message || '처리에 실패했습니다. 네트워크 확인 후 다시 시도하세요.');
@@ -1007,6 +1010,7 @@ export default function Schedule() {
   const [trainers,  setTrainers]  = useState([]);
   const [showAdd,   setShowAdd]   = useState(false);
   const [detail,    setDetail]    = useState(null);
+  const [classCheck, setClassCheck] = useState(null); // 출석 직후 수업 후 컨디션 체크 대상
   const [query,     setQuery]     = useState('');
   const [showAudit, setShowAudit] = useState(false); // 중복 점검 모달
 
@@ -1230,9 +1234,13 @@ export default function Schedule() {
         <ScheduleDetailModal
           schedule={detail}
           onClose={()=>setDetail(null)}
-          onUpdate={()=>{load(); setDetail(null);}}
+          onUpdate={(info)=>{load(); setDetail(null); if (info?.attendedFor) setClassCheck(info.attendedFor);}}
           onDelete={()=>{load(); setDetail(null);}}
         />
+      )}
+
+      {classCheck && (
+        <ClassCheckPopup target={classCheck} onClose={()=>{ setClassCheck(null); load(); }} />
       )}
 
       {showAudit && (
