@@ -45,6 +45,14 @@
 
 ## 작업 로그
 
+### 2026-12-07 · Claude Code · 회원 이름 수정 시 스케줄·리포트 이름 함께 변경 (브랜치 claude/member-rename-cascade-20261207)
+- 증상: 회원 이름을 고쳤는데 스케줄에는 옛 이름이 그대로 남음.
+- 원인: 스케줄(`schedules.memberName`)과 측정 리포트(`ai`·`gait/posture/rom_reports`의 `memberName`·`member.name`, `users/{id}/reports` 미러)가 저장 시점의 이름을 복사해 둠. 수납·정산은 회원 이름을 그때그때 읽어 해당 없음(확인함).
+- 수정: `services/memberRename.js`(순수 함수) + `demoData.js` `__syncMemberNameCopies`, `store.updateMember`가 이름 변경 시(또는 옛 이름이 남은 스케줄 발견 시) 전파. 멱등. 실패하면 회원 `nameSyncPending` 표시 + 안내, 다음 저장 때 이어서 반영. `MemberDetail.jsx` 저장 실패 문구에 안내 반영.
+- 이미 이름만 고친 회원: 회원 기본정보 수정 → 저장을 한 번 누르면 옛 이름이 남은 스케줄·리포트가 복구됨(이름이 같아도 stale 스케줄이 있으면 전파).
+- 하지 않은 것: 트레이너 이름 복사본(`trainerName`) 전파는 이번 범위 아님. 음성 임시 캐시는 재시작 시 사라져 제외.
+- 검증: `npx vitest run` 394파일 4389 통과(신규 2파일 13건), `npm run build` 성공. 실기기·실 Firestore는 확인 못 함.
+
 ### 2026-12-07 · Claude Code · 측정 추천 세부 권장 + 회원 측정이력 진단·보강 (브랜치 claude/recommend-detail-history-20261207)
 - 배경: 문진(intake)·추천 엔진 v2·안전 해제는 #152, 문진 체크박스 UI는 #153 으로 이미 병합됨.
 - 추천: `core/recommendationDetail.js` 신설 — 상위 3개 추천마다 문진에 맞춘 "세부 권장"(세부 종목·관절·촬영 면, 최대 3줄)을 `candidate.details` 로 붙이고 `MemberTestRecommendationPanel.jsx` 에 표시. 점수는 문진 근거가 여러 개여도 과대 가산되지 않게 체감 적용(추가분 최대 +8), 동점이면 기록이 없거나 오래된 측정을 먼저.
