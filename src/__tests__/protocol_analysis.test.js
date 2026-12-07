@@ -110,11 +110,11 @@ describe('좌우 지수(LSI)', () => {
     const old = run('jump-return-symmetry', [jump('slj', 20, { leg: 'left' }), jump('slj', 21, { leg: 'right', daysAgo: 20 })]);
     expect(old.findings.filter((x) => x.id.startsWith('lsi-'))).toEqual([]);
   });
-  it('90% 통과가 안전 보장이 아니라는 종합 문구', () => {
+  it('여러 종 측정하면 종합을 내고, 보장 문구는 쓰지 않는다', () => {
     const r = run('hop-return-battery', [horiz('shjf', 150, { leg: 'left' }), horiz('shjf', 155, { leg: 'right' }), horiz('thop', 440, { leg: 'left' }), horiz('thop', 450, { leg: 'right' })]);
     const sum = f(r, 'lsi-summary');
     expect(sum).toBeTruthy();
-    expect(sum.text).toContain('보장');
+    expect(sum.text).not.toContain('보장');
   });
 });
 
@@ -210,5 +210,52 @@ describe('안전', () => {
   });
   it('모든 조합이 빈 기록에서 오류 없이 평가된다', () => {
     TP.PROTOCOLS.forEach((p) => expect(() => evaluateProtocol(p, [], { now: NOW })).not.toThrow());
+  });
+});
+
+import { protocolHistory, buildProtocolReport, entryValueText } from '../ai-measure/core/protocolAnalysis.js';
+
+describe('리포트용 — 측정일별 조합 결과', () => {
+  const day = (daysAgo, entries) => entries.map((e) => ({ ...e, at: at(daysAgo, e.hour || 10), date: at(daysAgo).slice(0, 10) }));
+  const mk = (sub, heightCm, daysAgo, extra = {}) => day(daysAgo, [{ type: 'jump', payload: { jumpSubType: sub, heightCm, ...extra } }])[0];
+
+  it('entryValueText — 종류별 대표 값', () => {
+    expect(entryValueText({ type: 'jump', payload: { heightCm: 30.24 } })).toBe('30.2cm');
+    expect(entryValueText({ type: 'jump', payload: { distanceCm: 231.6 } })).toBe('232cm');
+    expect(entryValueText({ type: 'sprint', payload: { totalTimeMs: 2345 } })).toBe('2.35초');
+    expect(entryValueText({ type: 'paps_test', payload: { value: 12, unit: 'cm', statusLabel: '2등급' } })).toBe('12cm · 2등급');
+    expect(entryValueText({ type: 'rom', payload: { summary: { symmetry_index_score: 6.04 } } })).toBe('좌우 차이 6%');
+    expect(entryValueText({ type: 'gait', payload: {} })).toBe('');
+  });
+
+  it('측정일마다 따로 평가하고 최신순이며, 그날 이후 기록은 섞지 않는다', () => {
+    const p = getProtocol('jump-power-profile');
+    const entries = [mk('cmj', 33, 5), mk('sj', 30, 5), mk('cmj', 36, 0), mk('sj', 30, 0)];
+    const h = protocolHistory(p, entries);
+    expect(h.map((d) => d.day)).toEqual([at(0).slice(0, 10), at(5).slice(0, 10)]);
+    expect(h[0].findings.find((x) => x.id === 'eur').value).toBe('1.2');
+    expect(h[1].findings.find((x) => x.id === 'eur').value).toBe('1.1');
+    expect(h[1].steps.find((s) => s.id === 'cmj').valueText).toBe('33cm');
+  });
+
+  it('과거 날짜 기준 평가에서 미래(그 뒤) 기록을 짝으로 쓰지 않는다', () => {
+    const p = getProtocol('jump-return-symmetry');
+    const entries = [mk('slj', 20, 10, { leg: 'left' }), mk('slj', 21, 0, { leg: 'right' })];
+    const h = protocolHistory(p, entries);
+    const old = h.find((d) => d.day === at(10).slice(0, 10));
+    expect(old.findings.filter((f) => f.id.startsWith('lsi-'))).toEqual([]);
+  });
+
+  it('buildProtocolReport — 기록 있는 조합만, 최근 측정일 순', () => {
+    expect(buildProtocolReport([])).toEqual([]);
+    const items = buildProtocolReport([mk('sj', 25, 3), mk('dj', 25, 0, { rsi: { rsi: 1.4, contactTimeMs: 200 } })]);
+    const ids = items.map((i) => i.protocol.id);
+    expect(ids).toContain('jump-power-profile');
+    expect(ids).not.toContain('rom-lower-chain');
+    for (let i = 1; i < items.length; i += 1) expect(items[i - 1].latest.day >= items[i].latest.day).toBe(true);
+  });
+
+  it('이상한 기록이 섞여도 죽지 않는다', () => {
+    expect(() => buildProtocolReport([null, {}, { type: 'jump' }, { type: 'jump', payload: null }])).not.toThrow();
   });
 });

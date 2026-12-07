@@ -20,6 +20,7 @@ import { normalizeSex } from './cardioTest';
 import { ageFromBirthDate } from './heartRateBle';
 import { ROM_SYMMETRY_GOOD_MAX_PCT, ROM_SYMMETRY_CAUTION_MAX_PCT } from './romThresholds';
 import { localDayKey } from './eurPairing';
+import { PROTOCOLS } from './testProtocols';
 
 export const LSI_PASS_PCT = 90;           // 복귀 검사에서 흔히 쓰는 좌우 지수 기준(Grindem 2016 외)
 export const FAST_SSC_CONTACT_MS = 250;   // 빠른/느린 SSC 를 가르는 일반적 구분(전문가 합의 수준)
@@ -77,6 +78,32 @@ export function matchStep(step, entry) {
 }
 
 const byNewest = (a, b) => timeOf(b) - timeOf(a);
+
+/** 기록 하나의 대표 값을 짧은 문장으로(없으면 ''). 리포트·진행 표시용 */
+export function entryValueText(entry) {
+  const p = entry?.payload && typeof entry.payload === 'object' ? entry.payload : {};
+  const flat = p.data && typeof p.data === 'object' ? { ...p.data, ...p } : p;
+  const dist = num(flat.distanceCm); const h = num(flat.heightCm);
+  if (entry?.type === 'jump') {
+    if (dist != null) return `${Math.round(dist)}cm`;
+    if (h != null) return `${r1(h)}cm`;
+    const rsi = num(flat.rsi?.rsi);
+    return rsi != null ? `RSI ${r2(rsi)}` : '';
+  }
+  if (entry?.type === 'sprint' || entry?.type === 'agility') {
+    const t = num(flat.totalTimeMs);
+    return t ? `${r2(t / 1000)}초` : '';
+  }
+  if (entry?.type === 'paps_test' || entry?.type === 'senior_test') {
+    const v = num(flat.value);
+    return v != null ? `${v}${flat.unit || ''}${flat.statusLabel ? ` · ${flat.statusLabel}` : ''}` : '';
+  }
+  if (entry?.type === 'rom') {
+    const sym = num(flat.summary?.symmetry_index_score);
+    return sym != null ? `좌우 차이 ${r1(sym)}%` : '';
+  }
+  return '';
+}
 
 function stepStatus(step, entries, today) {
   const hits = entries.filter((e) => matchStep(step, e) && isUsableEntry(e)).sort(byNewest);
@@ -189,7 +216,9 @@ function analyzeLsi(ctx) {
     const all = lsis.every((v) => v >= LSI_PASS_PCT);
     out.push({
       id: 'lsi-summary', title: '종합 (좌우 지수)', value: `${lsis.length}종 중 ${lsis.filter((v) => v >= LSI_PASS_PCT).length}종 ${LSI_PASS_PCT}% 이상`, tone: all ? 'ok' : 'caution',
-      text: `${all ? '측정한 모든 항목이 기준을 넘었지만' : '기준에 못 미친 항목이 있고'}, 90% 통과가 안전을 보장하지는 않습니다. 근력·통증·심리 준비도와 함께 전문가가 판단하세요. 다친 쪽만 보면 반대쪽도 약해졌을 때 좋아 보일 수 있습니다.`,
+      text: all
+        ? '측정한 모든 항목이 기준을 넘었습니다. 다친 쪽만 보면 반대쪽도 약해졌을 때 좋아 보일 수 있어, 근력·통증과 함께 전문가가 판단하세요.'
+        : '기준에 못 미친 항목이 있습니다. 약한 쪽의 근력·통증·동작을 함께 확인하세요.',
       evidence: ['grindem_2016', 'wellsandt_2017', 'hop_lsi_adolescent_pmc9842113'],
     });
   }
@@ -341,10 +370,14 @@ const ANALYSES = Object.freeze({
  * @param opts     { member, now }
  */
 export function evaluateProtocol(protocol, entries = [], { member = null, now = new Date() } = {}) {
-  const list = Array.isArray(entries) ? entries.filter(Boolean) : [];
   const nowMs = now instanceof Date ? now.getTime() : Date.now();
+  // 기준 시각 이후 기록은 "아직 없던 것"으로 본다(리포트에서 과거 날짜 기준으로 평가할 때 필요).
+  const list = (Array.isArray(entries) ? entries.filter(Boolean) : []).filter((e) => !timeOf(e) || timeOf(e) <= nowMs);
   const today = localDayKey(new Date(nowMs).toISOString());
-  const steps = protocol.steps.map((s) => ({ ...s, ...stepStatus(s, list, today) }));
+  const steps = protocol.steps.map((s) => {
+    const st = stepStatus(s, list, today);
+    return { ...s, ...st, valueText: entryValueText(st.todayEntries[0] || st.latest) };
+  });
   const doneToday = steps.filter((s) => s.status === 'today').length;
   const next = steps.find((s) => s.status !== 'today') || null;
 
@@ -365,4 +398,32 @@ export function evaluateProtocol(protocol, entries = [], { member = null, now = 
     protocolId: protocol.id, steps, total: steps.length, doneToday, next,
     complete: doneToday === steps.length, findings, today,
   };
+}
+
+/**
+ * 리포트용: 이 조합을 측정한 날마다의 결과(최신순).
+ * 그날 하루 끝 시각을 기준으로 evaluateProtocol 을 돌려, 그날 안의 짝(EUR 등)과 그 이전 14일·90일 기록만 쓴다.
+ * 단계 기록이 하나도 없는 날은 만들지 않는다.
+ */
+export function protocolHistory(protocol, entries = [], { member = null, maxDays = 8 } = {}) {
+  const list = (Array.isArray(entries) ? entries : []).filter((e) => e && isUsableEntry(e));
+  const days = [...new Set(list.filter((e) => protocol.steps.some((s) => matchStep(s, e))).map(entryDay).filter(Boolean))]
+    .sort().reverse().slice(0, maxDays);
+  return days.map((day) => {
+    const [y, m, d] = day.split('-').map(Number);
+    const res = evaluateProtocol(protocol, list, { member, now: new Date(y, m - 1, d, 23, 59, 59) });
+    return { day, doneToday: res.doneToday, total: res.total, complete: res.complete, steps: res.steps, findings: res.findings };
+  });
+}
+
+/**
+ * 리포트용: 회원의 측정 기록으로 "기록이 있는 조합"만 골라 최근 측정일 순으로 돌려준다.
+ * [{ protocol, days: protocolHistory 결과(최신순), latest: days[0] }]
+ */
+export function buildProtocolReport(entries = [], { member = null, maxDays = 8 } = {}) {
+  return PROTOCOLS
+    .map((protocol) => ({ protocol, days: protocolHistory(protocol, entries, { member, maxDays }) }))
+    .filter((x) => x.days.length > 0)
+    .map((x) => ({ ...x, latest: x.days[0] }))
+    .sort((a, b) => b.latest.day.localeCompare(a.latest.day));
 }

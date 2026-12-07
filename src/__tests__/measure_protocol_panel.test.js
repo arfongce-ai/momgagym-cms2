@@ -15,7 +15,8 @@ describe('MeasureProtocolPanel', () => {
     const html = render({ mode: 'home' });
     expect(html).toContain('목적별 측정 조합');
     ['목적별', '탭별', '테스트별'].forEach((v) => expect(html).toContain(v));
-    expect(html).toContain('근거 등급');
+    expect(html).not.toContain('근거 등급');
+    expect(html).not.toContain('근거 A');
   });
   it('목적이 있으면 목적별 보기로 시작하고 그 목적을 강조한다', () => {
     const html = render({ mode: 'home', goals: ['rts'], member: { id: 'm1' } });

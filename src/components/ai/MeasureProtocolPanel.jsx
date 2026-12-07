@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  PROTOCOLS, GOAL_LABEL, EVIDENCE_LEVEL, evidenceOf, protocolsForGoals, protocolsHomedOn, testIndex,
+  PROTOCOLS, GOAL_LABEL, protocolsForGoals, protocolsHomedOn, testIndex,
 } from '../../ai-measure/core/testProtocols';
 import { evaluateProtocol } from '../../ai-measure/core/protocolAnalysis';
 
@@ -9,11 +9,6 @@ import { evaluateProtocol } from '../../ai-measure/core/protocolAnalysis';
 //  · 탭 안(mode='tab'): 이 탭의 조합을 얇게 보여 주고 다음 단계로 바로 간다.
 //  · 진행 상태·교차 분석은 protocolAnalysis.evaluateProtocol 이 계산한다(이 파일은 그리기만).
 
-const LEVEL_CLASS = {
-  A: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
-  B: 'text-sky-700 dark:text-sky-300 bg-sky-500/10 border-sky-500/20',
-  C: 'text-slate-600 dark:text-slate-300 bg-slate-500/10 border-slate-500/20',
-};
 const TONE_CLASS = {
   ok: 'border-emerald-500/30 bg-emerald-500/5',
   caution: 'border-amber-500/40 bg-amber-500/10',
@@ -28,25 +23,14 @@ const STATUS_CLASS = {
 
 const VIEWS = [['goal', '목적별'], ['tab', '탭별'], ['test', '테스트별']];
 
-function LevelBadge({ level }) {
-  const info = EVIDENCE_LEVEL[level] || EVIDENCE_LEVEL.C;
-  return (
-    <span title={info.hint} className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-black ${LEVEL_CLASS[level] || LEVEL_CLASS.C}`}>
-      {`근거 ${info.key} · ${info.label}`}
-    </span>
-  );
-}
-
 function ProtocolCard({ protocol, result, expanded, onToggle, onStart, menuTitle, highlight = false }) {
   const done = result?.doneToday || 0;
   const total = protocol.steps.length;
-  const ev = expanded ? evidenceOf(protocol) : [];
   return (
     <article data-testid={`protocol-${protocol.id}`} className={`rounded-xl border px-3 py-2.5 ${highlight ? 'border-cyan-500/40 bg-cyan-500/5' : 'border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-900/40'}`}>
       <button type="button" onClick={onToggle} aria-expanded={expanded} className="w-full text-left">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-sm font-black text-slate-900 dark:text-slate-100">{protocol.title}</span>
-          <LevelBadge level={protocol.level} />
         </div>
         <p className="mt-0.5 text-xs leading-snug text-slate-600 dark:text-slate-300">{protocol.summary}</p>
         <p className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -96,19 +80,6 @@ function ProtocolCard({ protocol, result, expanded, onToggle, onStart, menuTitle
             </ul>
           )}
 
-          <details className="rounded-lg bg-slate-500/5 px-2.5 py-1.5">
-            <summary className="cursor-pointer text-[11px] font-black text-slate-600 dark:text-slate-300">근거 {ev.length}건 보기</summary>
-            <ul className="mt-1.5 space-y-1.5">
-              {ev.map((e) => (
-                <li key={e.id} className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-                  <LevelBadge level={e.level} />
-                  <span className="ml-1 font-bold">{e.cite}</span>
-                  <span className="block text-slate-500 dark:text-slate-400">확인한 내용: {e.supports}</span>
-                  <span className="block text-slate-500 dark:text-slate-400">한계: {e.limits}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
         </div>
       )}
     </article>
@@ -190,7 +161,7 @@ export default function MeasureProtocolPanel({
               <ul className="mt-1.5 space-y-1.5">
                 {test.protocols.map(({ protocol, companions }) => (
                   <li key={protocol.id} className="rounded-lg bg-slate-500/5 px-2 py-1.5">
-                    <p className="text-[11px] font-black text-slate-800 dark:text-slate-100">{protocol.title} <LevelBadge level={protocol.level} /></p>
+                    <p className="text-[11px] font-black text-slate-800 dark:text-slate-100">{protocol.title}</p>
                     {companions.length > 0 && <p className="text-[11px] text-slate-500 dark:text-slate-400">함께 재기: {companions.join(' → ')}</p>}
                     <button type="button" onClick={() => { setView('tab'); setOpenId(protocol.id); }}
                       className="mt-1 text-[11px] font-black text-cyan-700 dark:text-cyan-300 underline">이 조합 열기</button>
@@ -209,7 +180,7 @@ export default function MeasureProtocolPanel({
       <div>
         <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">목적별 측정 조합</h2>
         <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-          테스트 하나로는 알 수 없는 것을 2~4개를 묶어 같은 날 재고 비교합니다. 근거 등급(A 교재·공식 / B 연구 / C 현장 설계)을 함께 표시합니다.
+          테스트 하나로는 알 수 없는 것을 2~4개를 묶어 같은 날 재고 비교합니다.
           {mine.length > 0 ? ` 문진 목적에 맞는 조합 ${mine.length}개가 강조됩니다.` : ''}
           {!member ? ' 회원을 선택하면 오늘 진행 상태와 분석이 표시됩니다.' : loading ? ' 기록 확인 중…' : ''}
         </p>
