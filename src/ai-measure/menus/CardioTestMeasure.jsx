@@ -165,10 +165,13 @@ function RpePanel({ phase, protocolId, elapsed, workEndSec, log, onAdd }) {
   );
 }
 
-export default function CardioTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, venue = null, onUpdate = null }) {
+export default function CardioTestMeasure({ onBack, member = null, onSave = null, onViewInReport = null, venue = null, onUpdate = null, initialMachineId = null, initialProtocolId = null, protocolStripFor = null }) {
   const supported = isHeartRateBleSupported();
-  const [machineId, setMachineId] = useState(venue === 'field' ? 'field' : 'rower');
-  const [protocolId, setProtocolId] = useState(venue === 'field' ? (protocolsForMachine('field')[0]?.id || 'field_cooper15') : 'rower_2k');
+  // [측정 조합 2026-12-07] 조합 패널에서 단계를 눌러 들어오면 그 장비·테스트가 미리 선택된 채 시작한다(장비와 테스트가 맞을 때만).
+  const startOk = !!(initialMachineId && CARDIO_MACHINES[initialMachineId] && getProtocol(initialProtocolId)?.machines.includes(initialMachineId)
+    && (venue === 'field' ? initialMachineId === 'field' : initialMachineId !== 'field'));
+  const [machineId, setMachineId] = useState(startOk ? initialMachineId : (venue === 'field' ? 'field' : 'rower'));
+  const [protocolId, setProtocolId] = useState(startOk ? initialProtocolId : (venue === 'field' ? (protocolsForMachine('field')[0]?.id || 'field_cooper15') : 'rower_2k'));
   const protocol = getProtocol(protocolId);
   const machineMeta = CARDIO_MACHINES[machineId];
 
@@ -616,6 +619,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
 
       {phase === 'setup' && (
         <div className="space-y-4">
+          {protocolStripFor && protocolStripFor(machineId)}
           {!venue && (<div className="grid grid-cols-2 gap-2" data-testid="cardio-venue-tabs">
             {[['indoor', '실내용', '로잉·바이크·스키·트레드밀'], ['field', '필드용', '트랙·평지 달리기/걷기']].map(([v, label, sub]) => (
               <button key={v} onClick={() => { if (cardioContext(machineId) !== v) pickMachine(v === 'field' ? 'field' : 'rower'); }} className={`rounded-xl border-2 py-3 text-center ${cardioContext(machineId) === v ? 'border-amber-500 bg-amber-500/20 text-amber-800 dark:text-amber-200' : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300'}`} data-testid={`cardio-venue-${v}`}>
@@ -763,7 +767,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
                 </>
               ) : (
                 <>
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300">{protocol?.label}</p>
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300" data-testid="cardio-run-title">{`${machineMeta.label} · ${protocol?.label || ''}`}</p>
                   <p className="font-mono text-5xl font-black text-slate-900 dark:text-slate-100">
                     {protocol?.target?.durationSec ? formatClock(Math.max(0, protocol.target.durationSec - elapsed)) : formatClock(elapsed)}
                   </p>

@@ -577,6 +577,13 @@ export default function AiMeasureHub() {
     const menu = MEASURE_MENUS.find((m) => m.id === step.tab && m.status === 'ready');
     if (menu) openMenu(menu, { protocolId: protocol.id, step });
   };
+  // 측정 탭 안에서 조합 단계를 눌렀을 때: 같은 탭이면 그 단계로 다시 시작, 다른 탭이면 그 탭을 연다.
+  const startProtocolStepInTab = (protocol, step) => {
+    const m = MEASURE_MENUS.find((x) => x.id === step.tab && x.status === 'ready');
+    if (!m) return;
+    if (active && m.id === active.id) setProtocolStart({ protocolId: protocol.id, step });
+    else openMenu(m, { protocolId: protocol.id, step });
+  };
   const protocolGoals = realMember ? normalizeIntake(realMember.intake).goal : [];
 
   // 측정 메뉴 → 허브(메뉴 목록)로 복귀. '← 뒤로' 버튼과 폰 뒤로가기 공통 경로.
@@ -617,9 +624,9 @@ export default function AiMeasureHub() {
             조합 측정 중 · {protocolStart.step.label}{protocolStart.step.tip ? ` — ${protocolStart.step.tip}` : ''}
           </p>
         )}
-        {realMember && (
+        {realMember && active.id !== 'cardio' && active.id !== 'cardio_field' && (
           <MeasureProtocolPanel mode="tab" tabId={active.id} member={realMember} entries={protocolEntries} loading={protocolEntriesLoading}
-            menus={MEASURE_MENUS} onStart={(protocol, step) => { const m = MEASURE_MENUS.find((x) => x.id === step.tab && x.status === 'ready'); if (m) { if (m.id === active.id) setProtocolStart({ protocolId: protocol.id, step }); else openMenu(m, { protocolId: protocol.id, step }); } }} />
+            menus={MEASURE_MENUS} onStart={startProtocolStepInTab} />
         )}
         <Suspense fallback={<div className="text-center text-slate-500 dark:text-slate-400 py-10 text-sm">모듈 로딩 중…</div>}>
           <Comp
@@ -637,6 +644,14 @@ export default function AiMeasureHub() {
             // 수평(horizontal) 엔진 4종(SBJ+한발멀리뛰기 3방향)으로 제한한다
             // (JumpAnalysisHub.jsx allowedSubTypes 참고) — 'jump' 탭은 이 prop
             // 자체를 안 받아 기존 9종 전체 선택 그대로.
+            {...((active.id === 'cardio' || active.id === 'cardio_field') && protocolStart?.step?.type === 'cardio_test'
+              ? { initialMachineId: String(protocolStart.step.keys?.[0] || '').split(':')[0], initialProtocolId: String(protocolStart.step.keys?.[0] || '').split(':')[1] } : {})}
+            {...((active.id === 'cardio' || active.id === 'cardio_field') && realMember ? {
+              protocolStripFor: (machineId) => (
+                <MeasureProtocolPanel mode="tab" tabId={active.id} machineId={machineId} member={realMember} entries={protocolEntries}
+                  loading={protocolEntriesLoading} menus={MEASURE_MENUS} onStart={startProtocolStepInTab} />
+              ),
+            } : {})}
             {...(active.id === 'cardio' ? { venue: 'indoor' } : active.id === 'cardio_field' ? { venue: 'field' } : {})}
             {...((active.id === 'jump' || active.id === 'broadjump') && protocolStart?.step?.open ? { initialSubType: protocolStart.step.open.jumpSubType, initialLeg: protocolStart.step.open.leg || null } : {})}
             {...(active.id === 'broadjump' ? { allowedSubTypes: BROAD_JUMP_SUBTYPES } : active.id === 'jump' ? { allowedSubTypes: VERTICAL_JUMP_SUBTYPES } : {})}
