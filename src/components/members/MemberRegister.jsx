@@ -438,7 +438,7 @@ export default function MemberRegister({ trainers=[], onSuccess, onCancel }) {
           {/* ─ STEP 1.5: 맞춤 측정 문진 (선택) ─────────── */}
           {step==='intake'&&(
             <div className="space-y-4" data-testid="register-intake-step">
-              <p className="text-xs text-slate-500 leading-relaxed">맞춤 테스트 추천과 안전 확인에 쓰입니다. 모르면 <b>건너뛰기</b>를 눌러도 되고, 나중에 회원상세에서 입력할 수 있습니다.</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">맞춤 테스트 추천과 안전 확인에 쓰입니다. 모르면 <b>건너뛰기</b>를 눌러도 되고, 나중에 회원상세에서 입력할 수 있습니다.</p>
               <MemberIntakeForm value={intake} onChange={setIntake} gender={form.gender} birthDate={form.birthDate} />
               {error&&<p className="text-red-700 dark:text-red-400 text-xs bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>}
               <div className="flex gap-3">
