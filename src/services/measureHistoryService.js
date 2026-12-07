@@ -213,14 +213,32 @@ export function describeEntry(entry, limit = 4) {
   return { metrics, confidence: confidence.pct != null ? confidence : deriveCoverage(entry.payload, entry.type, all) };
 }
 
-/** 회원 한 명의 모든 측정 기록을 읽어 합친 목록을 돌려준다. */
-export async function loadMeasureEntries(mid) {
-  if (!mid) return [];
+/**
+ * 회원 한 명의 측정 기록을 읽어 합친 목록과, 어느 컬렉션을 몇 건 읽었는지·어디서 읽기 실패했는지를 함께 돌려준다.
+ * (ensure* 는 읽기 실패를 빈 목록으로 삼키므로, 화면이 "기록 없음"과 "읽기 실패"를 구분하려면 이 정보가 필요하다.)
+ */
+export async function loadMeasureEntriesDetailed(mid) {
+  const empty = { entries: [], counts: { sessions: 0, gait: 0, posture: 0, rom: 0 }, errors: {} };
+  if (!mid) return empty;
   const [sessions, gait, posture, rom] = await Promise.all([
     aiStore.ensureSessions(mid),
     aiStore.ensureGaitReports(mid),
     aiStore.ensurePostureReports(mid),
     aiStore.ensureRomReports(mid),
   ]);
-  return mergeMeasureEntries({ sessions, gait, posture, rom });
+  const raw = aiStore._loadErrors || {};
+  const errors = {};
+  [['ai', '세션'], ['gait', '보행·점프·스프린트'], ['posture', '자세'], ['rom', 'ROM']].forEach(([key, label]) => {
+    if (raw[key]) errors[key] = { label, code: raw[key] };
+  });
+  return {
+    entries: mergeMeasureEntries({ sessions, gait, posture, rom }),
+    counts: { sessions: (sessions || []).length, gait: (gait || []).length, posture: (posture || []).length, rom: (rom || []).length },
+    errors,
+  };
+}
+
+/** 회원 한 명의 모든 측정 기록을 읽어 합친 목록을 돌려준다. */
+export async function loadMeasureEntries(mid) {
+  return (await loadMeasureEntriesDetailed(mid)).entries;
 }

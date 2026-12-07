@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-07 · Claude Code · 측정 추천 세부 권장 + 회원 측정이력 진단·보강 (브랜치 claude/recommend-detail-history-20261207)
+- 배경: 문진(intake)·추천 엔진 v2·안전 해제는 #152, 문진 체크박스 UI는 #153 으로 이미 병합됨.
+- 추천: `core/recommendationDetail.js` 신설 — 상위 3개 추천마다 문진에 맞춘 "세부 권장"(세부 종목·관절·촬영 면, 최대 3줄)을 `candidate.details` 로 붙이고 `MemberTestRecommendationPanel.jsx` 에 표시. 점수는 문진 근거가 여러 개여도 과대 가산되지 않게 체감 적용(추가분 최대 +8), 동점이면 기록이 없거나 오래된 측정을 먼저.
+- 측정이력(회원관리): 원인은 재현·확인 못 함(앱을 Firebase 없이 못 돌림, 비정상 데이터 퍼징은 통과). 대신 진단·복구 보강 — `aiStore._loadErrors`(컬렉션별 읽기 실패 기록), `loadMeasureEntriesDetailed`(건수·오류), `MemberMeasureHistory.jsx` 에 불러온 기록 건수 줄·일부 실패 안내·"다시 불러오기"·1회 자동 재시도·카드별 오류 격리.
+- 검증: `npx vitest run` 392파일 4377 통과(기준선 390/4354 대비 신규 2파일), `npm run build` 성공, 변경 파일 eslint 오류 없음. 실기기는 확인 못 함.
+- 남은 일: 측정이력이 여전히 비면 화면의 "불러온 기록 · 세션/보행·점프/자세/ROM" 건수와 빨간 안내를 확인해 알려주세요(배포 후 PC는 Ctrl+F5).
+
 ### 2026-12-04 · Claude Code · 자세·체형 측정 저장 팝업/저장 상태 보강 (브랜치 fix/posture-save-1204)
 - 증상: 측정 후 '저장하시겠습니까?' 창이 안 뜨고 리포트에 저장 안 됨(화면엔 '리포트 저장' 버튼만 보임).
 - 확인: jsdom 재현(PostureMeasure 단독 + 허브 안)에서는 리포트 생성 즉시 onSave 호출 → 팝업 표시 → '저장' 시 세션 저장까지 정상. 실제 기기 원인은 재현 못 함(확인 못 함).

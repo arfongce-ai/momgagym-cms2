@@ -1867,6 +1867,8 @@ export const aiStore = {
   // ── 지연 로딩 추적: 이미 읽은 회원은 다시 읽지 않는다(세션 내) ──
   _aiLoaded: new Set(),
   _aiLoadError: '',
+  // 측정이력 화면이 "기록 없음"과 "읽기 실패"를 구분하도록 컬렉션별 마지막 읽기 오류를 기록한다(성공하면 비움).
+  _loadErrors: { ai: '', gait: '', posture: '', rom: '' },
   _gaitLoaded: new Set(),
   _postureLoaded: new Set(),
   _romLoaded: new Set(),
@@ -1880,10 +1882,12 @@ export const aiStore = {
       cache.ai[mid] = snap.docs.map(d => { const { __mid, ...rest } = d.data(); return rest; });
       aiStore._aiLoaded.add(mid);
       aiStore._aiLoadError = '';
+      aiStore._loadErrors.ai = '';
     } catch (e) {
       console.warn('[aiStore.ensureSessions] 로딩 실패:', e?.code || e?.message);
       // 측정이력 화면이 "이력 없음"과 "읽기 실패"를 구분해 안내할 수 있게 기록한다.
       aiStore._aiLoadError = e?.code || e?.message || 'unknown';
+      aiStore._loadErrors.ai = aiStore._aiLoadError;
       cache.ai[mid] = cache.ai[mid] || [];
     }
     return cache.ai[mid];
@@ -1894,8 +1898,10 @@ export const aiStore = {
       const snap = await countedGetDocs(`gait_reports(mid:${mid})`, query(collection(db, 'gait_reports'), where('__mid', '==', mid)));
       cache.gaitReports[mid] = snap.docs.map(d => { const { __mid, ...rest } = d.data(); return rest; });
       aiStore._gaitLoaded.add(mid);
+      aiStore._loadErrors.gait = '';
     } catch (e) {
       console.warn('[aiStore.ensureGaitReports] 로딩 실패:', e?.code || e?.message);
+      aiStore._loadErrors.gait = e?.code || e?.message || 'unknown';
       cache.gaitReports[mid] = cache.gaitReports[mid] || [];
     }
     return cache.gaitReports[mid];
@@ -1906,8 +1912,10 @@ export const aiStore = {
       const snap = await countedGetDocs(`rom_reports(mid:${mid})`, query(collection(db, 'rom_reports'), where('__mid', '==', mid)));
       cache.romReports[mid] = snap.docs.map(d => { const { __mid, ...rest } = d.data(); return rest; });
       aiStore._romLoaded.add(mid);
+      aiStore._loadErrors.rom = '';
     } catch (e) {
       console.warn('[aiStore.ensureRomReports] 로딩 실패:', e?.code || e?.message);
+      aiStore._loadErrors.rom = e?.code || e?.message || 'unknown';
       cache.romReports[mid] = cache.romReports[mid] || [];
     }
     return cache.romReports[mid];
@@ -2089,8 +2097,10 @@ export const aiStore = {
       const snap = await countedGetDocs(`posture_reports(mid:${mid})`, query(collection(db, 'posture_reports'), where('__mid', '==', mid)));
       cache.postureReports[mid] = snap.docs.map(d => { const { __mid, ...rest } = d.data(); return rest; });
       aiStore._postureLoaded.add(mid);
+      aiStore._loadErrors.posture = '';
     } catch (e) {
       console.warn('[aiStore.ensurePostureReports] 로딩 실패:', e?.code || e?.message);
+      aiStore._loadErrors.posture = e?.code || e?.message || 'unknown';
       cache.postureReports[mid] = cache.postureReports[mid] || [];
     }
     return cache.postureReports[mid];

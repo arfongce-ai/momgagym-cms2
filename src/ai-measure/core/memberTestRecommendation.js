@@ -1,6 +1,7 @@
 import { buildProblemFocus } from './crossMeasureContext';
 import { BROAD_JUMP_SUBTYPES } from './jumpTypes';
 import { activeOverrides } from './safetyOverride';
+import { buildTestDetails } from './recommendationDetail';
 import { ageFromBirthDate, buildIntakeSafety, normalizeIntake } from './memberIntake';
 
 // [2026-12-07] v2: 문진(member.intake) 반영 + 추천 대상 9→14개(제자리멀리뛰기·심폐 실내/필드·시니어·PAPS 추가).
@@ -220,14 +221,19 @@ function applyIntakeScoring(candidates, intake) {
   const best = new Map(); // id -> { pts, reasons[] }
   [...goalPlans(intake), ...causePlans(intake), ...sportPlans(intake), ...painAreaPlans(intake)].forEach(([id, pts, why]) => {
     if (!candidates[id]) return;
-    const cur = best.get(id) || { pts: 0, reasons: [] };
-    if (pts > cur.pts) cur.pts = pts;
-    if (!cur.reasons.includes(why)) cur.reasons.push(why);
+    const cur = best.get(id) || { pts: 0, extra: 0, reasons: [] };
+    if (!cur.reasons.includes(why)) {
+      if (pts > cur.pts) { cur.extra += cur.pts; cur.pts = pts; cur.reasons.unshift(why); }
+      else { cur.extra += pts; cur.reasons.push(why); }
+    }
     best.set(id, cur);
   });
-  best.forEach(({ pts, reasons }, id) => {
-    addReason(candidates[id], pts, reasons[0]);
+  best.forEach(({ pts, extra, reasons }, id) => {
+    // 가장 큰 규칙은 그대로, 나머지 규칙은 합의 25%(최대 +8)만 더한다 — 여러 근거가 겹치는 테스트가
+    // 한 가지 근거만 있는 테스트보다 조금 더 앞서도록 순위를 세분화하되 과대 가산은 막는다.
+    addReason(candidates[id], pts + Math.min(8, Math.round(extra * 0.25)), reasons[0]);
     if (reasons[1]) addReason(candidates[id], 0, reasons[1]);
+    if (reasons[2]) addReason(candidates[id], 0, reasons[2]);
   });
 }
 
@@ -373,6 +379,11 @@ export function buildMemberTestRecommendations({
     candidate.safetyReasons.unshift(`트레이너 해제(${entry.by}): ${entry.reason}`);
   });
 
+  // 테스트 안에서 무엇부터 볼지(세부 종목·관절·촬영 면) — 문진·통증·안전 판정을 읽어 만든 안내.
+  Object.values(candidates).forEach((candidate) => {
+    candidate.details = buildTestDetails(candidate.id, { intake, age, safety: candidate.safety });
+  });
+
   Object.values(candidates).forEach((candidate) => {
     candidate.score = Math.max(0, Math.min(100, Math.round(candidate.score)));
     if (!candidate.reasons.length) candidate.reasons.push('기본 측정 주기와 회원 정보를 기준으로 계산했습니다.');
@@ -380,7 +391,9 @@ export function buildMemberTestRecommendations({
 
   const ranked = Object.values(candidates).sort((a, b) => {
     const safetyRank = { allowed: 0, review: 1, blocked: 2 };
-    return safetyRank[a.safety] - safetyRank[b.safety] || b.score - a.score || a.title.localeCompare(b.title, 'ko');
+    const measuredAt = (item) => (item.lastMeasuredAt ? new Date(item.lastMeasuredAt).getTime() : 0);
+    // 점수가 같으면 기록이 없거나 더 오래전에 측정한 테스트를 앞에 둔다(같은 점수끼리 늘 가나다순이던 것 보완).
+    return safetyRank[a.safety] - safetyRank[b.safety] || b.score - a.score || measuredAt(a) - measuredAt(b) || a.title.localeCompare(b.title, 'ko');
   });
 
   return {
