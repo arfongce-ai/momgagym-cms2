@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-08 · Claude Code · 보행·스프린트 교재 기반 직접 평가 카드 (브랜치 feat/gait-eval-1208)
+- 요청: 올린 교재(3장 관찰보행분석, 5.1~5.3)가 실제 측정 평가에 반영되길 원함. "확인해 보세요" 식 제안보다 직접 평가.
+- 추가(기존 리포트에 얹음, 새 저장 없음): `core/gaitTextbookEval.js`(순수 `buildTextbookEvaluation(m, orientation)` — 골반 낙하→반대쪽 외전근, 체간 기울기, 보폭 좌우, 무릎 대칭→굴곡제한 쪽, 발목 ROM 좌우→족관절 제한 쪽, 정면 무릎 외반/내반→발 회내/회외 확인), `menus/GaitTextbookEvalCard.jsx`(원인 후보·영향·확인 방법·출처·근육 도감), `GaitReportDashboard.jsx`·`SprintReportDashboard.jsx`에 `GaitPhaseGuideCard` 앞에 연결. 판정 수준은 앱에 이미 있는 임계값(`GAIT_TUNING`, `GAIT_RANGES`)만 사용, 새 수치 규준 없음.
+- 한계: 현재 측정값은 세션 요약이라 단계별(초기접지·입각중기 등) 각도는 없음 → 낮은 발꿈치·발바닥 닿기·단계별 저굴/배굴은 평가 불가("평가하지 못한 항목"으로 카드에 명시). 고관절 ROM 좌우는 3점 각도에 체간이 섞여 제외. 단계별 각도 수집은 실제 카메라 검증이 필요해 다음 단계.
+- 테스트: `gait_textbook_eval_1208.test.js` 8건.
+
 ### 2026-12-07 20:47 · Claude Code · 문진 작업 패턴에 운동선수 항목 추가 (브랜치 claude/intake-athlete-option-20261207)
 - 요청: 문진 2번 "하루 중 가장 오래 취하는 자세·작업 패턴"에 운동선수에게 해당하는 보기가 없음.
 - 수정: `core/memberIntake.js` `WORK_PATTERN_OPTIONS`에 `athlete_training`("운동선수·체육 입시생 (종목 훈련·경기를 하루 수 시간 반복)") 추가. 저장은 기존 배열 그대로(새 필드 없음), "해당 없음"과는 기존처럼 같이 선택되지 않음. 추천 규칙은 추가하지 않음(근거 없는 규칙 금지 — 종목·움직임 문항이 이미 선수 추천을 결정). 화면은 옵션 목록으로 그려지므로 `MemberIntakeForm.jsx` 변경 없음.

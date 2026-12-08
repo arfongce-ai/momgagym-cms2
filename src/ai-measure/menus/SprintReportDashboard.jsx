@@ -15,6 +15,7 @@ import VideoCompareUpload from '../../components/report/VideoCompareUpload.jsx';
 import { resolveGaitMode, GAIT_MODE_LABEL } from '../core/gaitMode';
 import RunMechanicsCard from './RunMechanicsCard.jsx';
 import GaitPhaseGuideCard from './GaitPhaseGuideCard.jsx';
+import GaitTextbookEvalCard from './GaitTextbookEvalCard.jsx';
 import ClinicalFlagCard, { buildClinicalFlags } from './ClinicalFlagCard.jsx';
 // [측정 결과시트 공용화 2026-11-15] 점수 막대·먼저 볼 것·항목별 눈금(extractKeyMetrics 단일 소스)
 import QuickResultSheet from '../../components/report/QuickResultSheet.jsx';
@@ -137,6 +138,7 @@ function SprintReportDashboardInner({ report, previousReport, onComment, onClose
           <ProblemFocusPanel focus={problemFocus} context={report?.cross_measure_context} />
 <PatternInsightPanel measure="sprint" report={report} />
           {clinicalFlags.map((f) => <ClinicalFlagCard key={f.key} flag={f} />)}
+          <GaitTextbookEvalCard report={report} />
           <GaitPhaseGuideCard />
           {/* gait_reports 컬렉션을 gait/jump와 공유하므로 updateGaitReport를 그대로 쓴다. */}
           <MomiAutoNote kind={kind} report={report} member={resolvedMember}
