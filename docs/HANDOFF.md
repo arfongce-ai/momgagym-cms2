@@ -45,6 +45,16 @@
 
 ## 작업 로그
 
+### 2026-12-08 · Claude Code · 보행↔자세·ROM 연계 + 트레이너 항목별 확인 + 휘틀 표 5-1·표 1 (브랜치 feat/gait-link-review-1208)
+- 요청: "번거로운 보정 대신 AI분석의 각 측정이 연계·보완되어 작동", "실측 영상 검증을 AI분석 안에서 진행", 휘틀 표 5-1(p.128)·표 1 사진 업로드.
+- 연계(`core/gaitLinkContext.js` 신규, 순수 함수): 교재 평가 항목에 같은 회원의 최신 자세·ROM 결과를 붙인다. 새 판정 기준 없음 — ROM `diagnosis.flags`(`left/right_restricted`)와 자세 골반 높이차(기존 15mm, romPostureIntegration.js:132)만 사용. 단위가 다른 값은 크기 비교 없이 "있음·어느 쪽"만 비교. 1년 넘은 측정·무효/측정부족 ROM은 제외.
+  - 골반 처짐(후면) ↔ 자세 골반 높이차: 일치/쪽 다름/동작 중에만/신뢰도 낮음. 발목 움직임 폭 ↔ ROM 발목 발등굽힘. 체간 ↔ ROM 발목·고관절 폄. 보폭 ↔ ROM 고관절 굽힘(짧은 쪽)·발목(반대쪽).
+- 트레이너 확인: `GaitTextbookEvalCard.jsx` 항목마다 "영상과 일치/다름/모르겠음" → `gait_reports.textbookReview{항목키:{v,at}}`(updateGaitReport, 분석 갱신 시각은 바꾸지 않음 — demoData.js touchesAnalysis 예외). 이 회원 누적 건수 표시. 저장 필드는 이것 하나만 추가.
+- 휘틀 표 5-1(p.128) 7개 비정상 보행의 원인·입증 근거와 표 1(성별·연령별 정상 범위, 쪽 번호 사진에 안 보임)을 `gaitTextbookRef.js`에 `GAIT_WHITTLE_T51*`, `GAIT_WHITTLE_T1_*`, `whittleNormRow(sex, age)`로 추가, 가이드 카드에 표시. 골반·보폭 평가 원인에 표 5-1 한 줄 추가(근전도 입증은 못 한다고 명시). 표 5-1 인쇄 오류 의심 2곳("모멘터", 트렌델렌부르그 근전도 줄의 "모음근")은 그대로 옮기고 표시. 여자 분속수 열은 사진이 흐려 주기시간과 대조(분속수 ≈ 120 ÷ 주기시간, 테스트로 검증).
+- 기존 테스트 1건 수정: gait_textbook_eval_1208.test.js 카드 연결 문자열(memberId prop 추가).
+- 테스트: 407파일 4638건 통과(신규 gait_link_review_1208 22건, gait_whittle_t51_t1_1208 11건). `npx vite build` 성공.
+- 확인 못 함: 실제 화면·카메라·실측 영상 검증. 연계 문장이 실제 회원 데이터에서 의도대로 뜨는지는 실측 필요. 누적 건수는 회원별이며 전체 회원 일치율 집계는 아직 없음.
+
 ### 2026-12-08 · Claude Code · 교재 5.5 골반(p.168~173) + 5.6 체간(p.173~179) 반영 (브랜치 feat/gait-pelvis-trunk-1208)
 - 요청: 사진 12장(p.168~179) 업로드. 5.5 골반의 나머지 6가지와 5.6 체간 5가지 전부 포함.
 - 추가(기존에 얹음): `core/gaitTextbookRef.js` `GAIT_OBSP_*`(5.5 정의 7개, 5.5.1~5.5.9 원인·영향, 주목/임상 힌트), `GAIT_OBST_*`(5.6 정의, 5.6.1~5.6.5, 푸셔 증후군 주목·임상 힌트), `GaitPhaseGuideCard.jsx` `gait-obs-pelvis`·`gait-obs-trunk` 섹션.
@@ -1199,3 +1209,11 @@
 ## 2026-12-08 관찰을 통한 보행분석 5.1~5.2 족관절·발가락 (p.130~147) 반영
 - `gaitTextbookRef.js` `GAIT_OBSA_*` 추가(12가지 정의, 과도한 저굴 단계별 영향·원인, 과도한 배굴·회외·회내·발꿈치·발가락 끌기·반대측 발돋움·발가락 3가지·5.3 슬관절 정의와 굴곡제한 시작, 임상 힌트·주목, 도감 버튼). 카드 `gait-obs-ankle` 섹션, 테스트 `gait_obs_ankle_1208.test.js`.
 - 미반영: p.148 이후(5.3.1 굴곡제한 나머지~슬관절 7가지), 그림 도해, 인용 문헌 목록.
+
+## 2026-12-08 Perry 그림·3장·7장 재확인·8장(팔) 접목 — 새 화면 없이 기존 평가 안에서
+- 되돌림: 수동 "영상과 일치/다름/모르겠음" 버튼, `textbookReview` 저장 필드 제거. `GaitTextbookEvalCard.jsx`는 항목당 한 줄 신뢰 표시(`trustByItem`)만 둔다.
+- 기존 평가 항목 문구에 책 값 접목(기준 레벨은 앱 기존 임계 그대로): `gaitTextbookEval.js` 골반(Perry 3장 p.42, 7장 p.126~127·129), 체간(6장 p.104~105, 7장 p.124·126·129), 발목(4장 p.75~77), 무릎 대칭(5장 p.86), 보폭(p.63·109), 발끝 벌림(3장 p.28).
+- 7장 재확인(12/4 업로드 p.123~130 5장 확대 재독): `GAIT_PERRY_TRUNK_*` 정정(한 활보 2주기, 좌우 4.5cm, 진행 속도, 배바깥빗근 정점 75~90% GC, 볼기근 시기 등) + `GAIT_PERRY_TRUNK_FLAGS`(p.126 4° vs p.129 5° 불일치). 기존 가이드 카드 `gait-perry-trunk`에 자동 반영.
+- 8장(팔) p.133~137: `GAIT_PERRY_ARM_*`·`GAIT_PERRYFIG.arm`(그림 8-1~8-3, 눈대중 표시). **적용**: `runMechanics.js buildRunningFeedback`(걷기 mode==='walk'에서 팔꿈치 "너무 펴졌다·90°로 접어라" 안내 제거, 팔 작음은 caution→info + 책 값 32°/39°), `RunMechanicsCard.jsx` 걷기 표시 문구. 달리기 동작은 그대로.
+- `GAIT_PERRYFIG*`(그림 데이터)는 화면에 쓰지 않는 원본 기록이다. `gaitMode.js`에 수직 진폭 하한(2.5%) vs Perry 90m/min 2.7cm(약 2.0%) 메모만 추가, 걷기 양호 하한 2.5→2.0% 변경(대표님 결정, `gaitMode.js`·`scripts/measure-topics/core.mjs`·테스트 동기).
+- 테스트 `gait_perry_applied_1208`·`gait_perry_arm_1208`. 전체 409파일 4657개 통과, vite build 성공. 푸시 안 함.

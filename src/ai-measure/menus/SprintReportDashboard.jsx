@@ -138,7 +138,7 @@ function SprintReportDashboardInner({ report, previousReport, onComment, onClose
           <ProblemFocusPanel focus={problemFocus} context={report?.cross_measure_context} />
 <PatternInsightPanel measure="sprint" report={report} />
           {clinicalFlags.map((f) => <ClinicalFlagCard key={f.key} flag={f} />)}
-          <GaitTextbookEvalCard report={report} />
+          <GaitTextbookEvalCard report={report} memberId={resolvedMember?.id} />
           <GaitPhaseGuideCard />
           {/* gait_reports 컬렉션을 gait/jump와 공유하므로 updateGaitReport를 그대로 쓴다. */}
           <MomiAutoNote kind={kind} report={report} member={resolvedMember}
