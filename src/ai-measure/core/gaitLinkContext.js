@@ -149,34 +149,21 @@ export const LINK_KIND_LABEL = {
   caution: '참고',
 };
 
-// ── 트레이너 항목별 확인 ──────────────────────────────
-export const REVIEW_CHOICES = [
-  { v: 'agree', label: '영상과 일치' },
-  { v: 'disagree', label: '영상과 다름' },
-  { v: 'unsure', label: '모르겠음' },
-];
-const VALID_V = new Set(REVIEW_CHOICES.map((c) => c.v));
-
-// 기존 textbookReview 위에 한 항목을 덮어쓴 새 객체를 돌려준다(같은 값을 다시 누르면 취소).
-export function nextTextbookReview(prev, itemKey, v, at = new Date().toISOString()) {
-  const base = prev && typeof prev === 'object' ? { ...prev } : {};
-  if (!itemKey || !VALID_V.has(v)) return base;
-  if (base[itemKey]?.v === v) { delete base[itemKey]; return base; }
-  base[itemKey] = { v, at };
-  return base;
-}
-
-// 여러 리포트의 확인값을 항목별로 센다(이 회원 누적 — 항목이 영상과 얼마나 맞았는지).
-export function summarizeTextbookReviews(reports = []) {
+// 항목마다 한 줄로 보여 줄 "다른 측정과의 관계". 여러 개면 확인이 필요한 쪽(어긋남)을 앞세운다.
+const TRUST_ORDER = ['mismatch', 'caution', 'dynamic_only', 'both', 'rom_support'];
+const TRUST_TEXT = {
+  mismatch: '자세·ROM과 쪽이 달라 재확인',
+  caution: '자세 신뢰도 낮아 참고만',
+  dynamic_only: '자세·ROM에는 없고 동작 중에만 나타남',
+  both: '자세·ROM과 일치',
+  rom_support: 'ROM이 뒷받침',
+};
+export function trustByItem(links = []) {
   const out = {};
-  (Array.isArray(reports) ? reports : []).forEach((r) => {
-    const rv = r?.textbookReview;
-    if (!rv || typeof rv !== 'object') return;
-    Object.entries(rv).forEach(([k, e]) => {
-      if (!e || !VALID_V.has(e.v)) return;
-      const o = (out[k] = out[k] || { agree: 0, disagree: 0, unsure: 0 });
-      o[e.v] += 1;
-    });
+  const grouped = groupLinksByItem(links);
+  Object.entries(grouped).forEach(([k, arr]) => {
+    const kind = TRUST_ORDER.find((t) => arr.some((l) => l.kind === t));
+    if (kind) out[k] = { kind, text: TRUST_TEXT[kind] };
   });
   return out;
 }

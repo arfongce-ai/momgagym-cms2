@@ -1209,3 +1209,11 @@
 ## 2026-12-08 관찰을 통한 보행분석 5.1~5.2 족관절·발가락 (p.130~147) 반영
 - `gaitTextbookRef.js` `GAIT_OBSA_*` 추가(12가지 정의, 과도한 저굴 단계별 영향·원인, 과도한 배굴·회외·회내·발꿈치·발가락 끌기·반대측 발돋움·발가락 3가지·5.3 슬관절 정의와 굴곡제한 시작, 임상 힌트·주목, 도감 버튼). 카드 `gait-obs-ankle` 섹션, 테스트 `gait_obs_ankle_1208.test.js`.
 - 미반영: p.148 이후(5.3.1 굴곡제한 나머지~슬관절 7가지), 그림 도해, 인용 문헌 목록.
+
+## 2026-12-08 Perry 그림·3장·7장 재확인·8장(팔) 접목 — 새 화면 없이 기존 평가 안에서
+- 되돌림: 수동 "영상과 일치/다름/모르겠음" 버튼, `textbookReview` 저장 필드 제거. `GaitTextbookEvalCard.jsx`는 항목당 한 줄 신뢰 표시(`trustByItem`)만 둔다.
+- 기존 평가 항목 문구에 책 값 접목(기준 레벨은 앱 기존 임계 그대로): `gaitTextbookEval.js` 골반(Perry 3장 p.42, 7장 p.126~127·129), 체간(6장 p.104~105, 7장 p.124·126·129), 발목(4장 p.75~77), 무릎 대칭(5장 p.86), 보폭(p.63·109), 발끝 벌림(3장 p.28).
+- 7장 재확인(12/4 업로드 p.123~130 5장 확대 재독): `GAIT_PERRY_TRUNK_*` 정정(한 활보 2주기, 좌우 4.5cm, 진행 속도, 배바깥빗근 정점 75~90% GC, 볼기근 시기 등) + `GAIT_PERRY_TRUNK_FLAGS`(p.126 4° vs p.129 5° 불일치). 기존 가이드 카드 `gait-perry-trunk`에 자동 반영.
+- 8장(팔) p.133~137: `GAIT_PERRY_ARM_*`·`GAIT_PERRYFIG.arm`(그림 8-1~8-3, 눈대중 표시). **적용**: `runMechanics.js buildRunningFeedback`(걷기 mode==='walk'에서 팔꿈치 "너무 펴졌다·90°로 접어라" 안내 제거, 팔 작음은 caution→info + 책 값 32°/39°), `RunMechanicsCard.jsx` 걷기 표시 문구. 달리기 동작은 그대로.
+- `GAIT_PERRYFIG*`(그림 데이터)는 화면에 쓰지 않는 원본 기록이다. `gaitMode.js`에 수직 진폭 하한(2.5%) vs Perry 90m/min 2.7cm(약 2.0%) 메모만 추가, 기준값은 미변경(트레이너 판단 필요).
+- 테스트 `gait_perry_applied_1208`·`gait_perry_arm_1208`. 전체 409파일 4657개 통과, vite build 성공. 푸시 안 함.

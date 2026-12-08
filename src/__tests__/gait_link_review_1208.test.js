@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { buildTextbookEvaluation } from '../ai-measure/core/gaitTextbookEval';
 import {
-  buildGaitLinks, groupLinksByItem, nextTextbookReview, summarizeTextbookReviews, REVIEW_CHOICES,
+  buildGaitLinks, groupLinksByItem, trustByItem,
 } from '../ai-measure/core/gaitLinkContext';
 
 const NOW = Date.parse('2026-12-08T09:00:00Z');
@@ -108,49 +108,38 @@ describe('체간·보폭: ROM이 원인 후보를 뒷받침', () => {
   });
 });
 
-describe('트레이너 항목별 확인', () => {
-  it('선택·덮어쓰기·같은 값 재선택 시 취소', () => {
-    const a = nextTextbookReview({}, 'tb_pelvic', 'agree', 'T1');
-    expect(a).toEqual({ tb_pelvic: { v: 'agree', at: 'T1' } });
-    const b = nextTextbookReview(a, 'tb_pelvic', 'disagree', 'T2');
-    expect(b.tb_pelvic).toEqual({ v: 'disagree', at: 'T2' });
-    expect(nextTextbookReview(b, 'tb_pelvic', 'disagree')).toEqual({});
-    expect(a).toEqual({ tb_pelvic: { v: 'agree', at: 'T1' } }); // 원본 불변
-  });
-  it('잘못된 값은 무시', () => {
-    expect(nextTextbookReview({ x: { v: 'agree', at: 't' } }, 'x', 'bogus')).toEqual({ x: { v: 'agree', at: 't' } });
-    expect(nextTextbookReview(null, '', 'agree')).toEqual({});
-    expect(REVIEW_CHOICES.map((c) => c.v)).toEqual(['agree', 'disagree', 'unsure']);
-  });
-  it('여러 리포트 확인값을 항목별로 센다', () => {
-    const t = summarizeTextbookReviews([
-      { textbookReview: { tb_pelvic: { v: 'agree' }, tb_trunk: { v: 'unsure' } } },
-      { textbookReview: { tb_pelvic: { v: 'disagree' } } },
-      { textbookReview: { tb_pelvic: { v: 'agree' }, bad: { v: 'nope' } } },
-      {}, null,
+describe('항목당 한 줄 표시(trustByItem)', () => {
+  it('어긋남이 있으면 일치보다 앞세운다', () => {
+    const t = trustByItem([
+      { itemKey: 'tb_stride', kind: 'rom_support' },
+      { itemKey: 'tb_stride', kind: 'mismatch' },
+      { itemKey: 'tb_pelvic', kind: 'both' },
     ]);
-    expect(t.tb_pelvic).toEqual({ agree: 2, disagree: 1, unsure: 0 });
-    expect(t.tb_trunk).toEqual({ agree: 0, disagree: 0, unsure: 1 });
-    expect(t.bad).toBeUndefined();
+    expect(t.tb_stride.kind).toBe('mismatch');
+    expect(t.tb_pelvic.kind).toBe('both');
+    expect(t.tb_pelvic.text).toContain('일치');
+  });
+  it('연계가 없으면 비어 있다', () => {
+    expect(trustByItem([])).toEqual({});
   });
 });
 
-describe('화면·저장 연결(소스 확인)', () => {
+describe('화면 연결(소스 확인)', () => {
   const card = fs.readFileSync('src/ai-measure/menus/GaitTextbookEvalCard.jsx', 'utf8');
-  it('카드가 연계·확인 UI와 저장 호출을 가진다', () => {
-    expect(card).toContain('data-testid="gait-link-notes"');
-    expect(card).toContain('data-testid="gait-review-row"');
-    expect(card).toContain('textbookReview');
-    expect(card).toContain('aiStore.updateGaitReport(memberId, report.id');
+  it('카드는 항목마다 한 줄만 보이고 근거는 접힌 영역에 둔다', () => {
+    expect(card).toContain('data-testid="gait-trust"');
+    expect(card.indexOf('data-testid="gait-link-notes"')).toBeGreaterThan(card.indexOf('{isOpen && ('));
     expect(/\bAI\b/.test(card)).toBe(false);
+  });
+  it('저장 필드·확인 버튼은 없다', () => {
+    expect(card).not.toContain('textbookReview');
+    expect(card).not.toContain('updateGaitReport');
+    expect(fs.readFileSync('src/demoData.js', 'utf8')).not.toContain('textbookReview');
   });
   it('보행·스프린트 리포트가 memberId 를 넘긴다', () => {
     for (const f of ['GaitReportDashboard', 'SprintReportDashboard']) {
       expect(fs.readFileSync(`src/ai-measure/menus/${f}.jsx`, 'utf8')).toContain('<GaitTextbookEvalCard report={report} memberId={resolvedMember?.id} />');
     }
-  });
-  it('textbookReview 저장은 분석 갱신 시각을 바꾸지 않는다', () => {
-    expect(fs.readFileSync('src/demoData.js', 'utf8')).toContain("key !== 'textbookReview'");
   });
   it('새 모듈에 AI 표기가 없다', () => {
     expect(/\bAI\b/.test(fs.readFileSync('src/ai-measure/core/gaitLinkContext.js', 'utf8'))).toBe(false);

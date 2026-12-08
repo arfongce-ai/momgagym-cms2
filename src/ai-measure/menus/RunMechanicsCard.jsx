@@ -51,8 +51,8 @@ export default function RunMechanicsCard({ metrics, orientation }) {
           <Tile label="발 닿는 위치(몸보다 앞)" value={os?.avgPct ?? null} unit="%" level={os?.level}
             note={os?.avgPct == null ? os?.reason : `다리 길이 대비 · 정상 ${os.warnPct}% 미만`} />
           <Tile label="팔 앞뒤 흔들림 폭" value={arm?.mainRangeDeg ?? null} unit="°"
-            note={arm?.mainRangeDeg == null ? arm?.reason : `${arm.mainSide === 'left' ? '왼팔' : '오른팔'} 기준 · 보통 ${arm.lowDeg}~${arm.highDeg}°`} />
-          <Tile label="팔꿈치 각도(평균)" value={arm?.elbowAvgDeg ?? null} unit="°" note={arm?.elbowAvgDeg == null ? (arm?.reason || '팔꿈치를 충분히 잡지 못함') : '보통 60~130°'} />
+            note={arm?.mainRangeDeg == null ? arm?.reason : `${arm.mainSide === 'left' ? '왼팔' : '오른팔'} 기준 · ${mode !== 'walk' ? `보통 ${arm.lowDeg}~${arm.highDeg}°` : '걸을 때 보통 약 32°(빠르면 약 39°)'}`} />
+          <Tile label="팔꿈치 각도(평균)" value={arm?.elbowAvgDeg ?? null} unit="°" note={arm?.elbowAvgDeg == null ? (arm?.reason || '팔꿈치를 충분히 잡지 못함') : (mode !== 'walk' ? '보통 60~130°' : '걸을 때는 살짝만 굽혀 약 130~165°')} />
           <Tile label="프레임 속도" value={ct?.fps ?? null} unit="fps" note={ct?.resolutionMs ? `시간 값은 약 ±${ct.resolutionMs}ms 오차` : null} />
         </div>
       )}

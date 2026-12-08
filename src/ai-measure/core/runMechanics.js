@@ -281,13 +281,25 @@ export function buildRunningFeedback(metrics = {}, { orientation = null, mode = 
   }
 
   // 5) 팔 스윙
+  //  걷기(mode==='walk')에서는 달리기용 안내(팔꿈치 90° 접기)가 맞지 않는다 — Perry 8장 p.134~137:
+  //  보통 속도(92m/min)에서 어깨 앞뒤 호 약 32°(빠른 128m/min은 약 39°), 팔꿈치는 주기 내내 약 17~47° 굽힌 채(각도로는 약 133~163°) 흔들린다.
+  //  팔 흔들기는 다리 움직임이 만드는 몸통 회전을 줄이지만 보행의 필수 요소는 아니다(자유롭게 흔들 때와 고정할 때 산소 사용 차이 없음).
+  //  그래서 걷기에서는 기존 기준(arm 폭 25°·90°)은 그대로 쓰되 작을 때는 '참고'로만, 팔꿈치는 너무 접었을 때만 말한다.
   const arm = rm?.armSwing;
+  const isWalk = mode === 'walk';
   if (arm?.mainRangeDeg != null) {
-    if (arm.mainRangeDeg < RUN_MECH_TUNING.armRangeLowDeg) add('arm', 'caution', '팔을 더 흔들어 보세요', '팔 움직임이 작은 편이에요. 팔꿈치를 90° 정도로 접고 뒤로 당긴다는 느낌으로 리듬을 만들면 다리가 따라와요.');
-    else if (arm.mainRangeDeg > RUN_MECH_TUNING.armRangeHighDeg) add('arm', 'caution', '팔을 너무 크게 흔들어요', '팔이 너무 크게 움직여요. 어깨 힘을 빼고 팔 흔들기를 조금 줄이면 몸이 덜 흔들려요.');
-    else add('arm', 'good', '팔 스윙 좋아요', '팔을 앞뒤로 적당히 흔들고 있어요.');
-    if (arm.elbowAvgDeg != null && (arm.elbowAvgDeg < RUN_MECH_TUNING.elbowLowDeg || arm.elbowAvgDeg > RUN_MECH_TUNING.elbowHighDeg)) {
-      add('elbow', 'info', '팔꿈치 각도', arm.elbowAvgDeg < RUN_MECH_TUNING.elbowLowDeg ? '팔꿈치를 너무 많이 접고 있어요. 90° 정도로 조금 펴보세요.' : '팔꿈치가 너무 펴져 있어요. 90° 정도로 접어서 흔들어 보세요.');
+    if (arm.mainRangeDeg < RUN_MECH_TUNING.armRangeLowDeg) {
+      if (isWalk) add('arm', 'info', '팔 흔들림이 작은 편이에요', `팔 흔들림 폭이 ${arm.mainRangeDeg}°예요. 보통 걸음에서는 약 32°, 빨리 걸으면 약 39°예요(Perry 8장). 안 흔들어도 걷는 힘은 비슷하지만 팔은 몸통이 돌아가는 걸 줄여줘요. 속도·촬영 각도 영향도 있어 영상으로 확인해요.`);
+      else add('arm', 'caution', '팔을 더 흔들어 보세요', '팔 움직임이 작은 편이에요. 팔꿈치를 90° 정도로 접고 뒤로 당긴다는 느낌으로 리듬을 만들면 다리가 따라와요.');
+    } else if (arm.mainRangeDeg > RUN_MECH_TUNING.armRangeHighDeg) add('arm', 'caution', '팔을 너무 크게 흔들어요', '팔이 너무 크게 움직여요. 어깨 힘을 빼고 팔 흔들기를 조금 줄이면 몸이 덜 흔들려요.');
+    else add('arm', 'good', '팔 스윙 좋아요', isWalk ? `팔을 앞뒤로 ${arm.mainRangeDeg}° 흔들고 있어요. (걸을 때 보통 약 32~39°)` : '팔을 앞뒤로 적당히 흔들고 있어요.');
+    if (arm.elbowAvgDeg != null) {
+      if (isWalk) {
+        // 걷기: 팔꿈치는 거의 펴진 채(굽힘 약 17~47°) — 너무 펴졌다는 말은 하지 않는다. 달리기 하한(60°)보다 더 접은 경우만 알린다.
+        if (arm.elbowAvgDeg < RUN_MECH_TUNING.elbowLowDeg) add('elbow', 'info', '팔꿈치를 많이 접고 있어요', '걸을 때 팔꿈치는 보통 살짝만 굽힌 채(약 130~165°) 흔들려요. 지금은 많이 접혀 있어요. 걷는 것인지 빠른 걸음인지 영상으로 확인해요.');
+      } else if (arm.elbowAvgDeg < RUN_MECH_TUNING.elbowLowDeg || arm.elbowAvgDeg > RUN_MECH_TUNING.elbowHighDeg) {
+        add('elbow', 'info', '팔꿈치 각도', arm.elbowAvgDeg < RUN_MECH_TUNING.elbowLowDeg ? '팔꿈치를 너무 많이 접고 있어요. 90° 정도로 조금 펴보세요.' : '팔꿈치가 너무 펴져 있어요. 90° 정도로 접어서 흔들어 보세요.');
+      }
     }
   }
 
