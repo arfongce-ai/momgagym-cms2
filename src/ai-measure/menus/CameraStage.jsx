@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import SkeletonToggleChip from './SkeletonToggleChip';
 import { useCameraRotation } from '../core/useCameraRotation';
 import { markCameraStageActive } from '../core/cameraStageActive';
+import { beepTick, beepGo, primeAudio } from '../core/audioCue';
 
 export default function CameraStage({
   videoRef, canvasRef, status, error,
@@ -28,6 +29,7 @@ export default function CameraStage({
   recording = false, recordingLabel = '측정 중',
   seedHint = false, hintSignal = 0, countdown = null,
   topOffset = 0, showSkeletonToggle = false, aspectFrame = null,
+  countdownSound = true,
 }) {
   // [2026-12-02] 폰에서 한 번 누르면 touchstart 와 click 이 모두 들어와 같은 점이 두 번 찍혔다.
   //  거리 보정은 "두 점"이라 첫 탭이 점 2개(거리 0)가 되어 보정이 실패/엉뚱한 값이 됐다. touch 직후 click 은 무시한다.
@@ -54,6 +56,25 @@ export default function CameraStage({
   const topPad = `calc(env(safe-area-inset-top) + ${10 + off}px)`;
   const recTop = `calc(max(env(safe-area-inset-top), 12px) + ${off}px)`;
   const seedHintTop = `calc(${off}px + 34%)`;
+
+  // [2026-12-08] 카운트다운(3-2-1) 소리 — 숫자가 바뀔 때마다 틱, 끝나는 순간 시작음.
+  //  점프·스프린트·타이머만 소리가 있고 VBT·ROM·1RM·스쿼트·한발서기 등은 숫자만 보여 청각 안내가 없었다.
+  //  모든 측정이 쓰는 이 화면에서 한 곳으로 처리한다(볼륨·음소거는 audioCue 공통 설정을 따름).
+  const prevCountdownRef = useRef(null);
+  useEffect(() => {
+    const prev = prevCountdownRef.current;
+    prevCountdownRef.current = countdown;
+    if (!countdownSound) return;
+    if (countdown != null) { if (countdown !== prev) beepTick(); }
+    else if (prev != null) beepGo();
+  }, [countdown, countdownSound]);
+  // 모바일은 사용자 터치 뒤에야 소리가 나므로, 화면을 처음 누를 때(녹화 시작 버튼 등) 오디오를 깨워 둔다.
+  useEffect(() => {
+    if (!countdownSound) return undefined;
+    const wake = () => { primeAudio(); };
+    window.addEventListener('pointerdown', wake, { passive: true });
+    return () => window.removeEventListener('pointerdown', wake);
+  }, [countdownSound]);
 
   // 오버레이가 떠 있는 동안 바디 스크롤 잠금
   useEffect(() => {

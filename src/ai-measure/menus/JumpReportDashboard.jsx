@@ -364,6 +364,11 @@ function JumpReportDashboardInner({ report, onClose, onComment, member, previous
               <SmallInfo label="좌우 차이" value={metric(biomech.footLandingSymmetry?.lateralDiffPct, '%')} />
               <SmallInfo label="앞뒤 차이" value={metric(biomech.footLandingSymmetry?.anteroposteriorDiffPct, '%')} />
             </div>
+            {Number(biomech.footLandingSymmetry?.primaryDiffPct) >= 25 && (
+              <p className="mt-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300" data-testid="landing-diff-warn">
+                두 발 착지 위치 차이가 비정상적으로 큽니다(몸 길이의 25% 이상). 실제 착지 차이보다 촬영 방향이나 전신 인식 문제일 수 있어, 참고만 하고 정면에서 전신이 보이게 다시 찍어 확인해 주세요.
+              </p>
+            )}
           </Section>
 
           <Section title="④ 평가 요약" subtitle={isRsi ? '반응 탄성 중심' : isHorizontal ? '수평 도약력 중심' : '파워 생산 중심'}>

@@ -45,6 +45,22 @@
 
 ## 작업 로그
 
+### 2026-12-08 · Claude Code · 측정·결과 리포트 보완 6건 (브랜치 fix/measure-report-1208)
+- 요청: ①스쿼트 안내 1번→2번 ②한발서기 종료 시 녹화 미종료 ③리포트 이미지 여백·싱크·통일성·시인성 ④ROM 촬영 방향 표시 ⑤카운터 소리 ⑥측정·리포트 오류 점검.
+- ① `core/measureHowTo.js`, `CaptureGuideStrip.jsx`: 정면 2번 + 측면 2번(총 4번)으로 문구 통일(실제 `SQUAT_LIVE_MAX_TRIALS_PER_VIEW = 2`와 일치).
+- ② `menus/StanceLiveAnalysis.jsx`: `uiPhase === 'finished'`가 되면 `finishAndSubmit` 자동 실행(1회만), `CameraStage recording`이 finished/제출 중엔 꺼짐.
+- ④ `core/romMovementGuide.js` `romFacingHint()` 신규 → `RomMeasure.jsx` 라이브 화면 상단에 옆모습/정면/위에서 촬영 + 어느 쪽 몸이 카메라 쪽인지 배너(양쪽 측정은 먼저/반대쪽 단계 구분).
+- ⑤ `CameraStage.jsx`가 카운트다운 숫자마다 틱, 끝나면 시작음(`countdownSound={false}`로 끔). ROM의 중복 `beepGo` 제거. 횟수 소리(`beepRep`): 시니어·리프팅·스쿼트·한발서기. 휴대폰 자동재생 제한 때문에 화면을 처음 누를 때 `primeAudio()` 호출.
+- ③ `core/reportShare.js` `captureNodeToA4Files` 재작성(저장·카카오 공유 공통 경로):
+  - 자를 위치: 글자·이미지·테두리/배경 카드의 '사이 빈틈'만(`computeSafeBreaks`), 장수를 먼저 정해 균등 분배(`planCutPoints`) → 카드 중간 절단·꼬리 페이지(로고만 있는 장) 방지.
+  - 캡처 복제본에서 버튼·빈 입력창(그 칸째)·접힌 details(제목줄까지)·`data-no-capture` 제거. 모미 패널은 답변이 없을 때만 제외.
+  - 푸터 로고는 DOM(`data-report-footer`)을 숨기고 캔버스로 매 장 맨 아래에 고정(밝은 배경=검정 로고, 어두운 배경=흰 로고, `public/brand/`), 여러 장이면 "n / N" 표시. 기존엔 밝은 배경에서 흰 로고가 안 보였음.
+  - 밝은 배경에서 연한 회색 글자(slate-300~500)를 진하게, 9·10px 글자는 11px로.
+- ⑥ 확인·수정: `unifiedReport.js formatMetricValue`가 EUR 0.95를 "1"로 표시 → 속도(m/s)·단위 없는 비율값은 소수 2자리. 1분 회복 심박이 음수면 경고 문구(`CardioReportSheet`, `CardioTestMeasure`). 착지 좌우 차이 ≥25%면 촬영·인식 확인 안내(`JumpReportDashboard`).
+- 확인 못 함/미수정(의도): 측정 품질 '낮음'인데 종합 점수 100·정상인 표시(품질 배너로 다시 측정 권장만 표시, 점수 체계는 그대로), 교차검증 불일치(참고용 표시 설계), 착지 대칭 45% 원인(실제 영상 필요), VO2max '확인 필요' 배지 의미. 실제 폰에서의 이미지 저장·소리·한발서기 종료는 이 환경에서 확인 못 함.
+- 테스트: `npx vitest run` 410 파일 4676 통과, `npm run build` 성공. 새 테스트 `src/__tests__/measure_report_fixes_1208.test.js`.
+
+
 ### 2026-12-08 · Claude Code · 보행↔자세·ROM 연계 + 트레이너 항목별 확인 + 휘틀 표 5-1·표 1 (브랜치 feat/gait-link-review-1208)
 - 요청: "번거로운 보정 대신 AI분석의 각 측정이 연계·보완되어 작동", "실측 영상 검증을 AI분석 안에서 진행", 휘틀 표 5-1(p.128)·표 1 사진 업로드.
 - 연계(`core/gaitLinkContext.js` 신규, 순수 함수): 교재 평가 항목에 같은 회원의 최신 자세·ROM 결과를 붙인다. 새 판정 기준 없음 — ROM `diagnosis.flags`(`left/right_restricted`)와 자세 골반 높이차(기존 15mm, romPostureIntegration.js:132)만 사용. 단위가 다른 값은 크기 비교 없이 "있음·어느 쪽"만 비교. 1년 넘은 측정·무효/측정부족 ROM은 제외.

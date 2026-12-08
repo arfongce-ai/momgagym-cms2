@@ -18,7 +18,7 @@ import { createSmoother } from '../core/smoothing';
 import { RomAccumulator, jointAngleByMode, normalizePose, LM, symmetryIndex, viewSeparationRatio, ROM_VIEW_RATIO_MAX, ROM_VIEW_RATIO_MIN_FRONT } from '../core/bodyMechanics';
 import { generateRomDiagnosis } from '../core/romClinical';
 import { pickRecorderMime } from '../core/recordSink';
-import { beepGo, beepSuccess, primeAudio } from '../core/audioCue';
+import { beepSuccess, primeAudio } from '../core/audioCue';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
 import RomReport from './RomReport.jsx';
@@ -33,7 +33,7 @@ import { drawGaugeHud } from '../core/recordingOverlay';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, coverTransform, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
 
-import { getMovementGuide, visibleMovements, displayPoseKey, romDisplayAngle, romRefRange, repCards } from '../core/romMovementGuide';
+import { getMovementGuide, visibleMovements, displayPoseKey, romDisplayAngle, romRefRange, repCards, romFacingHint } from '../core/romMovementGuide';
 import RomAngleBar from './RomAngleBar.jsx';
 import RomRepChips from './RomRepChips.jsx';
 
@@ -413,7 +413,7 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
       setSwitching(false);
       setDirection('second');
       setGuide('이어서 환측 동작을 3~5회 천천히 끝까지 수행한 뒤 "측정 종료"를 눌러주세요.');
-      beepGo();
+      // 시작음은 CameraStage 카운트다운 종료 시 한 번만 난다(중복 방지).
     });
   };
 
@@ -478,7 +478,6 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
     setGuide(side === 'both'
       ? '① 건측(먼저 측정할 쪽) 동작을 3~5회 천천히 수행하세요. 방향을 바꾸려면 "방향 전환"을 눌러주세요.'
       : '동작을 3~5회, 천천히 최대 지점까지 수행하고 돌아오세요. (반복하면 결과가 더 일정합니다)');
-    beepGo();
   };
 
   const finishRecord = () => {
@@ -821,6 +820,16 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
           {/* [2026-09-10] 관절·자세 구성 버튼은 촬영 전 설정 화면으로 이동 —
               촬영 화면에는 스켈레톤·궤적·게이지 HUD만 남긴다. */}
           {/* [2026-08-18 요청] 스켈레톤 OFF면 ROM 인식도 함께 멈춘다는 걸 명확히 안내 */}
+          {/* [2026-12-08] 어느 방향으로 서서 촬영해야 하는지(옆모습/정면/위) + 측정 쪽을 항상 표시 */}
+          {(() => {
+            const hint = romFacingHint(joint, displayPoseKey(joint, poseMode), side, direction);
+            if (!hint) return null;
+            return (
+              <div data-testid="rom-facing-hint" className="rounded-xl border border-sky-400/50 bg-sky-500/20 px-3 py-1.5 text-center text-xs font-black text-white">
+                <span className="mr-1">{hint.icon}</span>{hint.title} · <span className="font-bold text-sky-200">{hint.detail}</span>
+              </div>
+            );
+          })()}
           {viewState === 'bad' && (
             <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-700 dark:text-amber-300">
               {poseMode === 'SUPINE_ABD'

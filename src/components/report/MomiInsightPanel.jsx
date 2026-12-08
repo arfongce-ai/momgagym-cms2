@@ -81,7 +81,7 @@ export default function MomiInsightPanel({ kind, report, member }) {
   const followUpThread = history.slice(2);
 
   return (
-    <div className="mt-4 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+    <div data-no-capture={answer ? undefined : 'true'} className="mt-4 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
       <button
         onClick={handleAsk}
         disabled={loading || !report || !member}

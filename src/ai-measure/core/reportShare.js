@@ -137,17 +137,115 @@ function resolveNodeBg(node, fallback) {
   return fallback;
 }
 
-// 복제본(clone)을 항상 같은 폭(A4 794px)으로 고정하고, 카드 경계(자르기 좋은 위치)를 모아 돌려준다.
+// ── A4 캡처 보조 순수 함수들 ─────────────────────────────────────────────
+// CSS 색상 문자열이 밝은 색인지(리포트 배경이 라이트 테마인지) 판단한다.
+export function isLightColor(css) {
+  const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(String(css || ''));
+  let r; let g; let b;
+  if (m) { r = +m[1]; g = +m[2]; b = +m[3]; } else {
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(css || '').trim());
+    if (!h) return true;
+    const x = h[1].length === 3 ? h[1].split('').map((c) => c + c).join('') : h[1];
+    r = parseInt(x.slice(0, 2), 16); g = parseInt(x.slice(2, 4), 16); b = parseInt(x.slice(4, 6), 16);
+  }
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
+// 자를 수 있는 위치(안전한 빈틈) 계산.
+//  obstacles = 글자·카드·이미지처럼 가운데를 자르면 안 되는 덩어리의 [{top, bottom}].
+//  덩어리의 위/아래 경계 중, 어떤 덩어리 '안쪽'에도 들어가지 않는 위치만 돌려준다.
+export function computeSafeBreaks(obstacles, tol = 2) {
+  const boxes = (obstacles || []).filter((o) => o && o.bottom - o.top > 0);
+  const cand = new Set();
+  boxes.forEach((o) => { cand.add(Math.round(o.top)); cand.add(Math.round(o.bottom)); });
+  const sorted = boxes.slice().sort((x, y) => x.top - y.top);
+  return Array.from(cand).filter((y) => y > 0
+    && !sorted.some((o) => o.top + tol < y && y < o.bottom - tol)).sort((x, y) => x - y);
+}
+
+// [2026-12-08] 한 장(pageH)을 넘기면 '필요한 장수'를 먼저 정하고, 장마다 고르게 나눈다.
+//  · 안전한 빈틈(breaks) 중 '이상적인 균등 위치'에 가장 가까운 곳에서 자른다(카드 중간 절단 방지).
+//  · 마지막 장에 푸터/꼬리만 덩그러니 남는 일을 막는다(장별 분량이 비슷해진다).
+//  · 안전한 빈틈이 없을 때만 균등 위치에서 그대로 자른다.
+export function planCutPoints(totalH, pageH, breaks = []) {
+  const cuts = [0];
+  const n = Math.max(1, Math.ceil(totalH / (pageH * 1.04)));
+  let start = 0;
+  for (let p = 1; p < n; p += 1) {
+    const pagesLeft = n - p + 1;
+    const ideal = start + (totalH - start) / pagesLeft;
+    const hi = start + pageH;
+    const lo = Math.min(hi, Math.max(start + pageH * 0.3, totalH - (pagesLeft - 1) * pageH * 1.04));
+    let cut = null;
+    let best = Infinity;
+    for (let i = 0; i < breaks.length; i += 1) {
+      const b = breaks[i];
+      if (b > start && b >= lo && b <= hi && Math.abs(b - ideal) < best) { best = Math.abs(b - ideal); cut = b; }
+    }
+    if (cut == null) cut = Math.min(hi, Math.max(lo, ideal));
+    cuts.push(Math.round(cut));
+    start = cut;
+  }
+  cuts.push(Math.round(totalH));
+  return cuts;
+}
+
+const A4_FOOTER_CSS_H = 64; // 매 장 맨 아래 로고 띠 높이(css px)
+
+function brandBase() {
+  try { return (import.meta.env && import.meta.env.BASE_URL) || '/'; } catch (e) { return '/'; }
+}
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// 화면용 조작 UI(버튼·입력창·접힌 영역)를 캡처 복제본에서 제거한다 — 리포트 이미지에 찍히면 안 되는 것들.
+//  · 빈 입력창은 그 칸(제목만 있는 카드)째 숨기고, 내용이 있으면 입력창은 남긴다.
+//  · 접힌 <details> 는 제목줄까지 통째로 숨긴다(펼쳐진 것만 캡처).
+function stripInteractiveUi(root) {
+  const hide = (el) => { if (el && el.style) el.style.display = 'none'; };
+  root.querySelectorAll('[data-no-capture]').forEach(hide);
+  root.querySelectorAll('details:not([open])').forEach(hide);
+  root.querySelectorAll('textarea,input,select').forEach((el) => {
+    if (el.tagName === 'TEXTAREA' && String(el.value || '').trim()) return;
+    if (el.tagName === 'INPUT' && el.type !== 'range' && String(el.value || '').trim() && el.type !== 'checkbox') return;
+    let target = el;
+    let up = el.parentElement;
+    for (let i = 0; i < 6 && up && up !== root; i += 1) {
+      const txt = String(up.textContent || '').replace(/\s+/g, '');
+      if (txt.length > 60) break;
+      target = up;
+      up = up.parentElement;
+    }
+    hide(target);
+  });
+  root.querySelectorAll('button:not([data-capture-keep])').forEach(hide);
+}
+
+// 복제본(clone)을 항상 같은 폭(A4 794px)으로 고정하고, 자르기 좋은 위치·높이를 모아 layout 에 담는다.
 //  · 기기(폰/PC) 화면 폭과 상관없이 같은 레이아웃·같은 해상도로 캡처된다.
 //  · 글자는 html2canvas 가 DOM 보다 살짝 아래에 그리므로 위로 보정한다.
-function prepareCloneForA4(clonedDoc, clonedEl, width, breaks) {
+function prepareCloneForA4(clonedDoc, clonedEl, width, layout) {
   try {
-    hideClosedDetails(clonedEl);
+    stripInteractiveUi(clonedEl);
     const st = clonedEl.style;
     st.width = `${width}px`; st.maxWidth = `${width}px`; st.minWidth = `${width}px`;
-    st.margin = '0'; st.boxSizing = 'border-box'; st.transform = 'none';
+    st.minHeight = '0'; st.margin = '0'; st.boxSizing = 'border-box'; st.transform = 'none';
+    // 푸터(로고)는 DOM 대신 장마다 캔버스에 직접 그린다 — 내용 끝에 붙어 떠다니지 않게 맨 아래 고정.
+    clonedEl.querySelectorAll('[data-report-footer]').forEach((f) => { f.style.display = 'none'; layout.hasFooter = true; });
     const fix = clonedDoc.createElement('style');
-    fix.textContent = '.report-a4-page *{letter-spacing:normal !important}.report-a4-page img{max-width:100%}';
+    const light = layout.light;
+    fix.textContent = '.report-a4-page *{letter-spacing:normal !important}.report-a4-page img{max-width:100%}'
+      + (light
+        ? '.report-a4-page .text-slate-300,.report-a4-page .text-slate-400,.report-a4-page .text-slate-500{color:#475569 !important}.report-a4-page .text-slate-600{color:#334155 !important}'
+        : '.report-a4-page .text-slate-500,.report-a4-page .text-slate-600{color:#94a3b8 !important}')
+      + '.report-a4-page [class*="text-[9px]"],.report-a4-page [class*="text-[10px]"]{font-size:11px !important}';
     clonedDoc.head.appendChild(fix);
     // 글자만 든 말단 요소(칩·배지·숫자 등)를 위로 살짝 올려 DOM 화면과 같은 높이로 맞춘다.
     clonedEl.querySelectorAll('*').forEach((el) => {
@@ -160,57 +258,59 @@ function prepareCloneForA4(clonedDoc, clonedEl, width, breaks) {
       el.style.top = '-0.2em';
       el.setAttribute('data-a4-shifted', '1');
     });
+    // 자르면 안 되는 덩어리(글자·이미지·테두리/배경 있는 카드) 수집 → 그 사이 빈틈만 자를 위치 후보.
+    const view = clonedDoc.defaultView;
     const top = clonedEl.getBoundingClientRect().top;
+    layout.contentH = clonedEl.getBoundingClientRect().height;
+    const bigLimit = width * A4_RATIO * 0.6; // 이보다 큰 덩어리는 어차피 통째로 못 담으니 안쪽 요소로 판단
+    const obstacles = [];
     clonedEl.querySelectorAll('*').forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.height < 36 || r.width < width * 0.3) return;
-      breaks.push(Math.round(r.bottom - top));
+      if (r.height <= 0 || r.width <= 0) return;
+      const tag = el.tagName;
+      let isBlock = false;
+      if (/^(IMG|SVG|CANVAS|VIDEO|TEXTAREA|PROGRESS)$/i.test(tag)) isBlock = true;
+      else if (Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim())) isBlock = true;
+      else if (r.height >= 20 && r.height < bigLimit) {
+        const cs = view.getComputedStyle(el);
+        const bw = ['Top', 'Right', 'Bottom', 'Left'].some((d) => parseFloat(cs[`border${d}Width`]) > 0 && cs[`border${d}Style`] !== 'none');
+        const bg = cs.backgroundColor;
+        if (bw || (bg && bg !== 'transparent' && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(bg))) isBlock = true;
+      }
+      if (isBlock && r.height < bigLimit) obstacles.push({ top: r.top - top, bottom: r.bottom - top });
     });
-    breaks.sort((x, y) => x - y);
+    layout.breaks = computeSafeBreaks(obstacles);
   } catch (e) { /* 보정 실패해도 캡처는 계속 */ }
-}
-
-// 한 장(pageH)을 넘기면 '카드 경계' 중 페이지 끝에 가장 가까운(60% 이상 채운) 위치에서 자른다.
-export function planCutPoints(totalH, pageH, breaks) {
-  const cuts = [0];
-  let start = 0;
-  while (totalH - start > pageH * 1.02) {
-    const limit = start + pageH;
-    let cut = limit;
-    for (let i = breaks.length - 1; i >= 0; i -= 1) {
-      if (breaks[i] <= limit && breaks[i] >= start + pageH * 0.6) { cut = breaks[i]; break; }
-    }
-    cuts.push(cut);
-    start = cut;
-  }
-  cuts.push(totalH);
-  return cuts;
 }
 
 export async function captureNodeToA4Files(node, baseName, { scale = 2, width = 794, bg } = {}) {
   const html2canvas = await loadHtml2Canvas();
   const pageBg = bg || resolveNodeBg(node, '#ffffff');
-  const breaks = [];
-  // html2canvas 는 '원본' 노드 크기로 캔버스를 만들므로, 캡처하는 동안만 원본도 A4 폭으로 고정한다.
+  const layout = { breaks: [], hasFooter: false, contentH: 0, light: isLightColor(pageBg) };
+  // html2canvas 캡처 동안만 원본도 A4 폭으로 고정한다.
   const prev = node.getAttribute('style');
   node.style.width = `${width}px`; node.style.maxWidth = `${width}px`; node.style.minWidth = `${width}px`;
   let canvas;
   try {
     canvas = await html2canvas(node, {
       backgroundColor: pageBg, scale, useCORS: true, logging: false, windowWidth: width,
-      onclone: (doc, el) => prepareCloneForA4(doc, el, width, breaks),
+      onclone: (doc, el) => prepareCloneForA4(doc, el, width, layout),
     });
   } finally {
     if (prev === null) node.removeAttribute('style'); else node.setAttribute('style', prev);
   }
   const k = canvas.width / width; // css px → canvas px
   const pageH = Math.round(canvas.width * A4_RATIO);
-  const total = canvas.height;
-  let cuts;
-  if (total <= pageH * 1.06) cuts = [0, total];
-  else cuts = planCutPoints(total, pageH, breaks.map((y) => Math.round(y * k)));
+  const footerH = layout.hasFooter ? Math.round(A4_FOOTER_CSS_H * k) : 0;
+  const cap = pageH - footerH; // 장마다 내용이 들어가는 높이
+  // 내용 높이: 복제본에서 잰 값(UI 제거 후)을 쓰고, 없으면 캔버스 전체.
+  const total = layout.contentH > 0 ? Math.min(canvas.height, Math.round(layout.contentH * k)) : canvas.height;
+  const cuts = planCutPoints(total, cap, layout.breaks.map((y) => Math.round(y * k)));
+  const logoSrc = `${brandBase()}brand/${layout.light ? 'momgagym-logo.png' : 'momgagym-logo-white.png'}`;
+  const logo = footerH ? await loadImage(logoSrc) : null;
+  const n = cuts.length - 1;
   const pageCanvases = [];
-  for (let i = 0; i < cuts.length - 1; i += 1) {
+  for (let i = 0; i < n; i += 1) {
     const sy = cuts[i];
     const sh = cuts[i + 1] - sy;
     const page = document.createElement('canvas');
@@ -219,12 +319,33 @@ export async function captureNodeToA4Files(node, baseName, { scale = 2, width = 
     const ctx = page.getContext('2d');
     ctx.fillStyle = pageBg;
     ctx.fillRect(0, 0, page.width, page.height);
-    if (sh > pageH) { // 6% 이내로 긴 한 장 → 한 장에 맞춤
-      const f = pageH / sh;
+    if (sh > cap) { // 4% 이내로 긴 장 → 한 장에 맞춤
+      const f = cap / sh;
       const w = canvas.width * f;
-      ctx.drawImage(canvas, 0, sy, canvas.width, sh, (page.width - w) / 2, 0, w, pageH);
+      ctx.drawImage(canvas, 0, sy, canvas.width, sh, (page.width - w) / 2, 0, w, cap);
     } else {
       ctx.drawImage(canvas, 0, sy, canvas.width, sh, 0, 0, canvas.width, sh);
+    }
+    if (footerH) {
+      const fy = pageH - footerH;
+      ctx.fillStyle = pageBg;
+      ctx.fillRect(0, fy, page.width, footerH);
+      ctx.fillStyle = layout.light ? '#cbd5e1' : '#334155';
+      ctx.fillRect(Math.round(24 * k), fy, page.width - Math.round(48 * k), Math.max(1, Math.round(k)));
+      if (logo) {
+        const lh = Math.round(40 * k);
+        const lw = Math.round(lh * (logo.width / logo.height));
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(logo, Math.round((page.width - lw) / 2), fy + Math.round((footerH - lh) / 2) + Math.round(2 * k), lw, lh);
+        ctx.globalAlpha = 1;
+      }
+      if (n > 1) {
+        ctx.fillStyle = layout.light ? '#64748b' : '#94a3b8';
+        ctx.font = `${Math.round(12 * k)}px system-ui, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${i + 1} / ${n}`, page.width - Math.round(28 * k), fy + footerH / 2 + Math.round(2 * k));
+      }
     }
     pageCanvases.push(page);
   }

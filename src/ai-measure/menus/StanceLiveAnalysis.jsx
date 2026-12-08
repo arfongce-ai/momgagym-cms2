@@ -22,6 +22,7 @@ import { pickRecorderMime } from '../core/recordSink';
 import { DEFAULT_ASPECT, outputSize, drawVideoCover, coverTransform, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
 import { drawGaugeHud } from '../core/recordingOverlay';
+import { beepRep } from '../core/audioCue';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
 
@@ -295,6 +296,7 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
     } else if (tracker.trials.length > beforeCount) {
       const t = tracker.trials[tracker.trials.length - 1];
       setLastTrialNote((t.stepOut ? '조기 종료(스텝아웃)로 기록됨' : '정상 종료로 기록됨') + (t.sideMismatch ? ' · 선택한 쪽과 반대 발이 들려 있었어요(확인 필요)' : ''));
+      beepRep(); // [2026-12-08] 시행 종료 소리
       setTrialsFound(tracker.trials.length);
       setUiPhase(tracker.trials.length >= tracker.maxTrials ? 'finished' : 'trial_done');
     } else {
@@ -418,6 +420,20 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
 
   const secs = (holdMs / 1000).toFixed(1);
 
+  // [2026-12-08] 측정이 끝났는데(목표 도달·균형 상실·스텝아웃으로 시행 완료 → 'finished') 녹화가 계속 도는 문제.
+  //  '측정 완료 →' 버튼을 눌러야만 MediaRecorder 가 멈춰 영상에 불필요한 대기 구간이 길게 남았다.
+  //  시행이 끝나는 순간 자동으로 녹화를 멈추고 제출한다(버튼은 자동 제출 실패 시 대비로 남겨 둔다).
+  const finishRef = useRef(finishAndSubmit);
+  finishRef.current = finishAndSubmit;
+  const autoFinishedRef = useRef(false);
+  useEffect(() => {
+    if (uiPhase !== 'finished') { autoFinishedRef.current = false; return; }
+    if (autoFinishedRef.current || finishing) return;
+    autoFinishedRef.current = true;
+    finishRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uiPhase]);
+
   const topBar = (
     <>
       <p className="text-sm font-black text-white">
@@ -497,7 +513,7 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
       videoRef={videoRef} canvasRef={canvasRef} status={status} error={error}
       onClose={onBack} tappable={false} showSkeletonToggle
       topBar={topBar} controls={controls} countdown={countdown}
-      recording={started} recordingLabel={uiPhase === 'holding' ? `유지 중 · ${secs}초` : '녹화 중'}
+      recording={started && uiPhase !== 'finished' && !finishing} recordingLabel={uiPhase === 'holding' ? `유지 중 · ${secs}초` : '녹화 중'}
     >
       {uiPhase === 'holding' && (
         <GaugeHud label="유지시간" value={secs} unit="s" accent="#22d3ee"

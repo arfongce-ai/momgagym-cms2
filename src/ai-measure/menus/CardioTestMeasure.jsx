@@ -843,6 +843,9 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
               <Tile label="최고 심박" value={computed.result.peakHr ?? '-'} />
               <Tile label="1분 회복" value={computed.recovery.drop60 ?? '-'} unit="bpm" />
             </div>
+            {Number.isFinite(computed.recovery.drop60) && computed.recovery.drop60 < 0 && (
+              <p className="rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200" data-testid="cardio-recovery-warn">1분 뒤 심박이 운동 직후보다 높게 나왔습니다. 밴드 접촉이나 회복 중 움직임을 확인하고, 회복 1분 동안은 가만히 쉬어 다시 측정해 주세요.</p>
+            )}
             {isCurved && (
               <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-2" data-testid="cardio-curved-result">
                 <p className="text-sm font-black text-slate-900 dark:text-slate-100">
