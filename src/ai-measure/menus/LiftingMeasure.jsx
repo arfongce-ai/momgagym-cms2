@@ -31,6 +31,7 @@ import FramingIntro from './FramingIntro';
 import HeightField from './HeightField';
 import CameraStage from './CameraStage';
 import GaugeHud from './GaugeHud';
+import { beepRep } from '../core/audioCue';
 import LiftingResultSheet from './LiftingResultSheet';
 
 const MAX_RECORDING_MS = 60000;
@@ -225,7 +226,7 @@ export default function LiftingMeasure({ member, onSave, onBack, exerciseType, e
         const H = Number(heightCm) || null;
         const scale = resolveDistanceScale({ referenceScale, personHeightRatio: phRef.current, heightCm: H });
         const lv = judgeAccRef.current.live(scale.cmPerRatio);
-        setLiveReps(prev => (prev !== lv.reps ? lv.reps : prev));
+        setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; }); // [2026-12-08] 렙이 오를 때 소리(VBT·1RM과 동일)
         setLiveHud(prev => {
           if (prev && prev.reps === lv.reps && prev.lastRepVelocity === lv.lastRepVelocity
             && prev.velocityLossPct === lv.velocityLossPct && prev.phase === lv.phase) return prev;

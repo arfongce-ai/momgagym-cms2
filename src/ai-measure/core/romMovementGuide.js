@@ -80,6 +80,36 @@ export function getMovementGuide(joint, poseMode) {
   };
 }
 
+// [2026-12-08] 촬영 방향 표시 — 측정 방향(좌측/우측/양쪽, 건측→환측 단계)이 정해지면
+//  '카메라를 어느 쪽으로 향해 서야 하는지'를 라이브 화면에 항상 보여준다. 표시용(계산과 무관).
+//  반환: { view, icon, title, detail } — 가이드가 없으면 null.
+const SIDE_KO = { left: '왼쪽', right: '오른쪽' };
+export function romFacingHint(joint, poseMode, side = 'both', direction = null) {
+  const g = G[joint]?.[poseMode];
+  if (!g) return null;
+  // 지금 측정 중인 쪽: 한쪽 지정이면 그쪽, 양쪽이면 단계(first=먼저 측정할 쪽 / second=반대쪽).
+  const target = side === 'left' || side === 'right' ? SIDE_KO[side] : null;
+  if (g.view === 'SIDE') {
+    const stepText = target
+      ? `${target} 몸이 카메라 쪽`
+      : direction === 'second' ? '①과 반대쪽 몸이 카메라 쪽(몸을 돌려 서세요)'
+      : direction === 'first' ? '먼저 측정할 쪽 몸이 카메라 쪽'
+      : '측정할 쪽 몸이 카메라 쪽';
+    return { view: 'SIDE', icon: '↔', title: '옆모습 촬영', detail: `카메라와 옆으로 서세요 · ${stepText}` };
+  }
+  if (g.view === 'FRONT') {
+    const stepText = target ? `${target}을 움직입니다`
+      : direction === 'second' ? '①과 반대쪽을 움직입니다'
+      : direction === 'first' ? '먼저 측정할 쪽을 움직입니다'
+      : '측정할 쪽을 움직입니다';
+    return { view: 'FRONT', icon: '▣', title: '정면 촬영', detail: `카메라를 마주 보고 서세요 · ${stepText}` };
+  }
+  if (g.view === 'TOP') {
+    return { view: 'TOP', icon: '⤓', title: '몸 위에서 아래로 촬영', detail: `폰을 몸 바로 위에서 아래로 향하게 고정하세요${target ? ` · ${target} 다리 측정` : ''}` };
+  }
+  return null;
+}
+
 // 라이브 각도(원본)를 '가동범위' 값으로 바꾼다. 무릎·팔꿈치는 내각(펴면 180)이라 굽힘 = 180 - 내각.
 export function romDisplayAngle(joint, raw) {
   if (raw == null || !Number.isFinite(raw)) return null;

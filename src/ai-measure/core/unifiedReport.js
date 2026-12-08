@@ -634,7 +634,7 @@ export function toLaymanMetric(metricKey, value, options = {}) {
     description: options.description || term.description,
     category: term.category,
     value: finalValue,
-    displayValue: formatMetricValue(finalValue),
+    displayValue: formatMetricValue(finalValue, options.unit),
     unit: options.unit || '',
     status,
     score: status.score,
@@ -1130,10 +1130,12 @@ function inRange(value, range) {
   return Array.isArray(range) && value >= range[0] && value <= range[1];
 }
 
-function formatMetricValue(value) {
+function formatMetricValue(value, unit = '') {
   const n = toFiniteNumber(value);
   if (n == null) return String(value ?? '-');
   if (Number.isInteger(n)) return String(n);
+  // [2026-12-08] 속도(m/s)·단위 없는 비율값(EUR·RSI 등)은 0.95가 '1'로 보이지 않게 소수 2자리까지 보여준다.
+  if ((unit === 'm/s' || unit === '') && Math.abs(n) < 10) return String(Math.round(n * 100) / 100);
   return String(Math.round(n * 10) / 10);
 }
 

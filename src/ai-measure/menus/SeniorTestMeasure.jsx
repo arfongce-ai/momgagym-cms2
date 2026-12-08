@@ -23,6 +23,7 @@ import { rotateLandmarksNormalized } from '../core/recordAspect';
 import { createSeniorAutoCounter } from '../core/seniorAutoCounter';
 import { isSkeletonEnabled } from '../core/skeletonPref';
 import CameraStage from './CameraStage.jsx';
+import { beepRep } from '../core/audioCue';
 import {
   SENIOR_TESTS, SENIOR_TEST_ORDER, buildSeniorRecord, evaluateSeniorTest, seniorPrecheck,
 } from '../core/seniorTests';
@@ -126,6 +127,12 @@ export default function SeniorTestMeasure({ onBack, member = null, onSave = null
   const [count, setCount] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [lead, setLead] = useState(3);
+  // [2026-12-08] 횟수가 올라갈 때마다(자동 카운트·+1 모두) 짧은 소리. 되돌리기(−1)·초기화에는 울리지 않는다(PAPS 화면과 동일).
+  const prevCountRef = useRef(0);
+  useEffect(() => {
+    if (phase === 'running' && count > prevCountRef.current) beepRep();
+    prevCountRef.current = count;
+  }, [count, phase]);
   const runRef = useRef(null); // { startPerf, startedAt, repLog }
   const endedAtRef = useRef(null);
 

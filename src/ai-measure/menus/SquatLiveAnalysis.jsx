@@ -33,6 +33,7 @@ import { pickRecorderMime } from '../core/recordSink';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
+import { beepRep } from '../core/audioCue';
 
 // SquatAnalysisHub.jsx·StanceAnalysisHub.jsx와 동일한 상태 표기 — 이 화면의
 // '측정 완료' 직전 미리보기 배지도 리포트와 같은 어휘를 써야 한다([2026-08-03]
@@ -474,6 +475,7 @@ export default function SquatLiveAnalysis({ member, onBack, onComplete }) {
     } else if (tracker.trials.length > beforeCount) {
       const t = tracker.trials[tracker.trials.length - 1];
       setLastTrialNote(t.heelLift ? '뒤꿈치 들림이 감지됐어요' : '정상 종료로 기록됨');
+      beepRep(); // [2026-12-08] 1회 인식될 때 소리(카운터 청각 안내)
       setTrialsFound(tracker.trials.length);
       trialsFoundRef.current = tracker.trials.length;
       setDepthPct(0);

@@ -276,6 +276,9 @@ export default function CardioReportSheet({ report, member, previous = null, his
                 <Tile label="1분 뒤" value={recovery.hr60 ?? '-'} unit="bpm" />
                 <Tile label="1분 회복" value={recovery.drop60 ?? '-'} unit="bpm" accent />
               </div>
+              {Number.isFinite(recovery.drop60) && recovery.drop60 < 0 && (
+                <p className="mt-2 text-xs font-bold text-amber-700 dark:text-amber-300" data-testid="cardio-recovery-warn">1분 뒤 심박이 운동 직후보다 높게 나왔습니다. 밴드 접촉이나 회복 중 움직임을 확인하고, 회복 1분 동안은 가만히 쉬어 다시 측정해 주세요.</p>
+              )}
             </UnifiedReportSection>
           )}
 
