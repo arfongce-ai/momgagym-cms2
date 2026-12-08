@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import MuscleAtlas from './MuscleAtlas';
 import { muscleById } from '../core/muscleAtlas';
-import { GAIT_SPEED_BOOK, GAIT_SPEED_BY_AGE, GAIT_SPEED_BY_PACE, GAIT_SPEED_BOOK_UNREAD, GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD, GAIT_PERRY_ANKLE_SRC, GAIT_PERRY_ANKLE_SUPPORT, GAIT_PERRY_ANKLE_SUPPORT_NOTE, GAIT_PERRY_ANKLE_JOINTS, GAIT_PERRY_ANKLE_ARCS, GAIT_PERRY_ANKLE_ARCS_NOTE, GAIT_PERRY_ANKLE_PHASES, GAIT_PERRY_ANKLE_TABLES, GAIT_PERRY_ANKLE_NOTES, GAIT_PERRY_ANKLE_UNREAD, GAIT_PERRY_ANKLE_ATLAS, GAIT_PERRY_ANKLE_ATLAS_NOTE, GAIT_PERRY_ANKLE_NOTES2, GAIT_PERRY_KNEE_SRC, GAIT_PERRY_KNEE_MOTION, GAIT_PERRY_KNEE_PHASES, GAIT_PERRY_KNEE_MUSCLES, GAIT_PERRY_KNEE_NOTES, GAIT_PERRY_KNEE_UNREAD, GAIT_PERRY_HIP_SRC, GAIT_PERRY_HIP_MOTION, GAIT_PERRY_HIP_PHASES, GAIT_PERRY_HIP_MUSCLES, GAIT_PERRY_HIP_FORCES, GAIT_PERRY_HIP_NOTES, GAIT_PERRY_HIP_UNREAD, GAIT_PERRY_TRUNK_SRC, GAIT_PERRY_TRUNK_MOTION, GAIT_PERRY_TRUNK_PHASES, GAIT_PERRY_TRUNK_MUSCLES, GAIT_PERRY_TRUNK_NOTES, GAIT_PERRY_TRUNK_UNREAD, GAIT_WHITTLE_METHOD_SRC, GAIT_WHITTLE_VISUAL, GAIT_WHITTLE_SETUP, GAIT_WHITTLE_VIDEO, GAIT_WHITTLE_VARIABLES, GAIT_WHITTLE_FORMULAS, GAIT_WHITTLE_EQUIPMENT, GAIT_WHITTLE_CLINICAL, GAIT_WHITTLE_METHOD_UNREAD, GAIT_WHITTLE_OBS_DIRECTION, GAIT_WHITTLE_OBS_NOTE, GAIT_OBSJ_SRC, GAIT_OBSJ_HOW, GAIT_OBSJ_PHASES, GAIT_OBSJ_JOINTS, GAIT_OBSJ_ATLAS, GAIT_OBSJ_UNREAD, GAIT_OBSC3_SRC, GAIT_OBSC3_USE, GAIT_OBSC3_STEPS, GAIT_OBSC3_FLOW, GAIT_OBSC3_RULES, GAIT_OBSC3_CAUSES, GAIT_OBSC3_EXAMPLES, GAIT_OBSC3_HINTS, GAIT_OBSC3_TESTS, GAIT_OBSC3_STANCE, GAIT_OBSC3_UNREAD } from '../core/gaitTextbookRef';
+import { GAIT_SPEED_BOOK, GAIT_SPEED_BY_AGE, GAIT_SPEED_BY_PACE, GAIT_SPEED_BOOK_UNREAD, GAIT_PHASES, GAIT_TASKS, GAIT_STANCE_SWING_NOTE, GAIT_TERMS, GAIT_SPEED_FORMULA, GAIT_TERMINAL_DETAIL, GAIT_OLD_TERMS, GAIT_SUPPORT_SPLIT, GAIT_SPEED_EFFECT, GAIT_OPPOSITE_LEG, GAIT_MICHAUD_EVENTS, GAIT_MICHAUD_PERIODS, GAIT_MICHAUD_FACTS, GAIT_JOINT_PATTERN, GAIT_TIMING_EXAMPLE, GAIT_METRIC_PHASE_MAP, GAIT_OBSERVE_ORDER, GAIT_REF_NOTE, GAIT_TEXTBOOKS, GAIT_MUSCLE_ATLAS_NOS, GAIT_PERRY_UNITS, GAIT_PERRY_FUNCTIONS, GAIT_PERRY_FUNCTIONS_NOTE, GAIT_PERRY_ROCKERS, GAIT_PERRY_SHOCK, GAIT_PERRY_STABILITY, GAIT_PERRY_ENERGY, GAIT_PERRY_SELECTIVE, GAIT_PERRY_UNREAD, GAIT_OBS_PHASE_TABLE, GAIT_OBS_SPEEDS, GAIT_OBS_PARAMS, GAIT_OBS_AGE, GAIT_OBS_COG, GAIT_OBS_UNREAD, GAIT_WHITTLE_GRF, GAIT_WHITTLE_MOMENT, GAIT_WHITTLE_ENERGY, GAIT_WHITTLE_SIX, GAIT_WHITTLE_START_STOP, GAIT_WHITTLE_AGE, GAIT_WHITTLE_UNREAD, GAIT_RUN_PHASES, GAIT_RUN_PHASES_NOTE, GAIT_RUN_MOTION, GAIT_RUN_MUSCLES, GAIT_RUN_PRESSURE, GAIT_RUN_PACE, GAIT_RUN_CLINICAL, GAIT_RUN_UNREAD, GAIT_NAP_CYCLE, GAIT_NAP_PHASES, GAIT_NAP_CONTRACTION, GAIT_NAP_MUSCLES, GAIT_NAP_GRF, GAIT_NAP_MOMENT, GAIT_NAP_DIAGONAL, GAIT_NAP_UNREAD, GAIT_PERRY_ANKLE_SRC, GAIT_PERRY_ANKLE_SUPPORT, GAIT_PERRY_ANKLE_SUPPORT_NOTE, GAIT_PERRY_ANKLE_JOINTS, GAIT_PERRY_ANKLE_ARCS, GAIT_PERRY_ANKLE_ARCS_NOTE, GAIT_PERRY_ANKLE_PHASES, GAIT_PERRY_ANKLE_TABLES, GAIT_PERRY_ANKLE_NOTES, GAIT_PERRY_ANKLE_UNREAD, GAIT_PERRY_ANKLE_ATLAS, GAIT_PERRY_ANKLE_ATLAS_NOTE, GAIT_PERRY_ANKLE_NOTES2, GAIT_PERRY_KNEE_SRC, GAIT_PERRY_KNEE_MOTION, GAIT_PERRY_KNEE_PHASES, GAIT_PERRY_KNEE_MUSCLES, GAIT_PERRY_KNEE_NOTES, GAIT_PERRY_KNEE_UNREAD, GAIT_PERRY_HIP_SRC, GAIT_PERRY_HIP_MOTION, GAIT_PERRY_HIP_PHASES, GAIT_PERRY_HIP_MUSCLES, GAIT_PERRY_HIP_FORCES, GAIT_PERRY_HIP_NOTES, GAIT_PERRY_HIP_UNREAD, GAIT_PERRY_TRUNK_SRC, GAIT_PERRY_TRUNK_MOTION, GAIT_PERRY_TRUNK_PHASES, GAIT_PERRY_TRUNK_MUSCLES, GAIT_PERRY_TRUNK_NOTES, GAIT_PERRY_TRUNK_UNREAD, GAIT_WHITTLE_METHOD_SRC, GAIT_WHITTLE_VISUAL, GAIT_WHITTLE_SETUP, GAIT_WHITTLE_VIDEO, GAIT_WHITTLE_VARIABLES, GAIT_WHITTLE_FORMULAS, GAIT_WHITTLE_EQUIPMENT, GAIT_WHITTLE_CLINICAL, GAIT_WHITTLE_METHOD_UNREAD, GAIT_WHITTLE_OBS_DIRECTION, GAIT_WHITTLE_OBS_NOTE, GAIT_OBSJ_SRC, GAIT_OBSJ_HOW, GAIT_OBSJ_PHASES, GAIT_OBSJ_JOINTS, GAIT_OBSJ_ATLAS, GAIT_OBSJ_UNREAD, GAIT_OBSC3_SRC, GAIT_OBSC3_USE, GAIT_OBSC3_STEPS, GAIT_OBSC3_FLOW, GAIT_OBSC3_RULES, GAIT_OBSC3_CAUSES, GAIT_OBSC3_EXAMPLES, GAIT_OBSC3_HINTS, GAIT_OBSC3_TESTS, GAIT_OBSC3_STANCE, GAIT_OBSC3_UNREAD, GAIT_OBSA_SRC, GAIT_OBSA_LIST, GAIT_OBSA_PF_BASIC, GAIT_OBSA_PF_PHASES, GAIT_OBSA_PF_CAUSES, GAIT_OBSA_DF, GAIT_OBSA_HINTS, GAIT_OBSA_ATLAS, GAIT_OBSA_DF2, GAIT_OBSA_DF_CAUSES, GAIT_OBSA_SUP_PRO, GAIT_OBSA_MISC, GAIT_OBSA_TOES, GAIT_OBSA_KNEE_PRE, GAIT_OBSA_UNREAD } from '../core/gaitTextbookRef';
 
 function MuscleChips({ items, onOpen }) {
   if (!items || !items.length) return null;
@@ -351,6 +351,64 @@ export default function GaitPhaseGuideCard() {
             <ul className="ml-3 list-disc">{GAIT_OBSC3_STANCE.items.map((t) => <li key={t}>{t}</li>)}</ul>
           </details>
           <div className="mt-1 text-[10px] text-slate-500">{GAIT_OBSC3_UNREAD}</div>
+        </div>
+        <div data-testid="gait-obs-ankle" className="mt-2 rounded-lg border border-slate-200 p-2 text-[11px] dark:border-slate-700">
+          <div className="font-bold">족관절·발가락 비정상 운동 12가지</div>
+          <div className="text-[10px] text-slate-500">{GAIT_OBSA_SRC}</div>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">12가지 정의</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_LIST.map((x) => <li key={x.name}><b>{x.name}</b> — {x.body}</li>)}</ul>
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">과도한 저굴: 보행 단계별 영향</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_PF_BASIC.map((t) => <li key={t}>{t}</li>)}</ul>
+            {GAIT_OBSA_PF_PHASES.map((g) => (
+              <div key={g.phase} className="mt-1"><p className="font-bold">{g.phase}</p>
+                <ul className="ml-3 list-disc">{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
+              </div>
+            ))}
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">과도한 저굴: 원인</summary>
+            {GAIT_OBSA_PF_CAUSES.map((g) => (
+              <div key={g.name} className="mt-1"><p className="font-bold">{g.name}</p>
+                <ul className="ml-3 list-disc">{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
+              </div>
+            ))}
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">과도한 배굴: 단계별 영향</summary>
+            <ul className="ml-3 list-disc">{[...GAIT_OBSA_DF, ...GAIT_OBSA_DF2].map((t) => <li key={t}>{t}</li>)}</ul>
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">과도한 배굴: 원인</summary>
+            {GAIT_OBSA_DF_CAUSES.map((g) => (
+              <div key={g.name} className="mt-1"><p className="font-bold">{g.name}</p>
+                <ul className="ml-3 list-disc">{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
+              </div>
+            ))}
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">과도한 회외(내반) · 회내(외반)</summary>
+            {GAIT_OBSA_SUP_PRO.map((g) => (
+              <div key={g.name} className="mt-1"><p className="font-bold">{g.name}</p>
+                <ul className="ml-3 list-disc">{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
+              </div>
+            ))}
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">발꿈치 · 발가락 끌기 · 반대측 발돋움</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_MISC.map((x) => <li key={x.name}><b>{x.name}</b> — 원인: {x.cause} 영향: {x.effect}</li>)}</ul>
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">발가락 3가지 비정상 운동 (5.2)</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_TOES.map((x) => <li key={x.name}><b>{x.name}</b> — 원인: {x.cause}{x.effect ? ' 영향: ' + x.effect : ''}</li>)}</ul>
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">슬관절 7가지 (5.3 시작)</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_KNEE_PRE.map((t) => <li key={t}>{t}</li>)}</ul>
+          </details>
+          <details className="mt-1"><summary className="cursor-pointer font-bold">임상 힌트 · 주목</summary>
+            <ul className="ml-3 list-disc">{GAIT_OBSA_HINTS.map((t) => <li key={t}>{t}</li>)}</ul>
+          </details>
+          {GAIT_OBSA_ATLAS.map((g) => (
+            <div key={g.name} className="mt-1">
+              <span className="mr-1 text-[10px] font-bold">{g.name}</span>
+              {g.atlas.map((no) => { const a = muscleById(no); return a ? <button key={no} type="button" onClick={() => setAtlasNo(no)} className="mr-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{a.name} 도감</button> : null; })}
+            </div>
+          ))}
+          <div className="mt-1 text-[10px] text-slate-500">{GAIT_OBSA_UNREAD}</div>
         </div>
         <div data-testid="gait-muscle-links">
           <p className="font-black text-slate-900 dark:text-white">걸음에 쓰이는 근육 (근육 도감 연결)</p>
