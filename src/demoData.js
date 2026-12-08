@@ -2095,7 +2095,7 @@ export const aiStore = {
   // 위해 추가 — updatePostureReport와 동일한 낙관적 갱신 + 실패 시 롤백 패턴.
   updateGaitReport: async (mid, rid, patch) => {
     const prev = cache.gaitReports[mid];
-    const touchesAnalysis = Object.keys(patch || {}).some(key => key !== 'momiNote' && key !== 'trainerComment');
+    const touchesAnalysis = Object.keys(patch || {}).some(key => key !== 'momiNote' && key !== 'trainerComment' && key !== 'textbookReview');
     const nextPatch = touchesAnalysis ? { ...patch, analysisUpdatedAt: new Date().toISOString() } : patch;
     cache.gaitReports[mid] = (cache.gaitReports[mid] || []).map(r => r.id === rid ? { ...r, ...nextPatch } : r);
     const u = (cache.gaitReports[mid] || []).find(r => r.id === rid);

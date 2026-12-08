@@ -55,7 +55,7 @@ describe('교재 기반 직접 평가', () => {
   it('보행·스프린트 리포트에 카드 연결', () => {
     for (const f of ['GaitReportDashboard', 'SprintReportDashboard']) {
       const s = fs.readFileSync(`src/ai-measure/menus/${f}.jsx`, 'utf8');
-      expect(s).toContain('<GaitTextbookEvalCard report={report} />');
+      expect(s).toContain('<GaitTextbookEvalCard report={report}'); // 2026-12-08: memberId 도 함께 넘긴다(gait_link_review_1208.test.js)
     }
     expect(fs.readFileSync('src/ai-measure/menus/GaitTextbookEvalCard.jsx', 'utf8')).toContain('data-testid="gait-textbook-eval"');
   });

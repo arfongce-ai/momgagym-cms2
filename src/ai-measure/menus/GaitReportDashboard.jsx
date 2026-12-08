@@ -185,7 +185,7 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
           {clinicalFlags.map((f) => <ClinicalFlagCard key={f.key} flag={f} />)}
           {/* [2026-11-23] 접지·체공·오버스트라이드·팔 스윙 + 쉬운 말 피드백 */}
           <RunMechanicsCard metrics={m} orientation={report?.orientation || null} />
-          <GaitTextbookEvalCard report={report} />
+          <GaitTextbookEvalCard report={report} memberId={resolvedMember?.id} />
           <GaitPhaseGuideCard />
           {/* [Axis3 확장 2026-08-08] MomiAutoNote — PostureReport.jsx와 동일 패턴.
               gait_reports 컬렉션을 jump와 공유하므로 updateGaitReport를 그대로 쓴다. */}
