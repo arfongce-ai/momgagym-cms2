@@ -46,10 +46,20 @@ function pelvicItem(m, orientation) {
     causes: [
       `${opp} 대퇴근막장근·중둔근·소둔근 근력 저하 — 교재상 중간 입각기에 골반 측방경사(정상 약 4°)를 이 근육들이 원심성으로 제어합니다(2.6 고관절, p.78~88)`,
       '통증을 피하느라 외전근 활동이 줄어드는 경우',
+      `${opp} 외전근군 근력부족으로 ${side} 골반이 처지면 ${opp} 고관절이 과도하게 내전됩니다 — 교재 5.4.6 "골반의 반대측 아래로 처짐의 이차적 현상"(p.165, 그림 5.36)`,
+      '내전근군 구축(또는 드문 반대측 외전근군 구축)이 있어도 반대측 골반이 처집니다(p.165, 그림 5.35)',
     ],
-    effects: ['한쪽 다리로 서는 시기의 골반 안정이 깨져 보행 안정성과 충격 전달이 나빠집니다.'],
-    check: ['후방 영상에서 입각 다리 쪽 골반이 처지는지 확인', '한쪽 다리 지지 안정성 체크와 중둔근 도수근력검사(3장 3.6)로 확정'],
-    ref: '교재 2.6 고관절 p.78~88, 3장 3.6',
+    effects: [
+      '한쪽 다리로 서는 시기의 골반 안정이 깨져 보행 안정성과 충격 전달이 나빠집니다.',
+      '지지면이 줄고 다리 안정성이 떨어지며, 처진 쪽 다리의 토우 클리어런스가 저해될 수 있습니다(5.4.6, p.165).',
+    ],
+    check: [
+      '후방 영상에서 입각 다리 쪽 골반이 처지는지 확인',
+      `${opp} 중둔근 도수근력검사(MMT 3 이하이면 골반·체간을 안정위치에 유지하지 못함, p.166)와 한쪽 다리 지지 안정성 체크(3장 3.6)`,
+      '지구력 부족이 숨어 있을 수 있어, 약 30분 걷게 한 직후에 MMT를 다시 시행(p.166)',
+      '서 있을 때 골반이 한쪽으로 기운 자세인지 확인 — 보행 중 한쪽 과도한 내전·반대쪽 과도한 외전으로 이어질 수 있어 양측 가동범위와 근육제어를 함께 평가(p.167)',
+    ],
+    ref: '교재 2.6 고관절 p.78~88, 3장 3.6, 5.4.6 p.165~167',
     atlas: [19, 20, 21],
   };
 }
@@ -94,11 +104,105 @@ function strideItem(m, orientation) {
     causes: [
       `${other} 다리: 과도한 저굴로 발꿈치 흔들지레 감소, 발꿈치를 못 드는 경우(하퇴삼두근 근력부족·족관절 또는 중족골두 통증·발가락 신전 부족) → 반대측 보폭(STED) 축소(5.1.1·5.1.6, p.130~145)`,
       `${short} 다리: 고관절 굴곡·슬관절 신전 부족(발가락 끌기 원인과 같은 항목, 5.1.7 p.145)`,
+      `${short} 다리 고관절 굴곡제한 — 굴근군 근력부족·운동제어 장애·신근군 과긴장·통증·가동범위 제한이 원인이고 결과적으로 보폭(STED)이 축소됩니다(5.4.1, p.158~159)`,
+      `${short} 다리 말기 유각기의 되돌림(후퇴) 움직임 — 대퇴사두근 마비·슬곡근 과긴장 등으로 무릎을 미리 뻗히려는 대상운동이며 결과적으로 보폭이 단축됩니다(5.4.3, p.162~163)`,
     ],
     effects: ['보행속도가 줄고 에너지 소비가 늘며, 짧은 쪽은 발가락 끌기·걸려 넘어질 위험이 커질 수 있습니다.'],
     check: ['측면 영상에서 입각 다리의 발꿈치 들기 유무와 발꿈치→전족부 순서 확인', '발목 가동범위와 하퇴삼두근 근력 확인'],
     ref: '교재 5.1.1 p.130~133, 5.1.6~5.1.7 p.145',
     atlas: [34, 35, 48],
+  };
+}
+
+// 과도한 고관절 내전(가위걸음·교차보행) — 후면·정면 전용. 교재 5.4.6 p.164~167
+function adductionItem(m, orientation) {
+  if (orientation !== 'back' && orientation !== 'front') return null;
+  const sc = m.scissoringAssessment && m.scissoringAssessment.level !== 'normal' ? m.scissoringAssessment : null;
+  const cr = m.crossoverAssessment && m.crossoverAssessment.level !== 'normal' ? m.crossoverAssessment : null;
+  if (!sc && !cr) return null;
+  const level = (sc && sc.level === 'risk') || (cr && cr.level === 'risk') ? 'risk' : 'caution';
+  const parts = [];
+  if (sc) parts.push(`무릎이 정중선을 넘어 교차한 프레임 ${sc.crossedPct}%(앱 임계 ${sc.flagPct}%)`);
+  if (cr) parts.push(`발이 정중선을 넘어 착지한 프레임 ${cr.crossedPct}%(앱 임계 ${cr.flagPct}%)`);
+  return {
+    key: 'tb_adduction',
+    title: '과도한 고관절 내전 — 가위걸음 경향',
+    level,
+    measured: parts.join(' · '),
+    verdict: level === 'risk'
+      ? '다리가 몸 중심선을 넘어 교차합니다. 교재의 "과도한 고관절 내전"(극단적이면 가위걸음)으로 평가됩니다. 단, 고관절 굴곡·내회전 때문에 대퇴가 내전한 것처럼 보이고 발꿈치가 바깥을 향하는 "거짓내전"과는 영상으로 구분해야 합니다.'
+      : '다리가 몸 중심선을 넘는 경향이 일부 프레임에서 관찰됩니다. 교재의 "과도한 고관절 내전" 초기 소견으로 평가하며, 거짓내전 여부는 영상으로 구분합니다.',
+    causes: [
+      '내전근군의 과도한 활동 또는 구축(그림 5.35) — 자주 내회전·굴곡 경축을 동반(5.4.6, p.165)',
+      '같은측 외전근군(중둔근 등) 근력부족으로 반대측 골반이 처지면서 생기는 이차적 현상(그림 5.36, p.165)',
+      '유각기: 장골근 활동이 약하면 장내전근·단내전근·박근이 고관절을 굴곡시키며 동시에 과도한 내전을 일으키고, 유각기 다리가 내전근군을 늘려 경축을 만들 수 있음(편마비 환자 3개 근육 검사 권장, p.166)',
+    ],
+    effects: ['지지면 축소와 다리 안정성 저하, 반대측 골반 처짐으로 반대측 토우 클리어런스 저해(p.165).'],
+    check: [
+      '영상에서 대퇴가 내전한 것인지, 고관절 굴곡·내회전으로 발꿈치가 바깥을 향하는 거짓내전인지 구분(p.166~167)',
+      '누운 자세에서 구축이 완화되는지 확인(내전근군 구축이면 배와위에서 완화, p.165)',
+      '골반 처짐 항목이 같이 나오면 중둔근 근력(MMT)과 지구력 확인(p.166)',
+    ],
+    ref: '교재 5.4.6 p.164~167',
+    atlas: [19, 20],
+  };
+}
+
+// 과도한 고관절 외전(보행 폭 넓음) — 후면·정면 전용. 교재 5.4.7 p.167
+function abductionItem(m, orientation) {
+  const w = m.stepWidthAssessment;
+  if ((orientation !== 'back' && orientation !== 'front') || !w || w.level === 'normal') return null;
+  return {
+    key: 'tb_abduction',
+    title: '보행 폭이 넓음 — 과도한 고관절 외전 소견 가능',
+    level: w.level,
+    measured: `보행 폭이 측정 중 최대 신장 대비 ${w.widthPct}%(앱 임계 ${w.flagPct}%)`,
+    verdict: w.level === 'risk'
+      ? '두 발 사이 간격이 뚜렷하게 넓습니다. 교재 5.4.7의 "과도한 고관절 외전"(지지면 증대·유효길이 단축) 소견과 연결되며, 균형 불안정으로 지지면을 넓히는 경우와는 영상으로 구분해야 합니다.'
+      : '두 발 사이 간격이 다소 넓은 경향입니다. 과도한 고관절 외전 초기 소견일 수 있어 영상으로 확인합니다.',
+    causes: [
+      '외전근군의 구축(5.4.7, p.167)',
+      '관찰지절의 유효길이 연장 — 연장된 다리의 토우 클리어런스를 얻기 위한 대상운동(p.167)',
+      '골반이 기운 자세: 한쪽은 과도한 내전, 반대쪽은 과도한 외전이 생김 — 양측 가동범위와 근육제어를 함께 평가(p.167)',
+    ],
+    effects: ['입각기 외전은 지지면을 넓히지만 반대측으로 체중을 옮기는 데 에너지가 많이 들고, 유각기에는 유효길이가 줄어 발을 떼기 쉬워집니다(p.167).'],
+    check: ['후방·전방 영상에서 외전이 한쪽인지 양쪽인지 확인', '서 있는 자세에서 골반 기울기와 외전근군 길이 확인', '균형이 불안해서 넓게 걷는 것인지(낙상 위험 신호) 별도로 확인'],
+    ref: '교재 5.4.7 p.167',
+    atlas: [19, 21],
+  };
+}
+
+// 발 진행각 이상 — 과도한 고관절 내회전(toe-in)·외회전(toe-out). 후면·정면 전용. 교재 5.4.4~5.4.5 p.163~164
+function toeRotationItem(m, orientation) {
+  const t = m.toeAngleAssessment;
+  if ((orientation !== 'back' && orientation !== 'front') || !t || t.level === 'normal' || !t.direction) return null;
+  const side = SIDE[t.side] || '';
+  const isIn = t.direction === 'in';
+  const pct = t.side === 'left' ? t.leftPct : t.rightPct;
+  const dirTxt = isIn ? '안쪽(toe-in)' : '바깥쪽(toe-out)';
+  return {
+    key: 'tb_toe_rotation',
+    title: isIn ? `${side} 발끝 안쪽 향함 — 과도한 고관절 내회전 소견` : `${side} 발끝 바깥쪽 향함 — 과도한 고관절 외회전 소견`,
+    level: t.level,
+    measured: `${side} 발끝이 ${dirTxt}으로 향하는 참고 지표 ${num(pct) != null ? Math.abs(pct) + '%' : '-'}(앱 임계 ${t.flagPct}%, 2D 투영 근사치)`,
+    verdict: `${side} 발이 ${dirTxt}으로 향합니다. 교재상 보행 중 정상 고관절 회전은 각 방향 5° 이내라 눈으로 보이지 않으므로, 관찰될 정도의 회전은 과도한 ${isIn ? '내' : '외'}회전으로 평가됩니다. 다만 이 값은 영상 평면 근사치이며, 원인이 고관절이 아니라 골반·체간 회전일 수도 있습니다(p.164).`,
+    causes: isIn
+      ? [
+        '내회전근의 과도한 활동 또는 구축(p.163)',
+        '대퇴골의 전염(anterior torsion)(p.163)',
+        '대퇴사두근 근력부족 시 슬관절 안정성을 높이려는 의도적 운동(p.163~164)',
+        '대퇴근막장근·중둔근 전부조직의 과도한 활동, 반막양근·반건양근의 경축(p.164)',
+      ]
+      : [
+        '외회전 자세 구축, 족관절 배굴 제한(p.164)',
+        '유각기: 굴근군 근력부족과 무관하게 다리를 앞으로 보내거나 토우 클리어런스를 얻으려는 의도적 운동(p.164)',
+      ],
+    effects: isIn
+      ? ['다리의 기능적 변화로 전방 움직임과 발 떼기가 저해될 수 있고, 부하 반응기·중간 입각기에 슬관절 외측 부하가 커집니다(p.163~164).']
+      : ['입각기에 지지면은 넓어지나 전족부 흔들지레 기능이 저해되고, 체중을 앞으로 옮길 때 내측 슬관절 구성체 부하가 커집니다. 유각기에는 토우 클리어런스를 얻기 쉬워집니다(p.164).'],
+    check: ['후방·정면 영상에서 발끝 방향이 좌우 모두인지 한쪽인지 확인', '골반·체간 회전이 원인은 아닌지 먼저 구분(p.164)', isIn ? '고관절 내회전 가동범위와 대퇴골 전염 여부 확인' : '고관절 외회전 자세 구축과 족관절 배굴 가동범위 확인'],
+    ref: '교재 5.4.4~5.4.5 p.163~164',
+    atlas: isIn ? [19, 20, 21] : [18],
   };
 }
 
@@ -248,7 +352,7 @@ function kneeAlignItem(m, orientation) {
 export function buildTextbookEvaluation(m, orientation) {
   const mm = m || {};
   const o = orientation || null;
-  const items = [pelvicItem(mm, o), trunkItem(mm, o), strideItem(mm, o), kneeSymItem(mm), ankleRomItem(mm, o), kneeAlignItem(mm, o)]
+  const items = [pelvicItem(mm, o), adductionItem(mm, o), abductionItem(mm, o), toeRotationItem(mm, o), trunkItem(mm, o), strideItem(mm, o), kneeSymItem(mm), ankleRomItem(mm, o), kneeAlignItem(mm, o)]
     .filter(Boolean)
     .sort((a, b) => (LEVEL_RANK[b.level] || 0) - (LEVEL_RANK[a.level] || 0));
   const risk = items.filter((i) => i.level === 'risk').length;
@@ -257,6 +361,7 @@ export function buildTextbookEvaluation(m, orientation) {
     '걸음 단계별(초기 닿기·부하 반응기·중간 입각기 등) 관절 각도는 이번 측정에서 재지 않아, 교재의 단계별 항목(낮은 발꿈치·발바닥 닿기·과도한 저굴·배굴 등)은 평가하지 못했습니다. 영상으로 확인해 주세요.',
   ];
   notEvaluated.push('슬관절의 과도한 굴곡·과신전·급격한 신전·동요·반대측 과도한 굴곡(교재 5.3.2~5.3.4, 5.3.6)은 단계별 무릎 각도와 방향(중립 초과) 정보가 없어 평가하지 못했습니다.');
+  notEvaluated.push('고관절의 굴곡제한·과도한 굴곡·되돌림 움직임, 단계별 내회전·외회전 정도(교재 5.4.1~5.4.5)는 단계별 고관절 각도와 회전을 재지 않아 평가하지 못했습니다. 골반 들어 올림·앞뒤 기울어짐(교재 5.5)도 아직 측정하지 않습니다. 골반 낙하와 발 방향·교차는 위 항목에서만 평가됩니다.');
   if (!o) notEvaluated.push('촬영 방향(측면·후면·정면)이 기록되지 않아 방향 전용 항목은 평가에서 제외했습니다.');
   const summary = items.length === 0
     ? '이번 측정값 범위에서는 교재 항목과 연결되는 이상 소견이 없습니다.'
