@@ -50,10 +50,14 @@ describe('Perry 9장 원자료 저장(사진 확대 대조값)', () => {
     expect(GAIT_PERRY_LIMB_NOTES.join('\n')).toMatch(/12%.*18%.*20%.*50%/);
     expect(GAIT_PERRY_LIMB_SYNERGY[2].desc).toContain('4 cm');
   });
-  it('책 안 표기 차이는 flag에, 안 담은 곳은 unread에 남긴다', () => {
+  it('단계별로 다른 값은 flag가 아니라 notes에, 뜻이 불명확한 곳만 flag에 남긴다', () => {
     const f = GAIT_PERRY_LIMB_FLAGS.join('\n');
-    expect(f).toMatch(/10°.*3°~5°/);
-    expect(f).toContain('4°');
+    const n = GAIT_PERRY_LIMB_NOTES.join('\n');
+    expect(n).toMatch(/중간입각기 약 5°.*말기입각기 약 10°.*3°~5°/);
+    expect(n).toContain('38%');
+    expect(n).toContain('약 4°');
+    expect(f).not.toMatch(/서로 다릅니다/);
+    expect(f).not.toContain('3°~5°');
     expect(f).toContain('확인 못 함');
     expect(GAIT_PERRY_LIMB_UNREAD).toContain('담지 않았습니다');
   });
@@ -85,7 +89,8 @@ describe('Perry 9장을 기존 평가·표의 근거에 접목(판정 기준은 
     const t = txt(it);
     expect(t).toContain('저측굴곡 약 15°');
     expect(t).toContain('약 4 cm');
-    expect(t).toContain('책 안에서도 다름');
+    expect(t).not.toContain('책 안에서도 다름');
+    expect(t).toContain('p.161은 말기입각기 3~5°');
     expect(it.ref).toContain('9장');
   });
   it('보폭: 말기유각기 슬곡근 22~38% MMT, 단계 자세 확인', () => {
