@@ -68,6 +68,16 @@ describe('Perry 13장 엉덩관절 보행의 편위 상수(사진 11장 대조)'
     expect(GAIT_PERRYHIPDEV_UNREAD).toContain('읽지 않았습니다');
     expect(GAIT_PERRYHIPDEV_UNREAD).toContain('체간과 골반');
   });
+  it('웹 대조로 우세한 쪽을 반영: 제한된 굴곡=굴곡 부족, 내전 원인=외전근 약증, 중간유각기 25°', () => {
+    expect(item('제한된 굴곡').def).toContain('더 작은');
+    expect(item('과도한 내전').causes[0]).toBe('반대측 골반이 떨어지는 외전근의 약증');
+    const f = GAIT_PERRYHIPDEV_FLAGS.join('\n');
+    expect(f).toContain('2026-12-09 웹 대조');
+    expect(f).toContain('앱은 외전근 약증으로 읽습니다');
+    expect(f).toContain('앱은 9장 표값(25°/20°)');
+    expect(PHASE_REF_END.msw.hip).toBe(25);
+    expect(PHASE_REF_END.tsw.hip).toBe(20);
+  });
   it('AI 표기 없음', () => {
     const all = JSON.stringify([GAIT_PERRYHIPDEV_INTRO, GAIT_PERRYHIPDEV_ITEMS, GAIT_PERRYHIPDEV_MECH, GAIT_PERRYHIPDEV_FLAGS, GAIT_PERRYHIPDEV_UNREAD]);
     expect(/\bAI\b/.test(all)).toBe(false);
@@ -142,6 +152,7 @@ describe('체중 받을 때 고관절 과도한 굽힘 후보(hip_flex_excess_lr
     expect(ev.causes).toContain('엉덩관절 굴곡 구축');
     expect(ev.ref).toContain('13장 p.240~246');
     expect(txt(ev)).toContain('골반 기울기');
+    expect(txt(ev)).toContain('정상 고관절각 25~30°');
     expect(/\bAI\b/.test(txt(ev))).toBe(false);
   });
   it('평가 카드 항목·전/후 비교 행으로 이어진다', () => {
