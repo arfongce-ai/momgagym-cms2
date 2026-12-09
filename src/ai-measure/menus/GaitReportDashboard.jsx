@@ -23,6 +23,7 @@ import ClinicalFlagCard, { buildClinicalFlags } from './ClinicalFlagCard.jsx';
 import RunMechanicsCard from './RunMechanicsCard.jsx';
 import GaitPhaseGuideCard from './GaitPhaseGuideCard.jsx';
 import GaitTextbookEvalCard from './GaitTextbookEvalCard.jsx';
+import { phaseChangeRows } from '../core/gaitPhaseEval';
 // [측정 결과시트 공용화 2026-11-15] 점수 막대·먼저 볼 것·항목별 눈금(extractKeyMetrics 단일 소스)
 import QuickResultSheet from '../../components/report/QuickResultSheet.jsx';
 import MuscleBodyMap from './MuscleBodyMap.jsx';
@@ -58,6 +59,8 @@ function buildGaitChangeSummary(m, previousReport, orientation) {
     // [2026-11-23] 접지 시간(짧을수록 가벼움)·오버스트라이드(낮을수록 좋음) — 같은 걷기/달리기 모드일 때만 비교
     computeChangeRow('접지 시간', sameMode ? pm.runMechanics?.contact?.avgMs : null, sameMode ? m.runMechanics?.contact?.avgMs : null, 'ms', 'lowerBetter'),
     computeChangeRow('발 닿는 위치(앞)', pm.runMechanics?.overstride?.avgPct, m.runMechanics?.overstride?.avgPct, '%', 'lowerBetter'),
+    // [2026-12-09] 걸음 단계별 각도(측면 촬영, 둘 다 단계 분석이 된 경우만)
+    ...phaseChangeRows(pm.phaseAnalysis, m.phaseAnalysis),
   ];
   return summarizeChanges(rows, reportDateOnly(previousReport));
 }
