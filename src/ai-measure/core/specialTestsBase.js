@@ -6,7 +6,7 @@
 //  설계 원칙 (2026-12-09 합의)
 //   · 기존 측정과 별개의 새 탭(registry id 'special')이다. 저장은 기존 세션(aiStore.addSession)에
 //     menu:'special', data.kind:'special_test' 로 얹는다(새 컬렉션 없음).
-//   · 실시간 녹화가 아니라 "체크" 방식: 양성/음성/통증만/시행불가 + VAS(0~100mm).
+//   · 실시간 녹화가 아니라 "체크" 방식: 양성/음성/통증만/시행불가 + VAS(0~10 점).
 //   · 대상 부위: 신규등록 문진(member.intake)에서 통증 체크를 한 부위. 문진이 없으면 직접 고른다.
 //   · 추천은 부위당 3개. 기본 세트 + 트레이너가 고른 S(주관적 증상) 칩으로 가산한다.
 //     의뢰·위험 표시(caution) 검사는 추천하지 않는다.
@@ -215,7 +215,7 @@ export function emptySubjective(regionId = '') {
 const clampVas = (v) => {
   const n = Number(v);
   if (v === null || v === '' || v === undefined || !Number.isFinite(n)) return null;
-  return Math.max(0, Math.min(100, Math.round(n)));
+  return Math.max(0, Math.min(10, Math.round(n)));
 };
 export { clampVas };
 
@@ -377,9 +377,9 @@ export function specialHistoryMetrics(payload = {}) {
   const p = payload && typeof payload === 'object' ? payload : {};
   const sm = p.summary || summarizeSpecial(p.tests, p.subjective);
   const out = [];
-  if (Number.isFinite(sm.vasNow)) out.push({ key: 'vasNow', label: '지금 통증(VAS)', displayValue: String(sm.vasNow), unit: 'mm', value: sm.vasNow });
+  if (Number.isFinite(sm.vasNow)) out.push({ key: 'vasNow', label: '지금 통증(VAS)', displayValue: String(sm.vasNow), unit: '/10', value: sm.vasNow });
   if (sm.testedCount > 0) out.push({ key: 'positive', label: '양성', displayValue: `${sm.positiveCount}/${sm.testedCount}`, unit: '건', value: sm.positiveCount });
-  if (Number.isFinite(sm.vasWorst)) out.push({ key: 'vasWorst', label: '최근 최고(VAS)', displayValue: String(sm.vasWorst), unit: 'mm', value: sm.vasWorst });
+  if (Number.isFinite(sm.vasWorst)) out.push({ key: 'vasWorst', label: '최근 최고(VAS)', displayValue: String(sm.vasWorst), unit: '/10', value: sm.vasWorst });
   return out;
 }
 
@@ -414,12 +414,12 @@ export function buildSpecialLinks({ regionId, side = '', bodyRecords = [], postu
   const region = REGION_BY_ID[regionId];
   if (!region) return out;
 
-  // 1) 신체정보: 최근 14일 통증 NRS(0~10) — VAS(0~100mm)와 단위가 달라 환산하지 않고 나란히만 보여 준다.
+  // 1) 신체정보: 최근 14일 통증 NRS(0~10) — VAS(0~10)와 같은 눈금이지만 측정 시점·방법이 달라 합치지 않고 나란히만 보여 준다.
   const body = [...(Array.isArray(bodyRecords) ? bodyRecords : [])]
     .filter((r) => r && r.painNrs !== '' && r.painNrs != null && Number.isFinite(Number(r.painNrs)))
     .sort((a, b) => tsOf(b) - tsOf(a))[0];
   if (body && (!tsOf(body) || now - tsOf(body) <= BODY_PAIN_DAYS * DAY)) {
-    out.push({ source: 'body', label: LINK_SOURCE_LABEL.body, tone: 'info', text: `최근 신체정보(${ymd(body)}) 통증 NRS ${Number(body.painNrs)}/10 — 이번 VAS와 단위가 달라 환산하지 않고 참고로만 봅니다.` });
+    out.push({ source: 'body', label: LINK_SOURCE_LABEL.body, tone: 'info', text: `최근 신체정보(${ymd(body)}) 통증 NRS ${Number(body.painNrs)}/10 — 이번 VAS와 측정 시점이 달라 합치지 않고 참고로만 봅니다.` });
   }
 
   // 2) 자세·체형: 저장된 값만(판정 없음). 부위별로 관련 지표만 고른다.

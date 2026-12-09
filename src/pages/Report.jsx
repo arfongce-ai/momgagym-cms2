@@ -874,7 +874,7 @@ export function extractSessionMetric(session) {
     }
     case 'paps':    return { value: Number.isFinite(d.value) ? d.value : null, unit: d.unit || '', label: `${d.testLabel || 'PAPS 테스트'}${d.variant === 'knee' ? ' (무릎)' : ''}` };
     // [스페셜 테스트 2026-12-09] 추이는 '지금 통증 VAS'(낮을수록 좋음). 부위별로 묶인 목록(menuGroupKey)이라 같은 부위끼리만 비교된다.
-    case 'special': return { value: Number.isFinite(d.summary?.vasNow) ? d.summary.vasNow : null, unit: 'mm', label: `통증 VAS · ${d.regionLabel || '스페셜 테스트'} · 양성 ${d.summary?.positiveCount ?? 0}/${d.summary?.testedCount ?? 0}`, lowerBetter: true };
+    case 'special': return { value: Number.isFinite(d.summary?.vasNow) ? d.summary.vasNow : null, unit: '/10', label: `통증 VAS · ${d.regionLabel || '스페셜 테스트'} · 양성 ${d.summary?.positiveCount ?? 0}/${d.summary?.testedCount ?? 0}`, lowerBetter: true };
     case 'senior':  return { value: Number.isFinite(d.value) ? d.value : null, unit: d.unit || '', label: `${d.testLabel || '시니어 테스트'}${d.statusLabel ? ` (${d.statusLabel})` : ''}` };
     case 'rsi':     return { value: d.rsi, unit: '', label: `RSI · 높이 ${d.heightCm ?? '-'}cm` };
     case 'vbt':     return { value: plausibleVelocity(d.meanVelocity), unit: 'm/s', label: `평균속도 (${d.zone ?? ''})` };

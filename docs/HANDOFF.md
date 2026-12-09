@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-09 · Claude Code · 스페셜 테스트 VAS 0~100mm → 0~10 변경 (브랜치 feat/special-vas-10)
+- 요청: 통증 VAS를 0~100이 아니라 0~10으로. 정수 1점 단위, 0 = 통증 없음, 10 = 상상할 수 있는 최악. 단위 표기는 mm → `/10`.
+- 변경: `specialTestsBase.js` clampVas(0~10)·측정이력 단위·신체정보 NRS 안내문, `SpecialTestMeasure.jsx` VasSlider(max 10), `SpecialTestReportSheet.jsx` 안내문·타일 단위, `reportService.js`·`Report.jsx` 단위, `measureHowTo.js` 안내문. 테스트 2개 값 갱신.
+- 기존 저장분: 값을 환산하지 않음. 0~100으로 저장된 세션이 있으면 10으로 잘려 보임(PR #174 병합 당일이라 실제 기록은 없을 가능성이 큼 — 확인 못 함).
+- 검증: `npm test` 418 파일 / 4807 통과, `npm run build` 통과, eslint 오류 0.
+
 ### 2026-12-09 · Claude Code · AI 분석 "스페셜 테스트" 탭 신설 (브랜치 feat/special-test-1209)
 - 요청: 스페셜 테스트 가이드(special-test-guide.vercel.app)를 AI 분석에 새 탭으로. 신규등록 문진 통증 부위 연동, S/O, 부위별 추천 3개, VAS 가로 막대, 체크 방식, 회차 비교, 기존 측정 연계.
 - 새 탭 `special`(15번, 전용 묶음 '스페셜 테스트'). **번호가 한 칸씩 밀림**: 전/후 비교 15→16, 영상 확인 16→17, 일반 녹화 17→18, 초시계 18→19(1~14번은 그대로). 음성 명령은 이름 기준이라 영향 없음.

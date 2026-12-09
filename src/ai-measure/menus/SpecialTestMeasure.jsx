@@ -51,7 +51,7 @@ function Choice({ options, value, onChange, testId }) {
   );
 }
 
-/** VAS 가로 막대(0~100mm). 값이 null 이면 '미입력'이고, 막대를 만지면 입력된다. */
+/** VAS 가로 막대(0~10, 1점 단위). 값이 null 이면 '미입력'이고, 막대를 만지면 입력된다. */
 export function VasSlider({ value, onChange, label, testId }) {
   const has = value != null;
   const v = has ? value : 0;
@@ -59,10 +59,10 @@ export function VasSlider({ value, onChange, label, testId }) {
     <div data-testid={testId} className="space-y-0.5">
       <div className="flex items-center justify-between text-[11px] font-black">
         <span>{label}</span>
-        <span className="font-mono">{has ? `${v} mm` : '미입력'}</span>
+        <span className="font-mono">{has ? `${v} / 10` : '미입력'}</span>
       </div>
       <input
-        type="range" min="0" max="100" step="1" value={v} aria-label={label}
+        type="range" min="0" max="10" step="1" value={v} aria-label={label}
         onChange={(e) => onChange(Number(e.target.value))}
         onClick={(e) => { if (!has) onChange(Number(e.currentTarget.value)); }}
         data-testid={testId ? `${testId}-range` : undefined}
@@ -71,7 +71,7 @@ export function VasSlider({ value, onChange, label, testId }) {
       <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
         <span>0 통증 없음</span>
         {has && <button type="button" onClick={() => onChange(null)} className="rounded border border-slate-300 px-1.5 text-[10px] font-bold dark:border-slate-600" data-testid={testId ? `${testId}-clear` : undefined}>지우기</button>}
-        <span>100 최악</span>
+        <span>10 최악</span>
       </div>
     </div>
   );
