@@ -6,6 +6,7 @@ import {
   purposeOf, filterSpecialTests, briefSteps, recommendSpecialTests, regionsFromIntake, prefillSubjective,
   buildSpecialRecord, compareSpecial, specialHistory, vasTrend, buildSpecialLinks, clampVas,
   hasRedFlag, emptySubjective, SPECIAL_KIND,
+  hasHealthConsent, consentBlockReason, verifySavedSpecial,
 } from '../ai-measure/core/specialTests';
 
 const EXPECTED_COUNTS = { neck: 16, shoulder: 49, thoracic: 4, elbow: 17, wrist: 10, lumbar: 8, pelvis: 23, knee: 25, ankle: 14, nerve: 9, vestibular: 4 };
@@ -252,5 +253,43 @@ describe('기존 측정 연계(신체정보·자세·ROM)', () => {
     const l = buildSpecialLinks({ regionId: 'knee', now }).find((x) => x.source === 'imaging');
     expect(l.text).toContain('근골격계 영상 확인');
     expect(l.text).not.toMatch(/\d+번/);
+  });
+});
+
+describe('건강정보 동의 · 저장 확인 · 시행 개수', () => {
+  it('건강정보 동의(healthConsent === true)한 등록 회원만 쓸 수 있다', () => {
+    expect(hasHealthConsent({ id: 'a', intake: { healthConsent: true } })).toBe(true);
+    expect(hasHealthConsent({ id: 'a', intake: { healthConsent: false } })).toBe(false);
+    expect(hasHealthConsent({ id: 'a', intake: { healthConsent: 'true' } })).toBe(false);
+    expect(hasHealthConsent({ id: 'a' })).toBe(false);
+    expect(hasHealthConsent({ isVirtual: true, intake: { healthConsent: true } })).toBe(false);
+    expect(hasHealthConsent(null)).toBe(false);
+    expect(consentBlockReason({ id: 'a', intake: { healthConsent: true } })).toBe('');
+    expect(consentBlockReason(null)).toContain('회원을 먼저');
+    expect(consentBlockReason({ isVirtual: true })).toContain('미등록회원');
+    expect(consentBlockReason({ id: 'a' })).toContain('문진이 없어');
+    expect(consentBlockReason({ id: 'a', intake: { healthConsent: false } })).toContain('동의하지 않았습니다');
+  });
+  it('추천 3개 중 1개·2개만 시행해도 그대로 저장 기록이 된다(안 한 검사는 빠짐)', () => {
+    const ids = ['lachman', 'valgus-stress-knee', 'mcmurray'];
+    const one = buildSpecialRecord({ regionId: 'knee', selectedIds: ids, resultsById: { lachman: { L: { result: 'neg' } } }, recommendedIds: ids });
+    expect(one.tests.map((t) => t.id)).toEqual(['lachman']);
+    expect(one.summary.testedCount).toBe(1);
+    const two = buildSpecialRecord({ regionId: 'knee', selectedIds: ids, resultsById: { lachman: { L: { result: 'neg' } }, mcmurray: { R: { result: 'pos', vas: 4 } } }, recommendedIds: ids });
+    expect(two.tests.map((t) => t.id)).toEqual(['lachman', 'mcmurray']);
+    expect(two.recommendedIds).toEqual(ids);
+    const zero = buildSpecialRecord({ regionId: 'knee', selectedIds: ids, resultsById: {}, recommendedIds: ids });
+    expect(zero.tests).toEqual([]);
+  });
+  it('저장 확인: 세션 id·종류·부위·건수가 맞아야 성공', () => {
+    const rec = buildSpecialRecord({ regionId: 'knee', selectedIds: ['lachman', 'mcmurray'], resultsById: { lachman: { L: { result: 'neg' } }, mcmurray: { R: { result: 'pos', vas: 4 } } } });
+    const sessions = [{ id: 's1', menu: 'special', data: rec }];
+    expect(verifySavedSpecial(sessions, 's1', rec)).toEqual({ ok: true, reason: '', testedCount: 2, positiveCount: 1 });
+    expect(verifySavedSpecial(sessions, '', rec).ok).toBe(false);
+    expect(verifySavedSpecial(sessions, 's2', rec).reason).toContain('찾지 못');
+    expect(verifySavedSpecial([{ id: 's1', menu: 'senior', data: { kind: 'senior_test' } }], 's1', rec).reason).toContain('종류');
+    expect(verifySavedSpecial(sessions, 's1', { ...rec, regionId: 'ankle' }).reason).toContain('부위');
+    expect(verifySavedSpecial(sessions, 's1', { ...rec, tests: [rec.tests[0]] }).reason).toContain('건수');
+    expect(verifySavedSpecial(null, 's1').ok).toBe(false);
   });
 });

@@ -235,6 +235,40 @@ export const recordDate = (data) => String(data?.startedAt || data?.endedAt || d
 const INTAKE_LEVEL_LABEL = { mild: '약함', moderate: '움직일 때', severe: '일상도 아픔' };
 
 /**
+ * 스페셜 테스트는 건강정보 수집·이용 동의(신규등록 문진, 선택)를 한 등록 회원에게만 쓴다(2026-12-09 대표님 지시).
+ * 미등록회원·회원 미선택·동의 없음·문진 없음이면 false. 동의 값은 member.intake.healthConsent === true 만 인정.
+ */
+export function hasHealthConsent(member) {
+  return !!member && member.isVirtual !== true && member.intake?.healthConsent === true;
+}
+
+/** 동의가 없어 막을 때 화면에 보여 줄 이유(동의가 있으면 빈 문자열). */
+export function consentBlockReason(member) {
+  if (hasHealthConsent(member)) return '';
+  if (!member) return '회원을 먼저 선택하세요.';
+  if (member.isVirtual) return '미등록회원은 건강정보 동의 기록이 없어 스페셜 테스트를 할 수 없습니다.';
+  if (!member.intake) return '신규등록 문진이 없어 건강정보 동의를 확인할 수 없습니다.';
+  return '이 회원은 건강정보 수집·이용에 동의하지 않았습니다.';
+}
+
+/**
+ * 저장 직후 "정말 저장됐는지" 확인. 저장된 세션 목록에서 세션 id 로 찾아 종류·부위·시행 건수가 맞는지 본다.
+ * @returns {{ok:boolean, reason:string, testedCount:number, positiveCount:number}}
+ */
+export function verifySavedSpecial(sessions = [], sessionId = '', record = null) {
+  const none = { ok: false, testedCount: 0, positiveCount: 0 };
+  if (!sessionId) return { ...none, reason: '저장된 기록 번호를 받지 못했습니다.' };
+  const hit = (Array.isArray(sessions) ? sessions : []).find((x) => x?.id === sessionId);
+  if (!hit) return { ...none, reason: '저장 목록에서 이 기록을 찾지 못했습니다.' };
+  if (hit.menu !== 'special' || hit.data?.kind !== SPECIAL_KIND) return { ...none, reason: '저장된 기록의 종류가 다릅니다.' };
+  if (record && hit.data?.regionId !== record.regionId) return { ...none, reason: '저장된 기록의 부위가 다릅니다.' };
+  const sm = hit.data?.summary || summarizeSpecial(hit.data?.tests, hit.data?.subjective);
+  const want = record?.tests?.length;
+  if (Number.isFinite(want) && (hit.data?.tests?.length ?? 0) !== want) return { ...none, reason: '저장된 검사 건수가 화면과 다릅니다.' };
+  return { ok: true, reason: '', testedCount: sm.testedCount || 0, positiveCount: sm.positiveCount || 0 };
+}
+
+/**
  * 회원 문진에서 "통증 체크한 부위"를 스페셜 테스트 부위로 바꾼다.
  * 건강정보 동의(healthConsent)가 없거나 통증이 없으면 빈 배열(= 직접 선택 안내).
  * @returns {Array<{regionId:string, area:string, side:string, level:string, levelLabel:string}>}

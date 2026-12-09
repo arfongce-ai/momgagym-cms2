@@ -36,14 +36,38 @@ describe('스페셜 테스트 화면', () => {
     expect(html).toContain('special-region-knee');   // 직접 선택도 가능
     expect(html).not.toContain('special-no-intake');
   });
-  it('문진이 없거나 동의가 없으면 직접 선택 안내가 나온다', () => {
-    const none = renderToString(<SpecialTestMeasure member={{ id: 'x', name: 'a', intake: { healthConsent: false, pain: [{ area: 'knee' }] } }} />);
-    expect(none).toContain('special-no-intake');
-    expect(none).not.toContain('special-intake-');
-    const guest = renderToString(<SpecialTestMeasure member={{ isVirtual: true, name: '미등록회원' }} />);
-    expect(guest).toContain('special-no-intake');
+  it('건강정보 동의가 없거나 미등록·회원 미선택이면 사용을 막는다(부위 선택도 안 나옴)', () => {
+    const noConsent = renderToString(<SpecialTestMeasure member={{ id: 'x', name: 'a', intake: { healthConsent: false, pain: [{ area: 'knee' }] } }} />);
+    expect(noConsent).toContain('special-no-consent');
+    expect(noConsent).toContain('동의하지 않았습니다');
+    expect(noConsent).not.toContain('special-region-');
+    expect(noConsent).not.toContain('special-intake-');
+    const noIntake = renderToString(<SpecialTestMeasure member={{ id: 'y', name: 'b' }} />);
+    expect(noIntake).toContain('special-no-consent');
+    expect(noIntake).toContain('문진이 없어');
+    const guest = renderToString(<SpecialTestMeasure member={{ isVirtual: true, name: '미등록회원', intake: { healthConsent: true } }} />);
+    expect(guest).toContain('special-no-consent');
+    expect(guest).not.toContain('special-region-');
     const noMember = renderToString(<SpecialTestMeasure />);
-    expect(noMember).toContain('special-region-shoulder');
+    expect(noMember).toContain('special-no-consent');
+    expect(noMember).toContain('회원을 먼저 선택');
+  });
+  it('동의는 했지만 통증 부위가 없으면 부위를 직접 고를 수 있다', () => {
+    const html = renderToString(<SpecialTestMeasure member={{ id: 'z', name: 'c', intake: { healthConsent: true, painNone: true, pain: [] } }} onSave={() => {}} />);
+    expect(html).not.toContain('special-no-consent');
+    expect(html).toContain('special-no-intake');
+    expect(html).toContain('special-region-shoulder');
+    expect(html).not.toContain('special-intake-');
+  });
+  it('화면 소스: 저장 확인·미저장 이탈 확인·1~3개 시행 인정 안내가 들어 있다', () => {
+    const src = readFileSync('src/ai-measure/menus/SpecialTestMeasure.jsx', 'utf8');
+    expect(src).toContain('verifySavedSpecial(');
+    expect(src).toContain('special-verify-ok');
+    expect(src).toContain('special-verify-fail');
+    expect(src).toContain('special-leave-ask');
+    expect(src).toContain('special-count-hint');
+    expect(src).toContain('1개든 2~3개든 필요한 만큼만');
+    expect(src).toContain('if (!consentOk)'); // 저장 직전에도 동의를 다시 확인
   });
   it('VAS 막대는 0~10 가로 막대이고 값이 없으면 미입력으로 보인다', () => {
     const empty = renderToString(<VasSlider value={null} onChange={() => {}} label="지금 통증 (VAS)" testId="v" />);

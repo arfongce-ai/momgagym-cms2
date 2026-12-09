@@ -17,7 +17,7 @@ import {
   SIDE_CHOICES, ONSET_OPTIONS, DURATION_OPTIONS, COURSE_OPTIONS, YESNO_OPTIONS,
   REGION_QUESTIONS, RED_FLAG_QUESTIONS, RED_FLAG_MESSAGE, prefillSubjective, regionsFromIntake, hasRedFlag,
   recommendSpecialTests, RESULT_OPTIONS, SIDE_KEYS, SIDE_LABEL,
-  buildSpecialRecord, specialHistory, compareSpecial, vasTrend, buildSpecialLinks, LINK_SOURCE_LABEL,
+  buildSpecialRecord, hasHealthConsent, consentBlockReason, verifySavedSpecial, specialHistory, compareSpecial, vasTrend, buildSpecialLinks, LINK_SOURCE_LABEL,
 } from '../core/specialTests';
 import SpecialTestReportSheet from '../../components/report/SpecialTestReportSheet';
 
@@ -161,6 +161,9 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
   const [saveState, setSaveState] = useState({ state: 'idle', error: '' });
   const [savedRecord, setSavedRecord] = useState(null);
   const [savedSessionId, setSavedSessionId] = useState('');
+  const [verify, setVerify] = useState(null); // 저장 직후 확인 결과 {ok, reason, testedCount, positiveCount}
+  const [leaveAsk, setLeaveAsk] = useState(''); // 저장 안 한 채 나가려 할 때의 확인('back'|'new'|'menu')
+  const consentOk = hasHealthConsent(member);
 
   // 같은 회원의 기존 기록(회차 비교·연계). 미등록회원은 이력이 없다.
   const [ctx, setCtx] = useState({ sessions: [], posture: [], rom: [] });
@@ -206,9 +209,9 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
     setSelectedIds(recommendSpecialTests({ regionId: id, aggravators: [] }).map((r) => r.id));
     setTouched(false); setResults({}); setNote(''); setCustomQ('');
     setFilters({ region: id, structure: '', purpose: '', query: '' });
-    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null); setSavedSessionId(''); resave.clear();
+    setSaveState({ state: 'idle', error: '' }); setSavedRecord(null); setSavedSessionId(''); setVerify(null); setLeaveAsk(''); resave.clear();
   };
-  const backToPick = () => { setRegionId(''); setIntakeRow(null); setSelectedIds([]); setResults({}); setSavedRecord(null); setSavedSessionId(''); setSaveState({ state: 'idle', error: '' }); resave.clear(); };
+  const backToPick = () => { setRegionId(''); setIntakeRow(null); setSelectedIds([]); setResults({}); setSavedRecord(null); setSavedSessionId(''); setSaveState({ state: 'idle', error: '' }); setVerify(null); setLeaveAsk(''); resave.clear(); };
 
   const setSubField = (patch) => setSub((s) => ({ ...s, ...patch }));
   const toggleAggravator = (id) => {
@@ -248,6 +251,7 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
 
   const save = async () => {
     if (!onSave || !member || saveState.state === 'saving' || saveState.state === 'saved') return;
+    if (!consentOk) { setSaveState({ state: 'error', error: consentBlockReason(member) }); return; }
     setSaveState({ state: 'saving', error: '' });
     endedAtRef.current = new Date().toISOString();
     const record = makeRecord();
@@ -256,20 +260,45 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
       setSavedRecord(record);
       setSavedSessionId(session?.id || '');
       resave.markSaved(session);
-      if (member?.id) setCtx((c) => ({ ...c, sessions: aiStore.getSessions(member.id) || c.sessions }));
+      const nowSessions = member?.id ? (aiStore.getSessions(member.id) || []) : [];
+      if (member?.id) setCtx((c) => ({ ...c, sessions: nowSessions.length ? nowSessions : c.sessions }));
+      setVerify(verifySavedSpecial(nowSessions, session?.id || '', record));
       setSaveState({ state: 'saved', error: '' });
     } catch (e) {
       setSaveState({ state: 'error', error: e?.message || '저장에 실패했습니다.' });
     }
   };
 
+  const unsaved = !!regionId && hasInput && saveState.state !== 'saved';
+  // 저장 안 한 기록이 있으면 나가기 전에 한 번 확인한다(저장유무 확인).
+  const guardedLeave = (kind, go) => { if (unsaved && saveState.state !== 'saving') { setLeaveAsk(kind); return; } go(); };
+  const doneCount = draft ? draft.tests.length : 0;
+
   const redFlag = hasRedFlag(sub);
   const symptomSide = sub.side;
+
+  // 건강정보 수집·이용 동의(신규등록 문진, 선택)를 한 등록 회원만 쓸 수 있다.
+  if (!consentOk) {
+    return (
+      <div className="mx-auto max-w-lg space-y-3 p-3 text-slate-900 dark:text-slate-100" data-testid="special-measure">
+        <div className="flex items-center gap-2">
+          {onBack && <button type="button" onClick={onBack} className="rounded-lg border-2 border-slate-300 px-3 py-1.5 text-sm font-bold dark:border-slate-600" data-testid="special-back">← 메뉴</button>}
+          <h2 className="text-base font-black">스페셜 테스트</h2>
+          {memberLabel && <span className="ml-auto text-xs font-bold text-slate-500">{memberLabel}</span>}
+        </div>
+        <div className="space-y-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs font-bold leading-relaxed text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="special-no-consent">
+          <p className="text-sm font-black">건강정보 동의가 있어야 사용할 수 있습니다</p>
+          <p>{consentBlockReason(member)}</p>
+          <p className="font-semibold">스페셜 테스트는 통증·건강 상태를 다루므로, 신규등록 문진의 <b>[선택] 건강정보 수집·이용 동의</b>를 한 등록 회원에게만 쓸 수 있습니다. 회원 상세에서 문진을 작성·수정하고 동의를 받은 뒤 다시 열어 주세요.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-lg space-y-3 p-3 text-slate-900 dark:text-slate-100" data-testid="special-measure">
       <div className="flex items-center gap-2">
-        {onBack && <button type="button" onClick={regionId && saveState.state !== 'saving' ? backToPick : onBack} className="rounded-lg border-2 border-slate-300 px-3 py-1.5 text-sm font-bold dark:border-slate-600" data-testid="special-back">{regionId ? '← 부위' : '← 메뉴'}</button>}
+        {onBack && <button type="button" onClick={regionId ? (saveState.state !== 'saving' ? () => guardedLeave('back', backToPick) : undefined) : onBack} className="rounded-lg border-2 border-slate-300 px-3 py-1.5 text-sm font-bold dark:border-slate-600" data-testid="special-back">{regionId ? '← 부위' : '← 메뉴'}</button>}
         <h2 className="text-base font-black">스페셜 테스트{regionId ? ` · ${regionLabel(regionId)}` : ''}</h2>
         {memberLabel && <span className="ml-auto text-xs font-bold text-slate-500">{memberLabel}</span>}
       </div>
@@ -295,7 +324,7 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
           ) : (
             <p className="rounded-lg border border-slate-300 p-2 text-[11px] font-bold text-slate-600 dark:border-slate-600 dark:text-slate-300" data-testid="special-no-intake">
               {member && !member.isVirtual
-                ? '신규등록 문진에 통증 체크한 부위가 없거나, 건강정보 사용 동의가 없습니다. 아래에서 부위를 직접 고르세요.'
+                ? '신규등록 문진에 통증 체크한 부위가 없습니다. 아래에서 부위를 직접 고르세요.'
                 : '문진 정보가 없습니다. 아래에서 부위를 직접 고르세요.'}
             </p>
           )}
@@ -376,6 +405,10 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
                 추천 {recs.length}개: {recs.map((r) => `${getSpecialTest(r.id)?.ko}(${r.reasons[0] || ''})`).join(' · ')}
               </p>
             )}
+            <p className="text-[11px] font-semibold text-slate-500" data-testid="special-count-hint">
+              추천은 보통 3개지만 <b>1개든 2~3개든 필요한 만큼만</b> 시행하면 됩니다. 모두 할 필요 없고, 체크하지 않은 검사는 저장되지 않습니다.
+              {selectedIds.length > 0 && <> 지금 <b data-testid="special-count">{doneCount}</b>개 체크 / 담은 검사 {selectedIds.length}개.</>}
+            </p>
             {selectedIds.length === 0 && <p className="text-[11px] font-bold text-slate-500">선택된 검사가 없습니다.</p>}
             {selectedIds.map((id) => {
               const t = getSpecialTest(id);
@@ -449,6 +482,16 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
           {saveState.state === 'saved' && (
             <div className="space-y-1.5">
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">✓ {memberLabel} 측정 이력에 저장했습니다.</p>
+              {verify?.ok && (
+                <p className="rounded-lg bg-emerald-50 p-1.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" data-testid="special-verify-ok">
+                  저장 확인됨 · 검사 {verify.testedCount}건(양성 {verify.positiveCount}건) · {regionLabel(regionId)}
+                </p>
+              )}
+              {verify && !verify.ok && (
+                <p className="rounded-lg border border-amber-400 bg-amber-50 p-1.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" data-testid="special-verify-fail">
+                  ⚠ 저장 확인을 못 했습니다 — {verify.reason} 결과리포트·측정 이력에서 기록이 보이는지 확인해 주세요.
+                </p>
+              )}
               {onViewInReport && !member?.isVirtual && (
                 <button type="button" onClick={onViewInReport} data-testid="special-view-report"
                   className="w-full rounded-xl border-2 border-amber-400 bg-amber-50 py-2.5 text-sm font-black text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">결과리포트에서 저장된 기록 보기 →</button>
@@ -456,11 +499,21 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
               <ResaveBar resave={resave} onResave={doResave} testId="special-resave" />
             </div>
           )}
-          {saveState.error && <p className="text-xs font-bold text-red-600 dark:text-red-400">{saveState.error}</p>}
+          {saveState.error && <p className="text-xs font-bold text-red-600 dark:text-red-400" data-testid="special-save-error">저장되지 않았습니다. {saveState.error}</p>}
+          {unsaved && !leaveAsk && <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300" data-testid="special-unsaved">아직 저장하지 않았습니다 — 체크한 {doneCount}개 검사는 저장해야 기록에 남습니다.</p>}
+          {leaveAsk && (
+            <div className="space-y-1.5 rounded-xl border-2 border-rose-400 bg-rose-50 p-2 dark:bg-rose-500/10" data-testid="special-leave-ask">
+              <p className="text-xs font-black text-rose-800 dark:text-rose-300">저장하지 않은 기록이 있습니다. 저장하지 않고 나갈까요?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setLeaveAsk('')} className="rounded-lg border-2 border-slate-300 py-2 text-xs font-black dark:border-slate-600" data-testid="special-leave-stay">계속 작성</button>
+                <button type="button" onClick={backToPick} className="rounded-lg bg-rose-600 py-2 text-xs font-black text-white" data-testid="special-leave-go">저장 안 하고 나가기</button>
+              </div>
+            </div>
+          )}
           {!member && <p className="text-[11px] font-bold text-slate-500">저장하려면 허브에서 회원을 선택하거나 미등록회원 정보를 입력하세요.</p>}
           {!hasInput && saveState.state !== 'saved' && <p className="text-[11px] font-semibold text-slate-500" data-testid="special-empty-hint">검사를 한 가지 이상 체크하거나 통증 VAS를 입력하면 저장할 수 있습니다.</p>}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={backToPick} disabled={saveState.state === 'saving'} className="rounded-xl border-2 border-slate-300 py-3 text-sm font-bold dark:border-slate-600" data-testid="special-new">
+            <button type="button" onClick={() => guardedLeave('new', backToPick)} disabled={saveState.state === 'saving'} className="rounded-xl border-2 border-slate-300 py-3 text-sm font-bold dark:border-slate-600" data-testid="special-new">
               {saveState.state === 'saved' || !member ? '다른 부위 / 새 기록' : '버리고 부위 다시 선택'}
             </button>
             {member && onSave && saveState.state !== 'saved' ? (
