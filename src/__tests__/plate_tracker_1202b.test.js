@@ -222,7 +222,9 @@ describe('바 위치 출처 선택(한 세트 안에서 섞지 않음)', () => {
     sel.begin(1000);
     expect(sel.step(1033, { hasCandidates: true, wristBar: { x: 0.5, y: 0.5 }, wristRaw: { x: 0.5, y: 0.5 } }).waiting).toBe(true);
     const hist = [{ x: 0.4, y: 0.3, ts: 900 }, { x: 0.4, y: 0.32, ts: 1033 }, { x: 0.4, y: 0.35, ts: 1066 }];
-    const r = sel.step(1066, { plateLocked: true, plateHistory: (since) => hist.filter((h) => h.ts >= since), toMeasure, hasCandidates: true });
+    const lockArgs = { plateLocked: true, plateHistory: (since) => hist.filter((h) => h.ts >= since), toMeasure, hasCandidates: true };
+    expect(sel.step(1066, lockArgs).reset).toBe(false);   // 잠금 직후엔 아직 확인 중(0.3초)
+    const r = sel.step(1400, lockArgs);
     expect(r.reset).toBe(true);
     expect(r.points.map((p) => p.ts)).toEqual([1033, 1066]);   // 녹화 시작(1000) 전 기록은 제외
     expect(sel.source()).toBe('plate');
@@ -244,9 +246,35 @@ describe('바 위치 출처 선택(한 세트 안에서 섞지 않음)', () => {
     let r;
     for (let t = 33; t <= 6033; t += 33) r = sel.step(t, { hasCandidates: true, wristBar: { x: 0.5, y: 0.5 }, wristRaw: { x: 0.5, y: 0.5 } });
     expect(sel.source()).toBe('wrist');
-    r = sel.step(7000, { plateLocked: true, plateHistory: () => [{ x: 0.4, y: 0.3, ts: 6900 }], toMeasure });
+    sel.step(7000, { plateLocked: true, plateHistory: () => [{ x: 0.4, y: 0.3, ts: 6900 }], toMeasure });
+    r = sel.step(7400, { plateLocked: true, plateHistory: () => [{ x: 0.4, y: 0.3, ts: 6900 }], toMeasure });
     expect(r.reset).toBe(true);
     expect(sel.source()).toBe('plate');
+  });
+  it('스쳐 지나간 가짜 잠금(0.3초 미만)은 무시하고 손목을 유지한다', () => {
+    const sel = createBarSourceSelector();
+    sel.begin(0);
+    for (let t = 33; t <= 6033; t += 33) sel.step(t, { hasCandidates: true, plateLocked: t > 6000 && t < 6100, wristBar: { x: 0.5, y: 0.5 }, wristRaw: { x: 0.5, y: 0.5 } });
+    expect(sel.source()).toBe('wrist');
+    sel.step(6100, { plateLocked: false, hasCandidates: true, wristBar: { x: 0.5, y: 0.5 }, wristRaw: { x: 0.5, y: 0.5 } });
+    expect(sel.source()).toBe('wrist');
+  });
+  it('원판을 쓰다가 2.5초 넘게 못 잡으면 손목 기록 전체로 되돌아가고, 그 뒤 다시 잠가도 원판으로 안 바꾼다', () => {
+    const sel = createBarSourceSelector();
+    sel.begin(0);
+    const w = (t) => ({ wristBar: { x: 0.5, y: 0.5 + t / 1e5 }, wristRaw: { x: 0.5, y: 0.5 + t / 1e5 } });
+    const hist = [{ x: 0.3, y: 0.4, ts: 100 }];
+    for (let t = 33; t <= 400; t += 33) sel.step(t, { hasCandidates: true, plateLocked: true, plateHistory: () => hist, toMeasure, ...w(t) });
+    expect(sel.source()).toBe('plate');
+    let r;
+    for (let t = 433; t <= 2800; t += 33) { r = sel.step(t, { hasCandidates: true, plateLocked: false, plateBar: null, ...w(t) }); expect(r.lost).toBe(true); }
+    r = sel.step(3000, { hasCandidates: true, plateLocked: false, plateBar: null, ...w(3000) });
+    expect(r.reset).toBe(true);
+    expect(r.points.length).toBeGreaterThan(50);   // 시작부터의 손목 기록 전체
+    expect(sel.source()).toBe('wrist');
+    expect(sel.demoted()).toBe(true);
+    for (let t = 3033; t <= 4000; t += 33) sel.step(t, { hasCandidates: true, plateLocked: true, plateHistory: () => hist, toMeasure, ...w(t) });
+    expect(sel.source()).toBe('wrist');
   });
 });
 

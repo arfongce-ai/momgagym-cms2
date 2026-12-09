@@ -82,7 +82,7 @@ describe('RecordMeasure.jsx — 손·발 궤적(잔상) 통합', () => {
   it('기존 스켈레톤 회귀 테스트가 고정한 스무딩 블록을 건드리지 않는다', () => {
     // record_measure_skeleton_quality.test.js가 정확히 이 블록만 있어야 한다고
     // 검증한다 — 궤적 기능이 그 안에 코드를 추가하면 안 됨(별도 statement로 분리).
-    expect(rec).toMatch(/if \(landmarks\) \{\s*latestLandmarksRef\.current = smootherRef\.current\(landmarks\);\s*\}/);
+    expect(rec).toMatch(/if \(landmarks\) \{\s*latestLandmarksRef\.current = holdLowVisibility\(smootherRef\.current\(landmarks\), holdMemRef\.current, performance\.now\(\)\);\s*\}/);   // [2026-12-09] 관절별 보존 추가
   });
 
   it('스켈레톤 ON일 때: 같은 프레임에 궤적 버퍼 갱신 + 캔버스를 지우지 않고(clear=false) 겹쳐 그린다', () => {

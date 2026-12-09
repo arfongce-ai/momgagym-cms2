@@ -122,6 +122,9 @@ export default function LiftingMeasure({ member, onSave, onBack, exerciseType, e
   const handleResult = useCallback((lms, ts, video) => {
     const canvas = canvasRef.current;
     if (!canvas || !video) return;
+    // [2026-12-09] 캔버스 크기를 영상 크기에 맞춘다 — video 와 canvas 가 같은 object-contain 이라 내부 크기가 다르면
+    //   스켈레톤·원판 고리가 찌그러져 어긋난다(loadedmetadata 는 <video> 가 마운트되기 전에 등록돼 한 번도 안 불렸음).
+    if (canvas && video?.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
     const cw = canvas.width, ch = canvas.height;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, cw, ch);

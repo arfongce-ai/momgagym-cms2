@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-09 · Claude Code · 스켈레톤 어긋남·바 궤적 불량·18번 스켈레톤 끊김 (브랜치 fix/skeleton-bar-1209)
+- 증상(대표님 영상 2개·캡처 1장): 18번 일반영상녹화 스켈레톤이 30초 중 약 3초만 보임 / 8번 바벨리프팅 스켈레톤·원판 고리가 몸과 어긋남 / 빈 바 스쿼트에서 바 궤적이 엉뚱함.
+- 원인(오프라인 재현): ① VBT·1RM·리프팅 화면의 오버레이 canvas 가 영상 크기로 맞춰진 적이 없음 — `loadedmetadata` 리스너가 `<video>` 마운트 전(idle)에 등록돼 한 번도 안 불림 → canvas 기본 300×150 이 object-contain 으로 영상과 다르게 늘어나 스켈레톤이 세로로 찌그러지고 원판 고리는 납작한 타원. ② 원판 없는 빈 바 → 랙·배경 큰 원(반지름이 코~발목의 0.33배)을 원판으로 잠금, 잠금 후 놓쳐도 선택기가 영영 'plate' 에 묶여 궤적이 끊김. ③ 18번은 같은 프레임을 화면 갱신마다 재추론(60~120Hz)하고 관절 신뢰도가 한 프레임만 떨어져도 그 관절이 통째로 사라짐. 같은 영상을 제 쪽 포즈 모델(full/lite)로 돌리면 180/180 인식 → 모델 문제 아님.
+- 수정: `VbtMeasure/OneRMEstimate/LiftingMeasure.jsx` handleResult 에서 매 프레임 canvas 를 `videoWidth×videoHeight` 로 맞춤. `plateTracker.js` — 원판 반지름 상한 0.42→0.3(하한 0.12), 잠금 뒤 손목이 반지름×0.8 움직였는데 원이 30% 미만이면 가짜 원으로 풀고 4초 금지(`banned`), `createBarSourceSelector` — 잠금 0.3초 유지돼야 원판 전환(`plateConfirmMs`), 원판 2.5초 넘게 분실 시 손목 기록 전체로 복귀·이후 원판 재전환 금지(`plateLostMs`, `demoted()`). `smoothing.js` `holdLowVisibility`(관절별 0.7초 보존) + `RecordMeasure.jsx` 새 카메라 프레임일 때만 검출(`currentTime` 게이트, 90ms 폴백).
+- 테스트: `skeleton_bar_1209.test.js` 신규, `plate_tracker_1202b`·`record_measure_skeleton_quality`·`record_trajectory_toggle` 기대값 갱신. 전체 vitest·빌드 통과.
+- 확인 못 함(실기기): 오버레이 정렬 육안 확인, 18번 스켈레톤이 영상에서 끊기던 정확한 기기 내 원인(오프라인에선 재현 안 됨 — 위 개선이 효과 있는지 다음 촬영으로 확인 필요), 빈 바 스쿼트 궤적 재촬영.
+
 ### 2026-12-09 · Claude Code · 스페셜 테스트 동의 게이트·시행 개수·저장 확인 (브랜치 feat/special-consent-save)
 - 요청: ① 건강정보 수집·이용 동의(선택) 시에만 사용 ② 부위당 추천 3개지만 1~3개만 해도 인정 ③ 시행 후 저장유무 확인(성공 데이터 수집).
 - ① `hasHealthConsent(member)`(`specialTestsBase.js`): 등록 회원이고 `member.intake.healthConsent === true` 일 때만 통과. 동의 없음·문진 없음·미등록회원·회원 미선택이면 `SpecialTestMeasure.jsx`가 부위 선택 없이 안내만 보여 주고, 저장 직전에도 다시 확인. 이전엔 동의 없어도 부위를 직접 골라 쓸 수 있었음.
