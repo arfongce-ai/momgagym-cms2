@@ -10,12 +10,14 @@ import {
   GAIT_OBSK_LR, GAIT_OBSK_EXFLEX, GAIT_OBSK_WOBBLE, GAIT_OBSK_HYPER,
   GAIT_OBSH_LIMIT, GAIT_OBSH_LIMIT_NOTES, GAIT_OBSH_EXCESS,
   GAIT_OBSA_PF_PHASES, GAIT_OBSA_PF_CAUSES, GAIT_OBSA_DF, GAIT_OBSA_DF2, GAIT_OBSA_DF_CAUSES, GAIT_OBSA_MISC,
+  GAIT_PERRYHIPDEV_ITEMS,
 } from './gaitTextbookRef.js';
 import { PHASE_NAMES, PHASE_REF_END, PHASE_FIXED_PCT, CONTACT_LABEL } from './gaitPhases.js';
 import { computeChangeRow } from './measurementComparison.js';
 
 const items = (arr, i) => (arr?.[i]?.items || []);
 const one = (arr, i, j) => items(arr, i)[j];
+const hipDev = (name) => GAIT_PERRYHIPDEV_ITEMS.find((i) => i.name.startsWith(name));
 const compact = (a) => a.filter((x) => typeof x === 'string' && x.trim());
 
 const CONF_LABEL = { high: '높음', mid: '보통', low: '낮음' };
@@ -59,13 +61,22 @@ const EVIDENCE = {
     causes: compact([...items(GAIT_OBSH_EXCESS, 2).slice(0, 5)]),
     effects: compact([...items(GAIT_OBSH_EXCESS, 3).slice(0, 4)]),
     check: [IMAGE_CHECK, '이 앱은 골반 기울기를 반영하지 않은 허벅지 각도라, 골반이 앞으로 기울어 있으면 실제 고관절 신전이 가려질 수 있습니다', '토마스 기법으로 고관절 굴곡 구축 확인(장경인대 단축은 따로 확인)'],
-    ref: '교재 5.4.2 p.160~162, Perry 9장 p.146(말기 입각기 고관절 신전)',
+    ref: '교재 5.4.2 p.160~162, Perry 9장 p.146(말기 입각기 고관절 신전), 13장 p.243~245(굴곡 구축·장경인대·경직·통증)',
   }),
+  hip_flex_excess_lr: () => {
+    const d = hipDev('과도한 굴곡');
+    return {
+      causes: compact(d?.causes || []),
+      effects: compact([d?.meaning]),
+      check: [IMAGE_CHECK, '이 앱은 골반 기울기를 반영하지 않은 허벅지 각도라, 골반이 앞으로 기울어 있으면 고관절 굽힘이 더 크게 나올 수 있습니다', '교재 기준(30° 초과)을 그대로 쓴 값이라 실제 영상에서 검증되지 않았습니다. 몸통 앞기울기·허리 앞굽음(요추 전만)이 같이 보이는지 확인'],
+      ref: 'Perry 13장 p.240~246(과도한 굴곡, 체중수용기 >30°)',
+    };
+  },
   hip_swing_limited: () => ({
     causes: compact(items(GAIT_OBSH_LIMIT, 2)),
     effects: compact(items(GAIT_OBSH_LIMIT, 3)),
     check: [IMAGE_CHECK, GAIT_OBSH_LIMIT_NOTES[0], '골반 후경·들어 올림·체간 측굴 같은 대상운동이 같이 보이는지 확인'],
-    ref: '교재 5.4.1 p.158~160, Perry 9장 p.148~149(유각기 고관절 굴곡)',
+    ref: '교재 5.4.1 p.158~160, Perry 9장 p.148~149(유각기 고관절 굴곡), 13장 p.246~249(제한된 굴곡)',
   }),
   ankle_df_limited: () => ({
     causes: compact(items(GAIT_OBSA_PF_CAUSES, 0)),
@@ -193,6 +204,7 @@ function walkMetrics(pa) {
     kneeTsw: avg(L.peaks.kneeTswEnd, R.peaks.kneeTswEnd),
     hipExt: avg(L.peaks.hipExtMax, R.peaks.hipExtMax),
     hipSwing: avg(L.peaks.hipSwingPeak, R.peaks.hipSwingPeak),
+    hipLr: avg(L.peaks.hipLrPeak, R.peaks.hipLrPeak),
     ankleDf: avg(L.peaks.ankleDfStanceMax, R.peaks.ankleDfStanceMax),
     heel: L.heelRiseDetectedFrac >= 0.5 && R.heelRiseDetectedFrac >= 0.5 ? avg(L.heelRisePct, R.heelRisePct) : null,
     dKneeSwing: absDiff(L.peaks.kneeSwingPeak, R.peaks.kneeSwingPeak),
@@ -227,6 +239,7 @@ export function phaseChangeRows(prevPa, curPa) {
     computeChangeRow('유각기 무릎 최대 굽힘(좌우 평균)', p.kneeSwing, c.kneeSwing, '°', 'closerTargetBetter', PHASE_REF_END.isw.knee),
     computeChangeRow('접지 직전 무릎(좌우 평균)', p.kneeTsw, c.kneeTsw, '°', 'closerTargetBetter', PHASE_REF_END.tsw.knee),
     computeChangeRow('입각기 고관절 최대 신전(좌우 평균)', p.hipExt, c.hipExt, '°', 'closerTargetBetter', PHASE_REF_END.tst.hip),
+    computeChangeRow('부하반응기 고관절 굽힘(좌우 평균)', p.hipLr, c.hipLr, '°', 'closerTargetBetter', PHASE_REF_END.lr.hip),
     computeChangeRow('유각기 고관절 최대 굽힘(좌우 평균)', p.hipSwing, c.hipSwing, '°', 'closerTargetBetter', PHASE_REF_END.msw.hip),
     computeChangeRow('입각기 발목 최대 배측굴곡(좌우 평균)', p.ankleDf, c.ankleDf, '°', 'closerTargetBetter', PHASE_REF_END.tst.ankle),
     computeChangeRow('뒤꿈치 듦 시점(좌우 평균)', p.heel, c.heel, '%', 'closerTargetBetter', PHASE_FIXED_PCT.mstEnd),
