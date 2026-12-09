@@ -9,6 +9,8 @@ import {
   UnifiedReportCanvas, UnifiedReportHeader, UnifiedReportPage, UnifiedReportSection,
 } from './UnifiedReportPrimitives';
 import ReportActions from './ReportActions';
+import SpecialInsightList from './SpecialInsightList';
+import { analyzeSpecialTests } from '../../ai-measure/core/specialInsightsBase';
 import {
   ONSET_OPTIONS, DURATION_OPTIONS, COURSE_OPTIONS, YESNO_OPTIONS, SIDE_CHOICES, RESULT_LABEL, SIDE_LABEL,
   CAUTION_TEXT, RED_FLAG_MESSAGE, STRUCTURE_LABEL, LINK_SOURCE_LABEL, SPECIAL_KIND,
@@ -59,6 +61,9 @@ export default function SpecialTestReportSheet({ report, member, previous = null
   const rows = (history || []).filter((h) => h && h.kind === SPECIAL_KIND && h.regionId === p.regionId).slice(0, 8);
   const aggravators = aggravatorLabels(p.regionId, sub.aggravators);
   const links = Array.isArray(p.links) ? p.links : [];
+  // 분석·평가: 저장 당시 값이 있으면 그대로(결합 소견 포함), 이전 기록은 체크값으로 다시 계산한다.
+  const insights = p.insights || { ...analyzeSpecialTests(tests), combos: [] };
+  const hasInsight = (insights.findings?.length || 0) + (insights.lowered?.length || 0) + (insights.combos?.length || 0) > 0;
   const customs = Array.isArray(sub.customQuestions) ? sub.customQuestions : [];
 
   return (
@@ -123,6 +128,12 @@ export default function SpecialTestReportSheet({ report, member, previous = null
               </table>
             )}
           </UnifiedReportSection>
+
+          {hasInsight && (
+            <UnifiedReportSection title="분석·평가 (참고)" subtitle="체크한 검사 결과를 묶어 본 소견 · 확정 진단 아님" className="mb-4">
+              <div data-testid="special-report-insights"><SpecialInsightList insights={insights} testIdPrefix="special-report-insight" /></div>
+            </UnifiedReportSection>
+          )}
 
           {cmp && (
             <UnifiedReportSection title="직전 회차와 비교" subtitle={`${recordDate(prev) || '이전'} 대비 · 같은 검사·같은 쪽끼리`} className="mb-4">

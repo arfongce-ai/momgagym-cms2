@@ -16,10 +16,11 @@ import {
   getSpecialTest, filterSpecialTests, briefSteps, CAUTION_TEXT,
   SIDE_CHOICES, ONSET_OPTIONS, DURATION_OPTIONS, COURSE_OPTIONS, YESNO_OPTIONS,
   REGION_QUESTIONS, RED_FLAG_QUESTIONS, RED_FLAG_MESSAGE, prefillSubjective, regionsFromIntake, hasRedFlag,
-  recommendSpecialTests, RESULT_OPTIONS, SIDE_KEYS, SIDE_LABEL,
+  recommendSpecialTests, recommendMoreTests, combineSpecialInsights, pickRecentOtherRegions, RESULT_OPTIONS, SIDE_KEYS, SIDE_LABEL,
   buildSpecialRecord, hasHealthConsent, consentBlockReason, verifySavedSpecial, specialHistory, compareSpecial, vasTrend, buildSpecialLinks, LINK_SOURCE_LABEL,
 } from '../core/specialTests';
 import SpecialTestReportSheet from '../../components/report/SpecialTestReportSheet';
+import SpecialInsightList from '../../components/report/SpecialInsightList';
 
 const INP = 'w-full rounded-lg border-2 border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
 const CARD = 'rounded-xl border-2 border-slate-200 p-2.5 dark:border-slate-700';
@@ -194,10 +195,21 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
     });
   }, [regionId, sub.side, ctx.posture, ctx.rom, member]);
 
-  const draft = useMemo(() => (regionId ? buildSpecialRecord({
+  // 분석·평가: 체크한 검사 → 부위 안 소견, + 같은 회원의 다른 부위 스페셜 테스트·ROM 과 결합 소견(저장 기록에 함께 남긴다).
+  const baseDraft = useMemo(() => (regionId ? buildSpecialRecord({
     regionId, subjective: sub, selectedIds, resultsById: results, recommendedIds: recs.map((r) => r.id),
     links, trainerNote: note, intakeRow, startedAt: startedAtRef.current, endedAt: null,
   }) : null), [regionId, sub, selectedIds, results, recs, links, note, intakeRow]);
+  const combos = useMemo(() => {
+    if (!baseDraft || baseDraft.tests.length === 0) return [];
+    try { return combineSpecialInsights({ current: baseDraft, others: pickRecentOtherRegions(ctx.sessions, regionId), romReports: ctx.rom }); } catch { return []; }
+  }, [baseDraft, ctx.sessions, ctx.rom, regionId]);
+  const draft = useMemo(() => (baseDraft ? buildSpecialRecord({
+    regionId, subjective: sub, selectedIds, resultsById: results, recommendedIds: recs.map((r) => r.id),
+    links, trainerNote: note, intakeRow, startedAt: startedAtRef.current, endedAt: null, combos,
+  }) : null), [baseDraft, combos, regionId, sub, selectedIds, results, recs, links, note, intakeRow]);
+  // ① 음성이 2개 이상이면 추가 검사 추천
+  const more = useMemo(() => recommendMoreTests({ regionId, aggravators: sub.aggravators, tests: draft?.tests || [], selectedIds }), [regionId, sub.aggravators, draft, selectedIds]);
   const liveCompare = useMemo(() => (draft && previous ? compareSpecial(draft, previous.data) : null), [draft, previous]);
   const trend = useMemo(() => vasTrend(history), [history]);
 
@@ -243,7 +255,7 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
   // 저장 · 재저장
   const makeRecord = () => buildSpecialRecord({
     regionId, subjective: sub, selectedIds, resultsById: results, recommendedIds: recs.map((r) => r.id),
-    links, trainerNote: note, intakeRow, startedAt: startedAtRef.current, endedAt: endedAtRef.current || new Date().toISOString(),
+    links, trainerNote: note, intakeRow, startedAt: startedAtRef.current, endedAt: endedAtRef.current || new Date().toISOString(), combos,
   });
   const resave = useResave({ onUpdate, sig: inputSignature(sub, results, selectedIds, note) });
   const doResave = () => resave.run(makeRecord, (record) => setSavedRecord(record));
@@ -409,6 +421,31 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
               추천은 보통 3개지만 <b>1개든 2~3개든 필요한 만큼만</b> 시행하면 됩니다. 모두 할 필요 없고, 체크하지 않은 검사는 저장되지 않습니다.
               {selectedIds.length > 0 && <> 지금 <b data-testid="special-count">{doneCount}</b>개 체크 / 담은 검사 {selectedIds.length}개.</>}
             </p>
+            {more.triggered && (more.extra.length > 0 || more.related.length > 0) && (
+              <div className="space-y-1.5 rounded-xl border-2 border-sky-300 bg-sky-50 p-2 dark:border-sky-500/40 dark:bg-sky-500/10" data-testid="special-extra">
+                <p className="text-xs font-black text-sky-900 dark:text-sky-200">음성 {more.negativeCount}개 — 다른 검사도 권합니다 <span className="font-semibold">(필요한 것만 담으세요)</span></p>
+                {more.extra.map((x) => {
+                  const t = getSpecialTest(x.id);
+                  if (!t) return null;
+                  return (
+                    <div key={x.id} className="flex items-start gap-2 rounded-lg bg-white/70 p-1.5 dark:bg-slate-900/40" data-testid={`special-extra-${x.id}`}>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-black">{t.ko}</p>
+                        <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">{t.target}</p>
+                        <p className="text-[10px] font-semibold text-sky-800 dark:text-sky-300">{x.reasons.join(' · ')}</p>
+                      </div>
+                      <button type="button" onClick={() => addTest(x.id)} className="shrink-0 rounded-lg bg-sky-600 px-2 py-1 text-[11px] font-black text-white" data-testid={`special-extra-add-${x.id}`}>담기</button>
+                    </div>
+                  );
+                })}
+                {more.extra.length === 0 && <p className="text-[11px] font-semibold text-slate-600">이 부위에서 더 권할 검사는 없습니다.</p>}
+                {more.related.length > 0 && (
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200" data-testid="special-related">
+                    다른 부위도 확인: {more.related.map((r) => `${regionLabel(r.id)}(${r.why})`).join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
             {selectedIds.length === 0 && <p className="text-[11px] font-bold text-slate-500">선택된 검사가 없습니다.</p>}
             {selectedIds.map((id) => {
               const t = getSpecialTest(id);
@@ -456,6 +493,12 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
           </section>
 
           {/* 연계 · 비교 */}
+          {draft?.insights && (draft.insights.findings.length + draft.insights.lowered.length + draft.insights.combos.length > 0) && (
+            <section className={CARD} data-testid="special-insights">
+              <p className="mb-1 text-xs font-black">분석·평가 (참고)</p>
+              <SpecialInsightList insights={draft.insights} testIdPrefix="special-insight" />
+            </section>
+          )}
           {links.length > 0 && (
             <section className={CARD} data-testid="special-links">
               <p className="mb-1 text-xs font-black">기존 측정 연계 <span className="font-semibold text-slate-500">참고용</span></p>
