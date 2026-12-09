@@ -90,7 +90,7 @@ const sideText = (sides) => (sides.length ? sides.map((k) => SIDE_KO[k]).join('�
 
 // ── ② 부위 안 소견 ─────────────────────────────────────────────────────────
 /**
- * 저장용 tests 배열 → 소견. 양성 1개 = "의심 가능성", 2개 이상 = "의심", 통증만 = "참고", 음성만 2개 이상 = "가능성 낮음".
+ * 저장용 tests 배열 → 소견. 양성 1개·2개 이상 모두 "질환명 의심"(2개 이상은 level=strong 으로 구분), 통증만 = "참고", 음성만 2개 이상 = "가능성 낮음".
  * @returns {{findings: Array, lowered: Array, negativeCount:number}}
  */
 export function analyzeSpecialTests(tests = []) {
@@ -116,7 +116,7 @@ export function analyzeSpecialTests(tests = []) {
       const side = sideText(sides) ? ` (${sideText(sides)})` : '';
       const negNote = b.neg > 0 ? ` · 같은 묶음 음성 ${b.neg}개` : '';
       const text = level === 'strong' ? `${b.label} 의심${side} — 관련 검사 ${b.pos}개 양성${negNote}`
-        : level === 'possible' ? `${b.label} 의심 가능성${side} — 관련 검사 1개 양성${negNote}`
+        : level === 'possible' ? `${b.label} 의심${side} — 관련 검사 1개 양성${negNote}`
           : `${b.label} 관련 통증 유발 — 양성은 아님, 참고만${negNote}`;
       findings.push({
         groupId: b.groupId, label: b.label, level, pos: b.pos, pain: b.pain, neg: b.neg, sides, testIds: b.testIds.slice(0, 8),
@@ -151,7 +151,7 @@ export function pickRecentOtherRegions(sessions = [], exceptRegionId = '', now =
 // 부위 규칙: needs 는 모두(AND) 만족해야 한다. 한 need = { region?: string|string[], groups?: string[], any?: need[] }.
 const REGION_RULES = [
   {
-    id: 'shoulder-wrist-elbow', title: '팔꿈치 의심 (연결 구간)', suggest: 'elbow', skipIfTested: 'elbow',
+    id: 'shoulder-wrist-elbow', title: '팔꿈치 연결 구간 병변 의심', suggest: 'elbow', skipIfTested: 'elbow',
     needs: [{ region: 'shoulder' }, { region: 'wrist' }],
     text: '어깨와 손목 검사가 모두 양성입니다. 두 부위 사이의 팔꿈치·전완(근막과 신경이 지나는 길) 문제가 영향을 주고 있을 수 있어 팔꿈치 스페셜 테스트를 권합니다.',
   },
@@ -161,12 +161,12 @@ const REGION_RULES = [
     text: '어깨·팔꿈치·손목 모두 양성입니다. 한 곳의 문제가 팔 전체로 퍼졌을 가능성이 있어, 팔꿈치를 중심으로 사용 습관과 부하를 함께 확인하세요.',
   },
   {
-    id: 'neck-shoulder', title: '목(흉곽출구)에서 오는 어깨 증상 가능성',
+    id: 'neck-shoulder', title: '경추성 어깨 통증(경추 신경근·흉곽출구 증후군) 의심',
     needs: [{ groups: ['nk-radic', 'nk-tos'] }, { region: 'shoulder' }],
     text: '목·흉곽출구 쪽 검사와 어깨 검사가 함께 양성입니다. 어깨 통증이 목에서 내려오는 신경 문제와 겹쳐 있을 수 있어 목 가동·신경 증상을 같이 확인하세요.',
   },
   {
-    id: 'double-crush', title: '이중 압박(목 + 팔 끝 신경) 가능성',
+    id: 'double-crush', title: '이중 압박 증후군(Double Crush) 의심',
     needs: [{ groups: ['nk-radic'] }, { any: [{ groups: ['wr-cts'] }, { groups: ['el-cubital'] }, { groups: ['ul-tension'] }] }],
     text: '경추 신경근 검사와 팔꿈치·손목 신경 검사가 모두 양성입니다. 한 신경이 여러 곳에서 눌리는 이중 압박 가능성이 있어 위쪽(목)과 아래쪽(손목·팔꿈치)을 함께 확인하세요.',
   },
@@ -176,22 +176,22 @@ const REGION_RULES = [
     text: '흉곽출구 검사와 손목·팔꿈치 신경 검사가 함께 양성입니다. 신경이 지나는 길 전체(목~손)의 압박·긴장 가능성을 의심합니다.',
   },
   {
-    id: 'lumbar-pelvis', title: '요추 vs 골반(천장관절·이상근·고관절) 원인 감별 필요',
+    id: 'lumbar-pelvis', title: '요추 신경근 자극 + 천장관절·이상근·고관절 병변 동반 의심',
     needs: [{ groups: ['lb-radic'] }, { any: [{ groups: ['pv-si'] }, { groups: ['pv-piriformis'] }, { groups: ['pv-hip'] }] }],
     text: '요추 신경근 검사와 골반·고관절 검사가 함께 양성입니다. 다리로 퍼지는 통증의 원인이 허리, 골반, 엉덩이 근육 중 어디인지 구분이 필요하며 둘 다 영향 중일 수 있습니다.',
   },
   {
-    id: 'lumbar-nerve-repeat', title: '요추 신경근 자극 소견이 여러 검사에서 반복',
+    id: 'lumbar-nerve-repeat', title: '요추 신경근 병증(Lumbar Radiculopathy) 의심 (여러 검사 반복 양성)',
     needs: [{ groups: ['lb-radic'], region: 'lumbar' }, { groups: ['lb-radic'], region: 'nerve' }],
     text: '허리 검사와 신경 검사(SLR·슬럼프)에서 같은 방향의 양성이 나왔습니다. 신경근 자극 소견의 신뢰가 높아집니다.',
   },
   {
-    id: 'hip-knee', title: '고관절에서 오는 무릎 통증 가능성',
+    id: 'hip-knee', title: '고관절 병변에 의한 무릎 연관통 의심',
     needs: [{ region: 'pelvis' }, { region: 'knee' }],
     text: '골반·고관절 검사와 무릎 검사가 모두 양성입니다. 고관절 문제가 무릎 통증으로 이어지는 경우가 있어 고관절 가동·근력을 함께 확인하세요.',
   },
   {
-    id: 'knee-ankle', title: '발목–무릎 연결(하지 역학) 문제 의심',
+    id: 'knee-ankle', title: '발목–무릎 하지 연결 문제 의심',
     needs: [{ region: 'knee' }, { region: 'ankle' }],
     text: '무릎과 발목 검사가 모두 양성입니다. 발목 불안정이 무릎 부하를 키우거나 그 반대일 수 있어 한 다리 전체의 정렬과 체중 이동을 확인하세요.',
   },

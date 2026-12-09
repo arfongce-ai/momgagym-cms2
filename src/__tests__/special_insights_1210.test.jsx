@@ -26,7 +26,7 @@ describe('검사 묶음 데이터', () => {
 });
 
 describe('② 부위 안 분석·평가', () => {
-  it('같은 묶음 2개 양성 = 의심, 1개 = 의심 가능성, 통증만 = 참고, 음성 2개 = 가능성 낮음', () => {
+  it('같은 묶음 2개 양성 = 의심(복수), 1개 = 의심, 통증만 = 참고, 음성 2개 = 가능성 낮음', () => {
     const a = analyzeSpecialTests(rec('shoulder', { 'hawkins-kennedy': ['pos', 'neg'], neer: ['pos', ''], 'empty-can': ['pos', ''], 'drop-arm': ['neg', ''], 'full-can': ['neg', ''], yergason: ['pain', ''], bear: [] }).tests);
     const imp = a.findings.find((f) => f.groupId === 'sh-impingement');
     expect(imp.level).toBe('strong');
@@ -35,7 +35,8 @@ describe('② 부위 안 분석·평가', () => {
     expect(imp.text).toContain('2개 양성');
     const cuff = a.findings.find((f) => f.groupId === 'sh-cuff-supra');
     expect(cuff.level).toBe('possible');
-    expect(cuff.text).toContain('의심 가능성');
+    expect(cuff.text).toContain('극상근(회전근개) 건 병변 의심 (좌)');
+    expect(cuff.text).not.toContain('가능성');
     expect(cuff.text).toContain('음성 2개');
     const bic = a.findings.find((f) => f.groupId === 'sh-biceps');
     expect(bic.level).toBe('weak');
@@ -50,7 +51,7 @@ describe('② 부위 안 분석·평가', () => {
   });
   it('묶음에 없는 검사는 자기 target 이름으로 단독 소견이 된다', () => {
     const a = analyzeSpecialTests(rec('knee', { 'patellar-tap': ['pos', ''] }).tests);
-    expect(a.findings[0].text).toContain('슬관절 삼출액 의심 가능성');
+    expect(a.findings[0].text).toContain('슬관절 삼출액 의심 (좌)');
   });
   it('의뢰·위험 검사 양성은 의료기관 확인 권장이 붙는다', () => {
     const a = analyzeSpecialTests(rec('neck', { 'sharp-purser': ['pos', ''] }).tests);
@@ -114,7 +115,7 @@ describe('③ 다른 부위·ROM 과 결합', () => {
   it('어깨 + 손목 양성 → 팔꿈치 의심(연결 구간)과 팔꿈치 검사 권장', () => {
     const c = combineSpecialInsights({ current: wr, others: [sh], now: NOW });
     const e = c.find((x) => x.id === 'shoulder-wrist-elbow');
-    expect(e.title).toContain('팔꿈치 의심');
+    expect(e.title).toContain('팔꿈치 연결 구간 병변 의심');
     expect(e.suggest).toBe('elbow');
     expect(e.sources).toEqual(['어깨 스페셜 테스트', '손목·손 스페셜 테스트']);
     // 어깨 쪽에서 봐도 같다

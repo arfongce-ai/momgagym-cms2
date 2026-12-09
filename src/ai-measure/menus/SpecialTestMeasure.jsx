@@ -17,7 +17,7 @@ import {
   SIDE_CHOICES, ONSET_OPTIONS, DURATION_OPTIONS, COURSE_OPTIONS, YESNO_OPTIONS,
   REGION_QUESTIONS, RED_FLAG_QUESTIONS, RED_FLAG_MESSAGE, prefillSubjective, regionsFromIntake, hasRedFlag,
   recommendSpecialTests, recommendMoreTests, combineSpecialInsights, pickRecentOtherRegions, RESULT_OPTIONS, SIDE_KEYS, SIDE_LABEL,
-  buildSpecialRecord, hasHealthConsent, consentBlockReason, verifySavedSpecial, specialHistory, compareSpecial, vasTrend, buildSpecialLinks, LINK_SOURCE_LABEL,
+  buildSpecialRecord, vasReferral, suspectText, VAS_REFER_TEXT, VAS_REFER_AT, hasHealthConsent, consentBlockReason, verifySavedSpecial, specialHistory, compareSpecial, vasTrend, buildSpecialLinks, LINK_SOURCE_LABEL,
 } from '../core/specialTests';
 import SpecialTestReportSheet from '../../components/report/SpecialTestReportSheet';
 import SpecialInsightList from '../../components/report/SpecialInsightList';
@@ -96,6 +96,9 @@ function TestCard({ test, tag, symptomSide, results, onResult, onRemove }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black leading-tight">{test.ko}{tag && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-slate-950">{tag}</span>}</p>
           <p className="text-[10px] font-semibold text-slate-500">{test.en} · {test.target}</p>
+          {SIDE_KEYS.some((k) => results?.[k]?.result === 'pos') && suspectText(test) && (
+            <p className="text-[11px] font-black text-rose-700 dark:text-rose-300" data-testid={`special-suspect-${test.id}`}>양성 → {suspectText(test)}</p>
+          )}
           <p className="mt-0.5 flex flex-wrap gap-1 text-[10px] font-bold">
             {test.st && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{STRUCTURE_LABEL[test.st]}</span>}
             <span className="rounded-full bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{PURPOSE_LABEL[purposeOf(test)]}</span>
@@ -222,6 +225,8 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
   const more = useMemo(() => recommendMoreTests({ regionId, aggravators: sub.aggravators, tests: draft?.tests || [], selectedIds }), [regionId, sub.aggravators, draft, selectedIds]);
   const liveCompare = useMemo(() => (draft && previous ? compareSpecial(draft, previous.data) : null), [draft, previous]);
   const trend = useMemo(() => vasTrend(history), [history]);
+  // VAS 5 이상(지금 통증·검사 중 통증) → '전문의 진료 권장'
+  const vasRef = useMemo(() => vasReferral({ tests: draft?.tests || [], subjective: sub }), [draft, sub]);
 
   const pickRegion = (id, row = null) => {
     startedAtRef.current = new Date().toISOString();
@@ -391,6 +396,9 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
             <div className="space-y-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
               <VasSlider value={sub.vasNow} onChange={(v) => setSubField({ vasNow: v })} label="지금 통증 (VAS)" testId="special-vas-now" />
               <VasSlider value={sub.vasWorst} onChange={(v) => setSubField({ vasWorst: v })} label="최근 가장 심할 때 (VAS)" testId="special-vas-worst" />
+              {vasRef.vasNow !== null && vasRef.vasNow >= VAS_REFER_AT && (
+                <p className="text-[11px] font-black text-rose-700 dark:text-rose-300" data-testid="special-vas-now-refer">⚠ 지금 통증 {vasRef.vasNow}/10 — {VAS_REFER_TEXT}</p>
+              )}
             </div>
             <div>
               <p className="mb-1 text-[11px] font-black">추가 질문 (필요할 때 직접 만들기)</p>
@@ -431,6 +439,12 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
               추천은 보통 3개지만 <b>1개든 2~3개든 필요한 만큼만</b> 시행하면 됩니다. 모두 할 필요 없고, 체크하지 않은 검사는 저장되지 않습니다.
               {selectedIds.length > 0 && <> 지금 <b data-testid="special-count">{doneCount}</b>개 체크 / 담은 검사 {selectedIds.length}개.</>}
             </p>
+            {vasRef.refer && (
+              <div className="rounded-xl border-2 border-rose-400 bg-rose-50 p-2 text-xs font-black text-rose-800 dark:bg-rose-500/10 dark:text-rose-300" data-testid="special-vas-refer">
+                ⚠ {vasRef.reasons.map((r) => `${r.label} VAS ${r.value}/10`).join(' · ')} — {VAS_REFER_TEXT}
+                <span className="block text-[10px] font-semibold">VAS {VAS_REFER_AT} 이상이면 센터 검사만으로 판단하지 말고 의료기관(전문의) 확인을 안내하세요.</span>
+              </div>
+            )}
             {more.triggered && (more.extra.length > 0 || more.related.length > 0) && (
               <div className="space-y-1.5 rounded-xl border-2 border-sky-300 bg-sky-50 p-2 dark:border-sky-500/40 dark:bg-sky-500/10" data-testid="special-extra">
                 <p className="text-xs font-black text-sky-900 dark:text-sky-200">음성 {more.negativeCount}개 — 다른 검사도 권합니다 <span className="font-semibold">(필요한 것만 담으세요)</span></p>

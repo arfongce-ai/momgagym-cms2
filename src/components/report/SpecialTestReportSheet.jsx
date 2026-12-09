@@ -10,11 +10,11 @@ import {
 } from './UnifiedReportPrimitives';
 import ReportActions from './ReportActions';
 import SpecialInsightList from './SpecialInsightList';
-import { analyzeSpecialTests } from '../../ai-measure/core/specialInsightsBase';
+import { analyzeSpecialTests, testStatus } from '../../ai-measure/core/specialInsightsBase';
 import {
   ONSET_OPTIONS, DURATION_OPTIONS, COURSE_OPTIONS, YESNO_OPTIONS, SIDE_CHOICES, RESULT_LABEL, SIDE_LABEL,
   CAUTION_TEXT, RED_FLAG_MESSAGE, STRUCTURE_LABEL, LINK_SOURCE_LABEL, SPECIAL_KIND,
-  compareSpecial, optionLabel, aggravatorLabels, recordDate, summarizeSpecial,
+  compareSpecial, optionLabel, aggravatorLabels, recordDate, summarizeSpecial, vasReferral, suspectText, VAS_REFER_TEXT,
 } from '../../ai-measure/core/specialTestsBase';
 
 const RESULT_TONE = {
@@ -61,6 +61,7 @@ export default function SpecialTestReportSheet({ report, member, previous = null
   const rows = (history || []).filter((h) => h && h.kind === SPECIAL_KIND && h.regionId === p.regionId).slice(0, 8);
   const aggravators = aggravatorLabels(p.regionId, sub.aggravators);
   const links = Array.isArray(p.links) ? p.links : [];
+  const vasRef = vasReferral({ tests, subjective: sub, summary });
   // 분석·평가: 저장 당시 값이 있으면 그대로(결합 소견 포함), 이전 기록은 체크값으로 다시 계산한다.
   const insights = p.insights || { ...analyzeSpecialTests(tests), combos: [] };
   const hasInsight = (insights.findings?.length || 0) + (insights.lowered?.length || 0) + (insights.combos?.length || 0) > 0;
@@ -78,8 +79,9 @@ export default function SpecialTestReportSheet({ report, member, previous = null
             member={member || p.member || null}
           />
 
-          {(summary.redFlag || summary.referFlags?.length > 0) && (
+          {(summary.redFlag || summary.referFlags?.length > 0 || vasRef.refer) && (
             <div className="mb-4 rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-[12px] font-bold text-rose-800 dark:bg-rose-500/10 dark:text-rose-300" data-testid="special-report-alert">
+              {vasRef.refer && <p data-testid="special-report-vas-refer">⚠ {vasRef.reasons.map((r) => `${r.label} VAS ${r.value}/10`).join(' · ')} — {VAS_REFER_TEXT}</p>}
               {summary.redFlag && <p>⚠ {RED_FLAG_MESSAGE}</p>}
               {summary.referFlags?.map((f) => <p key={f.id}>⚠ {f.ko} 양성 — {CAUTION_TEXT[f.caution]}</p>)}
             </div>
@@ -119,6 +121,7 @@ export default function SpecialTestReportSheet({ report, member, previous = null
                       <td className="py-1 pr-2">
                         <span className="font-black">{t.ko}</span>
                         <span className="block text-[10px] font-semibold text-slate-500">{t.target}{t.st ? ` · ${STRUCTURE_LABEL[t.st] || ''}` : ''}</span>
+                        {testStatus(t) === 'pos' && suspectText(t) && <span className="block text-[10px] font-black text-rose-700 dark:text-rose-300" data-testid={`special-report-suspect-${t.id}`}>→ {suspectText(t)}</span>}
                       </td>
                       <td className="py-1"><Cell side={t.sides?.L} /></td>
                       <td className="py-1"><Cell side={t.sides?.R} /></td>

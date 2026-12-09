@@ -163,7 +163,7 @@ describe('S/O 기록(buildSpecialRecord)', () => {
   });
   it('요약: 시행·양성·통증만 건수와 현재 VAS', () => {
     expect(rec.summary).toMatchObject({ testedCount: 3, positiveCount: 1, painOnlyCount: 1, unableCount: 0, vasNow: 6, vasWorst: 10, redFlag: false });
-    expect(rec.summary.positives).toEqual([{ id: 'painful-arc', ko: TEST_BY_ID['painful-arc'].ko, side: 'R' }]);
+    expect(rec.summary.positives).toMatchObject([{ id: 'painful-arc', ko: TEST_BY_ID['painful-arc'].ko, side: 'R' }]);
   });
   it('결과가 없을 때 VAS 는 버리고, 의뢰 검사가 양성이면 의뢰 표시를 요약에 남긴다', () => {
     const r = buildSpecialRecord({ regionId: 'ankle', selectedIds: ['ottawa-ankle', 'talar-tilt'], resultsById: { 'ottawa-ankle': { L: { result: 'pos' } }, 'talar-tilt': { R: { vas: 5 } } } });
