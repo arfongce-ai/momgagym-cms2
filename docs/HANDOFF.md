@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-09 · Claude Code · 스페셜 테스트 동의 게이트·시행 개수·저장 확인 (브랜치 feat/special-consent-save)
+- 요청: ① 건강정보 수집·이용 동의(선택) 시에만 사용 ② 부위당 추천 3개지만 1~3개만 해도 인정 ③ 시행 후 저장유무 확인(성공 데이터 수집).
+- ① `hasHealthConsent(member)`(`specialTestsBase.js`): 등록 회원이고 `member.intake.healthConsent === true` 일 때만 통과. 동의 없음·문진 없음·미등록회원·회원 미선택이면 `SpecialTestMeasure.jsx`가 부위 선택 없이 안내만 보여 주고, 저장 직전에도 다시 확인. 이전엔 동의 없어도 부위를 직접 골라 쓸 수 있었음.
+- ② 코드는 원래 개수 제한이 없었고 안내 문구만 추가: "1개든 2~3개든 필요한 만큼만", 체크 안 한 검사는 저장 안 됨, `체크 n개 / 담은 m개` 표시.
+- ③ 저장 직후 `verifySavedSpecial`로 저장 목록에서 세션 id·종류·부위·검사 건수를 확인해 "저장 확인됨"/"저장 확인 못 함" 표시. 저장 안 한 채 나가려 하면(← 부위, 새 기록) 확인창. 확인은 앱 캐시(aiStore) 기준이며 Firestore 재조회는 아님.
+- 미등록회원은 동의 기록이 없어 막힘(의도). 필요하면 정책 변경.
+
 ### 2026-12-09 · Claude Code · 스페셜 테스트 VAS 0~100mm → 0~10 변경 (브랜치 feat/special-vas-10)
 - 요청: 통증 VAS를 0~100이 아니라 0~10으로. 정수 1점 단위, 0 = 통증 없음, 10 = 상상할 수 있는 최악. 단위 표기는 mm → `/10`.
 - 변경: `specialTestsBase.js` clampVas(0~10)·측정이력 단위·신체정보 NRS 안내문, `SpecialTestMeasure.jsx` VasSlider(max 10), `SpecialTestReportSheet.jsx` 안내문·타일 단위, `reportService.js`·`Report.jsx` 단위, `measureHowTo.js` 안내문. 테스트 2개 값 갱신.
