@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-10 · Claude Code · 전용 시트 없는 측정의 A4 결과 리포트에 직전 회차 대비 ▲▼ (브랜치 feat/session-report-compare-1210)
+- 요청: 원본 값 표에 있던 이전 회차 대비 ▲▼ 비교를 A4 결과 리포트에도 추가.
+- `sessionShare.js` `compareTiles(tiles, prevTiles)`: 같은 라벨의 숫자 타일끼리 차이(소수 둘째 자리). 이전 값이 없거나 숫자가 아니면(혈압 "120/80" 등) 비교 안 함. `SessionShareReport`에 `previous` prop(직전 세션) → 타일 아래 ▲(초록)/▼(빨강)+단위, 변한 값이 있을 때만 "▲▼ = 바로 이전 회차 대비 변화" 안내. `Report.jsx` 열람 화면이 `sessionViewer.previous`를 넘긴다(같은 측정 묶음의 바로 이전 기록).
+- 카톡 공유용 호출(`Report.jsx` 834행)은 previous 없음 → 표시 없음(그대로).
+- 테스트 `session_report_compare_1210.test.jsx` 신규. `npm test` 424파일 4888개 통과, 빌드·린트 OK. 실제 폰 화면 확인 못 함.
+
 ### 2026-12-10 · Claude Code · 스페셜 테스트 이상 데이터 오판 수정 + 전용 리포트 아래 원본 값 목록 숨김 (브랜치 fix/result-raw-anomaly-1210)
 - 요청(최인영(대표) 측정): ① 종합 리포트에 스페셜 테스트가 "이상 데이터(빈 결과)"로 잡힘 ② 결과데이터 아래 원본 값 목록(kind·version·regionId …)을 숨기기, 다른 측정도 동일.
 - ①: `comprehensiveReport.js` `findAnomalies` — 스페셜 테스트(`menu 'special'`/`kind 'special_test'`)는 "빈 결과(점수·지표 없음)" 규칙에서 제외(점수 없이 양성·VAS 로 기록하는 전용 기록). 측정일 없음·미래 날짜 등 다른 규칙은 그대로. 이미 이상 데이터로 표시된 기록은 코드 반영 후 다시 열면 사라진다(저장값은 안 바뀜).
