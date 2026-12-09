@@ -35,6 +35,7 @@ function sideOfHigher(p) {
 }
 
 // judged=false 인 지표는 '검증된 기준이 없어' 단계를 매기지 않는다(기록으로만 표시) — 결과 해석(interpretation.js)과 같은 원칙.
+// [2026-12-09] 대표님 결정으로 하체 항목(무릎 앞뒤 위치·무릎 휨)은 postureClinical 에 이미 있는 주의·위험선으로 단계를 매긴다(근육 경향 해부도에 하체를 넣기 위함).
 const DEFS = [
   {
     judged: true, key: 'forward_head', label: '거북목', view: '측면', unit: 'mm', region: 'head_neck',
@@ -95,7 +96,7 @@ const DEFS = [
     thresholds: () => POSTURE_THRESHOLDS.ankleHipPlumbMm,
   },
   {
-    judged: false, key: 'knee_plumb', label: '무릎 앞뒤 위치', view: '측면', unit: 'mm', region: 'foot_leg',
+    judged: true, key: 'knee_plumb', label: '무릎 앞뒤 위치', view: '측면', unit: 'mm', region: 'foot_leg',
     plain: '발목 수직선보다 무릎이 앞뒤로 벗어난 거리',
     read: (pv) => {
       const side = pickView(pv, ['left', 'right']);
@@ -105,7 +106,7 @@ const DEFS = [
     thresholds: () => POSTURE_THRESHOLDS.ankleKneePlumbMm,
   },
   {
-    judged: false, key: 'q_angle', label: '무릎 안쪽·바깥쪽 휨', view: '정면·후면', unit: '°', region: 'foot_leg',
+    judged: true, key: 'q_angle', label: '무릎 안쪽·바깥쪽 휨', view: '정면·후면', unit: '°', region: 'foot_leg',
     plain: '고관절-무릎-발목 선이 곧은 선에서 휜 정도(Q각 참고값)',
     read: (pv) => {
       const f = qAngleDeviation(pv.front?.frontal?.qAngleProxyDeg);
