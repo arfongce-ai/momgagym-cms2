@@ -23,6 +23,7 @@ describe('보행 근육 경향 해부도', () => {
 describe('VO2 저장 기록 열람', () => {
   it('심폐 전용 리포트가 있으면 원본 숫자 표를 같이 그리지 않는다', () => {
     const src = fs.readFileSync('src/pages/Report.jsx', 'utf-8');
-    expect(src).toMatch(/!\(sessionViewer\.session\.menu === 'cardio' && sessionViewer\.session\.data\?\.kind === 'cardio_test'\)[\s\S]{0,40}<SessionDataSheet/);
+    expect(src).toMatch(/!hasDedicatedSessionReport\(sessionViewer\.session\)[\s\S]{0,1200}<SessionShareReport/);
+    expect(src).not.toContain('<SessionDataSheet');
   });
 });
