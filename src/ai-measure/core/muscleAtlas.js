@@ -71,6 +71,9 @@ export const ITEM_ATLAS = {
   pelvis_height: { tight: [40], weak: [19] },
   // [2026-12-01] 보행(걸음) 골반 드롭 — 패턴 참고 자료(patternInsights pelvic_drop_gait: 중둔근 약화 경향)와 같은 연결만 둔다.
   pelvicDrop: { tight: [], weak: [19] },
+  // [2026-12-09] 하체 — 자세 '발·다리' 부위(REGION_ATLAS.foot_leg, postureClinical.buildMuscleMap)와 같은 연결만 둔다.
+  knee_plumb: { tight: [21, 50], weak: [18, 49] },
+  q_angle: { tight: [21, 50], weak: [18, 49] },
 };
 
 const LEVEL_RANK = { risk: 2, caution: 1 };
@@ -106,7 +109,20 @@ export const ITEM_REGION_LABEL = {
   shoulder_height: '어깨',
   pelvis_height: '골반·허리',
   pelvicDrop: '걸을 때 골반',
+  knee_plumb: '무릎(앞뒤)',
+  q_angle: '무릎(휨)',
 };
+
+// 상체/하체 구분 — 목·어깨는 상체, 골반 이하(골반·무릎·발)는 하체. 판정 난 쪽만 화면에 나온다.
+export const ITEM_BODY = {
+  forward_head: 'upper',
+  shoulder_height: 'upper',
+  pelvis_height: 'lower',
+  pelvicDrop: 'lower',
+  knee_plumb: 'lower',
+  q_angle: 'lower',
+};
+export const BODY_LABEL = { upper: '상체', lower: '하체' };
 
 /**
  * 판정 항목별로 따로 묶은 근육 경향 — [{ key, region, label, value, unit, side, level, tight:[no], weak:[no] }]
@@ -118,6 +134,7 @@ export function atlasByItem(items = []) {
     .map((it) => ({
       key: it.key,
       region: ITEM_REGION_LABEL[it.key] || '',
+      body: ITEM_BODY[it.key] || 'upper',
       label: it.label,
       value: it.value,
       unit: it.unit,

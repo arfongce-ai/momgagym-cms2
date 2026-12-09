@@ -141,7 +141,7 @@ describe('근육 경향 해부도', async () => {
 });
 
 describe('판정 기준이 있는 항목만 단계·근육에 반영 (2026-11-25)', () => {
-  it('기준 없는 항목(굽은 등·플럼라인 등)은 level null, 근육 연결 없음', async () => {
+  it('기준 없는 항목(굽은 등)은 level null, 하체 무릎 항목은 판정(2026-12-09)', async () => {
     const { buildPostureSheetItems, overallSheetLevel } = await import('../ai-measure/core/postureResultSheet');
     const items = buildPostureSheetItems({ perViewAnalysis: {
       left: { sagittal: { kyphosisProxyDeg: 115.7, anklePlumbKneeDeviationMm: 60, forwardHeadMm: 10 } },
@@ -150,10 +150,10 @@ describe('판정 기준이 있는 항목만 단계·근육에 반영 (2026-11-25
     const by = Object.fromEntries(items.map((i) => [i.key, i]));
     expect(by.kyphosis.level).toBeNull();
     expect(by.kyphosis.tight).toEqual([]);
-    expect(by.knee_plumb.level).toBeNull();
+    expect(by.knee_plumb.level).toBe('risk'); // [2026-12-09] 하체 항목도 판정
     expect(by.shoulder_height.level).toBe('caution');
     expect(by.shoulder_height.side).toBe('왼쪽');
-    expect(overallSheetLevel(items)).toBe('caution');
+    expect(overallSheetLevel(items)).toBe('risk'); // 무릎 앞뒤 60mm = 위험
   });
   it('근육 경향은 판정된 항목마다 달라지고 원인이 붙는다', async () => {
     const { atlasForItems } = await import('../ai-measure/core/muscleAtlas');
