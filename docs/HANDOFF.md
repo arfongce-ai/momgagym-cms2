@@ -52,6 +52,13 @@
 - 테스트: `skeleton_bar_1209.test.js` 신규, `plate_tracker_1202b`·`record_measure_skeleton_quality`·`record_trajectory_toggle` 기대값 갱신. 전체 vitest·빌드 통과.
 - 확인 못 함(실기기): 오버레이 정렬 육안 확인, 18번 스켈레톤이 영상에서 끊기던 정확한 기기 내 원인(오프라인에선 재현 안 됨 — 위 개선이 효과 있는지 다음 촬영으로 확인 필요), 빈 바 스쿼트 궤적 재촬영.
 
+### 2026-12-09 · Claude Code · 근육 경향 해부도에 상체·하체 구분 + 하체(무릎) 판정 추가 (브랜치 feat/muscle-body-split-1209)
+- 요청: 근육 경향 해부도에 상체·하체를 다 알려주고, 문제 없는 쪽은 안 나와도 됨.
+- 대표님 결정: 무릎 앞뒤 위치(`knee_plumb`)·무릎 휨(`q_angle`)도 판정에 포함. 기준선은 기존 `POSTURE_THRESHOLDS.ankleKneePlumbMm`·`qAngleDevDeg` 그대로(`postureResultSheet.js` judged:true). 그 결과 자세 결과시트의 종합 단계·먼저 볼 항목에도 이 두 항목이 반영됨.
+- `muscleAtlas.js`: ITEM_ATLAS 에 두 항목 추가(발·다리 부위와 같은 연결: 긴장 21·50, 약화 18·49), ITEM_BODY/BODY_LABEL, atlasByItem 에 body. `MuscleBodyMap.jsx`: 상체/하체 구역으로 나눠 문제 있는 쪽만 표시.
+- 기준이 없는 항목(굽은 등·몸통 기울기·골반 앞뒤)은 여전히 근육 연결 없음. 걸음 항목은 골반 드롭만 연결(교재 근거).
+- 테스트 `muscle_body_split_1209.test.jsx` 추가, `posture_result_sheet.test.js` 기대값 갱신. 전체 4816 통과, 빌드 통과. 실제 기기 확인 못 함.
+
 ### 2026-12-09 · Claude Code · 스페셜 테스트 동의 게이트·시행 개수·저장 확인 (브랜치 feat/special-consent-save)
 - 요청: ① 건강정보 수집·이용 동의(선택) 시에만 사용 ② 부위당 추천 3개지만 1~3개만 해도 인정 ③ 시행 후 저장유무 확인(성공 데이터 수집).
 - ① `hasHealthConsent(member)`(`specialTestsBase.js`): 등록 회원이고 `member.intake.healthConsent === true` 일 때만 통과. 동의 없음·문진 없음·미등록회원·회원 미선택이면 `SpecialTestMeasure.jsx`가 부위 선택 없이 안내만 보여 주고, 저장 직전에도 다시 확인. 이전엔 동의 없어도 부위를 직접 골라 쓸 수 있었음.

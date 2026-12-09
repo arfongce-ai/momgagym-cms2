@@ -1,6 +1,6 @@
 // 근육 경향 해부도 — 자세체형·보행(걸음) 리포트가 같이 쓴다. (2026-12-01 PostureResultSheet 에서 분리)
 import React from 'react';
-import { atlasByItem, fasciaForItems, FASCIA_NOTE, muscleById, muscleImageSrc } from '../core/muscleAtlas';
+import { atlasByItem, fasciaForItems, FASCIA_NOTE, muscleById, muscleImageSrc, BODY_LABEL } from '../core/muscleAtlas';
 
 function SectionTitle({ children, aside }) {
   return (
@@ -51,7 +51,14 @@ export default function MuscleBodyMap({ items }) {
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">기준이 있는 항목에서 주의·위험으로 나온 것이 없어 표시할 근육 경향이 없습니다.</p>
       ) : (
         <div className="space-y-4" data-testid="muscle-groups">
-          {groups.map((g) => (
+          {['upper', 'lower'].map((body) => {
+            const list = groups.filter((g) => g.body === body);
+            if (!list.length) return null; // 문제 없는 쪽(상체/하체)은 나오지 않는다
+            return (
+              <div key={body} data-testid={`muscle-body-${body}`}>
+                <p className="mb-2 text-sm font-black text-slate-900 dark:text-white">{BODY_LABEL[body]}</p>
+                <div className="space-y-4">
+          {list.map((g) => (
             <div key={g.key} className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700" data-testid={`muscle-group-${g.key}`}>
               <p className="mb-2 text-xs font-black text-slate-800 dark:text-slate-100">
                 {g.region} · {g.label} {fmt(g.value)}{g.unit}{g.side ? `(${g.side} 높음)` : ''}
@@ -75,6 +82,10 @@ export default function MuscleBodyMap({ items }) {
               </div>
             </div>
           ))}
+                </div>
+              </div>
+            );
+          })}
           <p className="text-[10px] leading-relaxed text-slate-500">이 분의 주의·위험 항목(위 근거)에서만 뽑은 경향입니다. 기준이 없는 항목은 근육에 연결하지 않습니다. 실제 근긴장은 트레이너 촉진으로 확인하세요.</p>
         </div>
       )}
