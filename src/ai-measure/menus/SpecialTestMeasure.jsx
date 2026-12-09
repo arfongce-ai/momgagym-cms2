@@ -183,17 +183,21 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
   const recs = useMemo(() => recommendSpecialTests({ regionId, aggravators: sub.aggravators }), [regionId, sub.aggravators]);
   const questions = REGION_QUESTIONS[regionId] || { base: [], chips: [] };
 
-  const links = useMemo(() => {
-    if (!regionId) return [];
+  // 연계(참고 문구)와 종합 소견이 같은 자세·신체정보 값을 쓴다.
+  const linkSrc = useMemo(() => {
     let postureReport = null; let postureContext = null;
     try { postureReport = pickLinkedPostureReport(ctx.posture); postureContext = postureReport ? extractPostureContext(postureReport) : null; } catch { /* 자세 연계 생략 */ }
     let bodyRecords = [];
     try { bodyRecords = member?.id && !member.isVirtual ? (store.getBodyRecords?.(member.id) || []) : []; } catch { bodyRecords = []; }
+    return { postureReport, postureContext, bodyRecords };
+  }, [ctx.posture, member]);
+  const links = useMemo(() => {
+    if (!regionId) return [];
     return buildSpecialLinks({
       regionId, side: sub.side === 'L' || sub.side === 'R' ? sub.side : '',
-      bodyRecords, postureContext, postureReport, romReports: ctx.rom,
+      bodyRecords: linkSrc.bodyRecords, postureContext: linkSrc.postureContext, postureReport: linkSrc.postureReport, romReports: ctx.rom,
     });
-  }, [regionId, sub.side, ctx.posture, ctx.rom, member]);
+  }, [regionId, sub.side, linkSrc, ctx.rom]);
 
   // 분석·평가: 체크한 검사 → 부위 안 소견, + 같은 회원의 다른 부위 스페셜 테스트·ROM 과 결합 소견(저장 기록에 함께 남긴다).
   const baseDraft = useMemo(() => (regionId ? buildSpecialRecord({
@@ -202,8 +206,14 @@ export default function SpecialTestMeasure({ onBack, member = null, onSave = nul
   }) : null), [regionId, sub, selectedIds, results, recs, links, note, intakeRow]);
   const combos = useMemo(() => {
     if (!baseDraft || baseDraft.tests.length === 0) return [];
-    try { return combineSpecialInsights({ current: baseDraft, others: pickRecentOtherRegions(ctx.sessions, regionId), romReports: ctx.rom }); } catch { return []; }
-  }, [baseDraft, ctx.sessions, ctx.rom, regionId]);
+    try {
+      return combineSpecialInsights({
+        current: baseDraft, others: pickRecentOtherRegions(ctx.sessions, regionId), romReports: ctx.rom,
+        postureContext: linkSrc.postureContext, postureDate: linkSrc.postureReport ? String(linkSrc.postureReport.measuredAt || linkSrc.postureReport.createdAt || '').slice(0, 10) : '',
+        bodyRecords: linkSrc.bodyRecords,
+      });
+    } catch { return []; }
+  }, [baseDraft, ctx.sessions, ctx.rom, regionId, linkSrc]);
   const draft = useMemo(() => (baseDraft ? buildSpecialRecord({
     regionId, subjective: sub, selectedIds, resultsById: results, recommendedIds: recs.map((r) => r.id),
     links, trainerNote: note, intakeRow, startedAt: startedAtRef.current, endedAt: null, combos,
