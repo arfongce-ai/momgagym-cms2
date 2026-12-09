@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   GAIT_PERRYTRUNK_SRC, GAIT_PERRYTRUNK_INTRO, GAIT_PERRYTRUNK_ITEMS, GAIT_PERRYTRUNK_MECH,
-  GAIT_PERRYTRUNK_REFS, GAIT_PERRYTRUNK_FLAGS, GAIT_PERRYTRUNK_UNREAD, GAIT_PERRYHIPDEV_UNREAD,
+  GAIT_PERRYTRUNK_REFS, GAIT_PERRYTRUNK_NORMAL_CHECK, GAIT_PERRYTRUNK_FLAGS, GAIT_PERRYTRUNK_UNREAD, GAIT_PERRYHIPDEV_UNREAD,
 } from '../ai-measure/core/gaitTextbookRef';
 import { buildTextbookEvaluation } from '../ai-measure/core/gaitTextbookEval';
 import { phaseEvidenceFor } from '../ai-measure/core/gaitPhaseEval';
@@ -54,11 +54,24 @@ describe('Perry 14장 체간과 골반의 보행 편위 상수(사진 10장 대�
     const f = GAIT_PERRYTRUNK_FLAGS.join('\n');
     expect(f).toContain('PubMed 10821310');
     expect(f).toContain('두덩정간근');
+    expect(f).toContain('PMC2565125');
+    expect(f).toContain('앱은 "뒤꿈치 들기 부족"으로 읽습니다');
     expect(GAIT_PERRYTRUNK_UNREAD).toContain('읽지 않았습니다');
     expect(GAIT_PERRYHIPDEV_UNREAD).toContain('체간과 골반');
   });
+  it('측정 불가 항목의 정상 보행 기준 재확인: 골반은 있음, 체간 각도는 추후 업데이트', () => {
+    const by = (n) => GAIT_PERRYTRUNK_NORMAL_CHECK.find((x) => x.item.includes(n));
+    expect(by('골반 앞뒤 경사').found).toBe(true);
+    expect(by('골반 회전').found).toBe(true);
+    expect(by('올림·처짐').found).toBe(true);
+    expect(by('체간 앞뒤').found).toBe(false);
+    expect(by('체간 옆기울기').found).toBe(false);
+    expect(by('체간 회전').found).toBe(false);
+    GAIT_PERRYTRUNK_NORMAL_CHECK.forEach((x) => expect(x.src).toBeTruthy());
+    expect(buildTextbookEvaluation({}, 'side').notEvaluated.join('\n')).toContain('추후 업데이트');
+  });
   it('AI 표기 없음', () => {
-    const all = JSON.stringify([GAIT_PERRYTRUNK_INTRO, GAIT_PERRYTRUNK_ITEMS, GAIT_PERRYTRUNK_MECH, GAIT_PERRYTRUNK_FLAGS, GAIT_PERRYTRUNK_UNREAD]);
+    const all = JSON.stringify([GAIT_PERRYTRUNK_NORMAL_CHECK, GAIT_PERRYTRUNK_INTRO, GAIT_PERRYTRUNK_ITEMS, GAIT_PERRYTRUNK_MECH, GAIT_PERRYTRUNK_FLAGS, GAIT_PERRYTRUNK_UNREAD]);
     expect(/\bAI\b/.test(all)).toBe(false);
   });
 });
