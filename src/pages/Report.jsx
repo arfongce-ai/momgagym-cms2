@@ -47,9 +47,13 @@ import { papsGroupKey } from '../ai-measure/core/papsTests';
 // StanceReportDashboard.jsx와 같은 컴포넌트를 재사용, 재구현 아님).
 const StanceReportDashboard = lazy(() => import('../ai-measure/menus/StanceReportDashboard'));
 const SquatReportDashboard = lazy(() => import('../ai-measure/menus/SquatReportDashboard'));
-const SessionDataSheet = lazy(() => import('../components/report/SessionDataSheet'));
 // 전용 리포트 시트가 따로 그려지는 측정 기록(원본 값 목록을 같이 보여주지 않는다).
 export const DEDICATED_SESSION_REPORTS = { cardio: 'cardio_test', paps: 'paps_test', special: 'special_test', senior: 'senior_test' };
+// 전용 시트가 없는 측정 세션을 A4 결과 리포트(SessionShareReport)로 그리기 위한 항목(공유 화면과 같은 모양).
+export const sessionViewerItem = (session, member) => makeUnifiedResult({
+  report: { ...(session?.data || {}), kind: reportTypeFromSession(session), member, measuredAt: session?.recordedAtFull || session?.recordedAt },
+  reportType: reportTypeFromSession(session), source: 'session', index: 0, member, session,
+});
 export const hasDedicatedSessionReport = (session) => !!session && !!DEDICATED_SESSION_REPORTS[session.menu] && DEDICATED_SESSION_REPORTS[session.menu] === session.data?.kind;
 
 const COLORS = { weight:'#f59e0b', systolic:'#ef4444', diastolic:'#3b82f6', height:'#22d3ee' };
@@ -2143,9 +2147,19 @@ export default function Report() {
               </div>
             )}
             {/* [2026-12-01] 심폐지구력(VO2max)은 전용 리포트가 있으므로 원본 숫자 표(hrSource·protocolId 등)를 같이 보여주지 않는다.
-                [2026-12-10] 스페셜 테스트·PAPS·시니어 등 전용 리포트가 있는 측정은 모두 같은 이유로 원본 값 목록(kind·version·regionId …)을 숨긴다. */}
+                [2026-12-10] 원본 값 목록(kind·version·regionId …)은 어떤 측정에서도 보여주지 않는다.
+                전용 시트가 없는 측정(신체정보·레거시 1RM/VBT/RSI·SLST·스쿼트 등)은 A4 결과 리포트(공유와 같은 화면)로 연다. */}
             {!hasDedicatedSessionReport(sessionViewer.session) && (
-              <SessionDataSheet session={sessionViewer.session} previous={sessionViewer.previous} member={member} onClose={() => setSessionViewer(null)} />
+              <div className="mx-auto w-full max-w-[794px] p-4" data-testid="session-fallback-report">
+                {isLiftingShapedSession(sessionViewer.session.data)
+                  ? <LiftingReportDashboard report={{ ...(sessionViewer.session.data || {}), member }} member={member} />
+                  : (
+                    <>
+                      <ReportActions reportNodeId={`session-share-${sessionViewerItem(sessionViewer.session, member).id}`} baseName={`${member?.name || '회원'}_${sessionViewer.session.menuTitle || sessionViewer.session.menu || '측정'}`} onMessage={setMsg} />
+                      <SessionShareReport item={sessionViewerItem(sessionViewer.session, member)} member={member} />
+                    </>
+                  )}
+              </div>
             )}
           </Suspense>
         </div>
