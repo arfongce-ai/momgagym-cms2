@@ -219,6 +219,31 @@ const clampVas = (v) => {
 };
 export { clampVas };
 
+// ── VAS 5 이상 = "전문의 진료 권장" ──────────────────────────────────────
+// 기준: 지금 통증(vasNow) 또는 검사 중 통증(각 검사·각 쪽 vas) 중 하나라도 5 이상. "최근 가장 심할 때"(vasWorst)는 과거 값이라 제외.
+export const VAS_REFER_AT = 5;
+export const VAS_REFER_TEXT = '전문의 진료 권장';
+export function vasReferral(rec) {
+  const now = clampVas(rec?.subjective?.vasNow ?? rec?.summary?.vasNow);
+  let testMax = null;
+  (Array.isArray(rec?.tests) ? rec.tests : []).forEach((t) => {
+    ['L', 'R'].forEach((k) => {
+      const v = clampVas(t?.sides?.[k]?.vas);
+      if (v !== null && (testMax === null || v > testMax)) testMax = v;
+    });
+  });
+  const reasons = [];
+  if (now !== null && now >= VAS_REFER_AT) reasons.push({ key: 'now', label: '지금 통증', value: now });
+  if (testMax !== null && testMax >= VAS_REFER_AT) reasons.push({ key: 'test', label: '검사 중 통증', value: testMax });
+  return { refer: reasons.length > 0, text: VAS_REFER_TEXT, reasons, vasNow: now, vasTestMax: testMax };
+}
+
+/** 검사의 의학적 문구(target)를 그대로 적고 "의심"으로 기록한다. 예: "경추 신경근 압박 (Cervical Radiculopathy) 의심". */
+export const suspectText = (t) => {
+  const target = String(t?.target || '').trim();
+  return target ? `${target} 의심` : '';
+};
+
 /** 선택지 목록에서 값의 한글 라벨(없으면 빈 문자열). */
 export const optionLabel = (list, value) => (list || []).find((o) => o.value === value)?.label || '';
 
@@ -332,7 +357,7 @@ export function summarizeSpecial(tests = [], subjective = {}) {
       tested += 1;
       if (r === 'pos') {
         positive += 1;
-        positives.push({ id: t.id, ko: t.ko, side: k });
+        positives.push({ id: t.id, ko: t.ko, side: k, suspect: suspectText(t) });
         if (t.caution) referFlags.push({ id: t.id, ko: t.ko, caution: t.caution });
       } else if (r === 'pain') painOnly += 1;
       else if (r === 'unable') unable += 1;
@@ -343,6 +368,7 @@ export function summarizeSpecial(tests = [], subjective = {}) {
     positives, referFlags,
     vasNow: clampVas(subjective?.vasNow), vasWorst: clampVas(subjective?.vasWorst),
     redFlag: hasRedFlag(subjective),
+    vasRefer: vasReferral({ tests, subjective }).refer,
   };
 }
 

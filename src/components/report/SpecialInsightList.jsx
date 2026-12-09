@@ -8,7 +8,7 @@ const LEVEL_TONE = {
   possible: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200',
   weak: 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-800/60 dark:text-slate-200',
 };
-const LEVEL_TAG = { strong: '의심', possible: '가능성', weak: '참고' };
+const LEVEL_TAG = { strong: '의심 · 복수 양성', possible: '의심', weak: '참고' };
 
 export default function SpecialInsightList({ insights, testIdPrefix = 'special-insight', showNote = true }) {
   const findings = Array.isArray(insights?.findings) ? insights.findings : [];
