@@ -1,4 +1,5 @@
 import { RunMechanicsTracker } from '../core/runMechanics';
+import { GaitPhaseTracker } from '../core/gaitPhases';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   GaitCycleTracker, jointAnglesFromPose, AngleAccumulator,
@@ -228,6 +229,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
   // === 'front'일 때만 push한다(아래 startVisionPipeline 참고).
   const kneeAlignAccRef = useRef(new DynamicKneeAlignmentTracker());
   const runMechRef = useRef(new RunMechanicsTracker()); // [2026-11-23] 접지·체공·오버스트라이드·팔 스윙
+  const phaseRef = useRef(new GaitPhaseTracker()); // [2026-12-09] 걸음 8단계별 각도(측면 촬영만)
 
   useEffect(() => { viewRef.current = view; }, [view]);
   useEffect(() => { aspectRef.current = aspect; }, [aspect]);
@@ -402,6 +404,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
           angleAccRef.current.push(jointAnglesFromPose(corrected));
           biomechAccRef.current.push(corrected);
           runMechRef.current.push(corrected, ts);
+          if (orientationRef.current === 'side') phaseRef.current.push(corrected, ts);
           // 정면뷰로 촬영 중일 때만 동적 무릎 정렬(외반/내반)을 누적한다 —
           // 측면/후면은 좌우 무릎이 겹쳐 보여 폭 기반 판정이 무의미하다.
           if (orientationRef.current === 'front') kneeAlignAccRef.current.push(corrected);
@@ -523,6 +526,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
     biomechAccRef.current = new BiomechAccumulator();
     kneeAlignAccRef.current = new DynamicKneeAlignmentTracker();
     runMechRef.current = new RunMechanicsTracker();
+    phaseRef.current = new GaitPhaseTracker();
     armingSinceRef.current = null;
     recordingStartedAtRef.current = performance.now();
     // 이전 측정의 저장/공유 상태 리셋 (재녹화 시 저장 버튼이 막히지 않도록)
@@ -627,6 +631,10 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
         gaitMode: gaitModeSelRef.current === 'auto' ? null : gaitModeSelRef.current,
         // [2026-11-23] 달리기 분석 보강 — 접지·체공 시간, 오버스트라이드(측면), 팔 스윙(측면)
         runMechanics: runMechRef.current.summary({ orientation: orientationRef.current || null }),
+        // [2026-12-09] 걸음 단계별 각도·정상 대비 편위 후보 — 측면 촬영만(그 외는 null = 측정 안 됨)
+        phaseAnalysis: orientationRef.current === 'side'
+          ? phaseRef.current.summary({ orientation: 'side', mode: gaitModeSelRef.current })
+          : null,
       };
 
       setReportData({

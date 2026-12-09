@@ -45,6 +45,8 @@ export function normalizeGaitMetrics(report) {
     toeAngleAssessment: m.toeAngleAssessment ?? null,
     // [2026-11-23] 접지·체공·오버스트라이드·팔 스윙(runMechanics.js) — 없으면 null(구버전 기록)
     runMechanics: m.runMechanics ?? null,
+    // [2026-12-09] 걸음 8단계별 각도·편위 후보(gaitPhases.js) — 측면 촬영만, 없으면 null(구버전 기록·정면/후면)
+    phaseAnalysis: m.phaseAnalysis ?? null,
     // [체간 시상면 기울기 2026-09-14] 측면뷰 전용 — 보행(Gait)에만 적용, 스프린트는
     // 가속기/최고속기 구간별 기준 분리가 필요해 보류(사용자 확인, ways-of-working 참고).
     trunkLeanAssessment: m.trunkLeanAssessment ?? null,

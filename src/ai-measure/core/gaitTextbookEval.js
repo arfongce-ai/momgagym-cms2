@@ -11,6 +11,7 @@
 //  - 순수 함수: 화면(GaitTextbookEvalCard.jsx)과 테스트가 같이 쓴다.
 import { GAIT_TUNING } from './gaitBiomechanics';
 import { GAIT_RANGES } from './scoring';
+import { buildPhaseItems } from './gaitPhaseEval';
 
 const SIDE = { left: '왼쪽', right: '오른쪽' };
 const OPP = { left: '오른쪽', right: '왼쪽' };
@@ -387,16 +388,25 @@ function kneeAlignItem(m, orientation) {
 export function buildTextbookEvaluation(m, orientation) {
   const mm = m || {};
   const o = orientation || null;
-  const items = [pelvicItem(mm, o), adductionItem(mm, o), abductionItem(mm, o), toeRotationItem(mm, o), trunkItem(mm, o), strideItem(mm, o), kneeSymItem(mm), ankleRomItem(mm, o), kneeAlignItem(mm, o)]
+  const items = [pelvicItem(mm, o), adductionItem(mm, o), abductionItem(mm, o), toeRotationItem(mm, o), trunkItem(mm, o), strideItem(mm, o), kneeSymItem(mm), ankleRomItem(mm, o), kneeAlignItem(mm, o), ...buildPhaseItems(mm.phaseAnalysis)]
     .filter(Boolean)
     .sort((a, b) => (LEVEL_RANK[b.level] || 0) - (LEVEL_RANK[a.level] || 0));
   const risk = items.filter((i) => i.level === 'risk').length;
   const caution = items.length - risk;
-  const notEvaluated = [
-    '걸음 단계별(초기 닿기·부하 반응기·중간 입각기 등) 관절 각도는 이번 측정에서 재지 않아, 교재의 단계별 항목(낮은 발꿈치·발바닥 닿기·과도한 저굴·배굴 등)은 평가하지 못했습니다. 영상으로 확인해 주세요.',
-  ];
-  notEvaluated.push('슬관절의 과도한 굴곡·과신전·급격한 신전·동요·반대측 과도한 굴곡(교재 5.3.2~5.3.4, 5.3.6)은 단계별 무릎 각도와 방향(중립 초과) 정보가 없어 평가하지 못했습니다. Perry 12장 표 12-1은 이 편위가 나타나는 단계를 과신전 초기접지기~전유각기, 신전근 밀기 부하반응기·중간입각기, 과도한 굴곡 초기접지기~말기입각기·말기유각기, 흔들림 부하반응기~말기입각기로 정리합니다.');
-  notEvaluated.push('고관절의 굴곡제한·과도한 굴곡·되돌림 움직임, 단계별 내회전·외회전 정도(교재 5.4.1~5.4.5)는 단계별 고관절 각도와 회전을 재지 않아 평가하지 못했습니다. 골반 들어 올림·앞뒤 기울어짐·전후방 회전 부족/과도(교재 5.5.1~5.5.7)와 체간 측굴·전후방 회전(교재 5.6.3~5.6.5)도 측정하지 않아 평가하지 못했습니다. 골반 처짐(5.5.8~5.5.9)·체간 앞뒤 기울기(5.6.1~5.6.2)와 발 방향·교차만 위 항목에서 평가됩니다.');
+  const pa = mm.phaseAnalysis || null;
+  const notEvaluated = [];
+  if (pa?.ok) {
+    const cu = pa.quality?.cyclesUsed;
+    notEvaluated.push(`걸음 단계별(초기 접지~말기 유각기) 무릎·고관절·발목 각도는 측면 영상에서 ${cu ? `왼쪽 ${cu.left}회·오른쪽 ${cu.right}회` : ''} 걸음을 나눠 추정해 위 후보에 반영했습니다(신뢰도 ${({ high: '높음', mid: '보통', low: '낮음' })[pa.confidence] || '—'}). 아직 평가하지 못한 것: 발의 회내·회외(2D 영상으로 믿기 어려움), 고관절 내·외회전, 골반 회전·앞뒤 기울어짐, 체간 회전·측굴, 무릎 0° 근처의 작은 과신전 크기. 달리기는 걷기 8단계가 맞지 않아 단계 표 대신 접지·최대 굽힘·뗄 때 각도만 기록합니다.`);
+    (pa.notes || []).forEach((t) => notEvaluated.push(t));
+  } else {
+    if (pa && pa.ok === false && pa.reason) notEvaluated.push(`걸음 단계별 분석을 하지 못했습니다: ${pa.reason}.`);
+    notEvaluated.push(
+      '걸음 단계별(초기 닿기·부하 반응기·중간 입각기 등) 관절 각도는 이번 측정에서 재지 않아, 교재의 단계별 항목(낮은 발꿈치·발바닥 닿기·과도한 저굴·배굴 등)은 평가하지 못했습니다. 영상으로 확인해 주세요.'
+    );
+    notEvaluated.push('슬관절의 과도한 굴곡·과신전·급격한 신전·동요·반대측 과도한 굴곡(교재 5.3.2~5.3.4, 5.3.6)은 단계별 무릎 각도와 방향(중립 초과) 정보가 없어 평가하지 못했습니다. Perry 12장 표 12-1은 이 편위가 나타나는 단계를 과신전 초기접지기~전유각기, 신전근 밀기 부하반응기·중간입각기, 과도한 굴곡 초기접지기~말기입각기·말기유각기, 흔들림 부하반응기~말기입각기로 정리합니다.');
+    notEvaluated.push('고관절의 굴곡제한·과도한 굴곡·되돌림 움직임, 단계별 내회전·외회전 정도(교재 5.4.1~5.4.5)는 단계별 고관절 각도와 회전을 재지 않아 평가하지 못했습니다. 골반 들어 올림·앞뒤 기울어짐·전후방 회전 부족/과도(교재 5.5.1~5.5.7)와 체간 측굴·전후방 회전(교재 5.6.3~5.6.5)도 측정하지 않아 평가하지 못했습니다. 골반 처짐(5.5.8~5.5.9)·체간 앞뒤 기울기(5.6.1~5.6.2)와 발 방향·교차만 위 항목에서 평가됩니다.');
+  }
   if (!o) notEvaluated.push('촬영 방향(측면·후면·정면)이 기록되지 않아 방향 전용 항목은 평가에서 제외했습니다.');
   const summary = items.length === 0
     ? '이번 측정값 범위에서는 교재 항목과 연결되는 이상 소견이 없습니다.'

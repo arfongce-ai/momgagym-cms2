@@ -1,4 +1,5 @@
 import { RunMechanicsTracker } from '../core/runMechanics';
+import { GaitPhaseTracker } from '../core/gaitPhases';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   GaitCycleTracker, jointAnglesFromPose, AngleAccumulator,
@@ -60,6 +61,7 @@ export default function GaitUploadAnalysis({ member, onBack, onComplete }) {
     const tracker = new GaitCycleTracker();
     const angleAcc = new AngleAccumulator();
     const biomechAcc = new BiomechAccumulator();
+    const phaseTracker = new GaitPhaseTracker(); // [2026-12-09] 걸음 8단계별 각도(촬영 방향을 모르는 업로드는 영상에서 측면 여부를 판별)
     const runMech = new RunMechanicsTracker(); // [2026-11-23] 접지·체공 시간(촬영 방향을 모르는 업로드는 측면 전용 지표 제외)
 
     const abort = new AbortController();
@@ -79,6 +81,7 @@ export default function GaitUploadAnalysis({ member, onBack, onComplete }) {
           angleAcc.push(jointAnglesFromPose(landmarks));
           biomechAcc.push(landmarks);
           runMech.push(landmarks, tMs);
+          phaseTracker.push(landmarks, tMs);
         },
       });
 
@@ -106,6 +109,7 @@ export default function GaitUploadAnalysis({ member, onBack, onComplete }) {
         kneeSymmetry: biomech.kneeSymmetry,
         strideToHeight: biomech.strideToHeight,
         runMechanics: runMech.summary({ orientation: null }),
+        phaseAnalysis: phaseTracker.summary({ orientation: null, mode: 'auto' }),
       };
 
       const reportData = {
