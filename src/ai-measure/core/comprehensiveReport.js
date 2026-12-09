@@ -273,6 +273,11 @@ export function buildComprehensiveReport(records = [], unit = 'day') {
   };
 }
 
+// [2026-12-10] 스페셜 테스트는 점수 없이 양성/통증/VAS 로 기록하는 전용 리포트 기록이라 '점수·지표 없음'으로 보지 않는다.
+function isSpecialTestRecord(r) {
+  return r?.source === 'ai' && (r.raw?.menu === 'special' || r.raw?.data?.kind === 'special_test' || r.raw?.kind === 'special_test');
+}
+
 function isBodyInfoRecord(r) {
   return r?.source === 'ai' && (r.raw?.menu === 'body' || r.raw?.data?.menu === 'body');
 }
@@ -327,7 +332,7 @@ export function findAnomalies(records = [], { today = todayYMD() } = {}) {
     const scoreForRange = r.rawScore != null ? r.rawScore : r.score;
     if (scoreForRange != null && (scoreForRange < 0 || scoreForRange > 100)) add(r, `점수 범위 이탈(${scoreForRange})`);
     if (r.keyMetrics.some(k => !Number.isFinite(k.value))) add(r, '지표값 비정상');
-    if (r.score == null && r.keyMetrics.length === 0) add(r, '빈 결과(점수·지표 없음)');
+    if (r.score == null && r.keyMetrics.length === 0 && !isSpecialTestRecord(r)) add(r, '빈 결과(점수·지표 없음)');
     if (dupCount.get(dupKey(r)) > 1) add(r, '중복 의심(동일 시각·점수)');
     const zp = zParams.get(r.reportType);
     if (zp && Number.isFinite(r.score)) {

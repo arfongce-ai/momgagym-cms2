@@ -45,6 +45,12 @@
 
 ## 작업 로그
 
+### 2026-12-10 · Claude Code · 스페셜 테스트 이상 데이터 오판 수정 + 전용 리포트 아래 원본 값 목록 숨김 (브랜치 fix/result-raw-anomaly-1210)
+- 요청(최인영(대표) 측정): ① 종합 리포트에 스페셜 테스트가 "이상 데이터(빈 결과)"로 잡힘 ② 결과데이터 아래 원본 값 목록(kind·version·regionId …)을 숨기기, 다른 측정도 동일.
+- ①: `comprehensiveReport.js` `findAnomalies` — 스페셜 테스트(`menu 'special'`/`kind 'special_test'`)는 "빈 결과(점수·지표 없음)" 규칙에서 제외(점수 없이 양성·VAS 로 기록하는 전용 기록). 측정일 없음·미래 날짜 등 다른 규칙은 그대로. 이미 이상 데이터로 표시된 기록은 코드 반영 후 다시 열면 사라진다(저장값은 안 바뀜).
+- ②: `Report.jsx` `hasDedicatedSessionReport()` — 전용 리포트 시트가 그려지는 측정(cardio·paps·special·senior)은 `SessionDataSheet`(원본 값 목록)를 그리지 않는다. 전용 시트가 없는 측정은 그 목록이 유일한 결과 화면이라 유지.
+- 테스트: `result_raw_anomaly_1210.test.js` 신규(kind 없는 측정이 전용으로 오판되던 버그를 테스트가 잡아 수정), `gait_muscle_map_vo2_raw_1201` 정규식 갱신. `npm test` 423파일 4881개 통과, 빌드 성공. 실제 폰 화면 확인 못 함.
+
 ### 2026-12-10 · Claude Code · 스페셜 테스트 "질환명 의심" 표기 + VAS 5 이상 전문의 진료 권장 (브랜치 feat/special-ui-vasrefer-1210)
 - 요청: 스페셜 테스트의 의학 문구는 그대로 적되 "질환명 의심"으로 기록 / VAS 5 이상이면 "전문의 진료 권장" 표시.
 - 의심 표기: 검사의 `target`(의학 문구)을 그대로 쓰고 끝에 "의심"(`suspectText`). 측정 화면 검사 카드(양성 체크 시 "양성 → … 의심")와 리포트 검사 표, 요약 `positives[].suspect`에 남는다. 소견 문구의 "의심 가능성"은 모두 "의심"으로 통일(양성 1개=의심, 2개 이상=의심·복수 양성 태그). 결합 소견 제목도 "~ 의심" 형태로 변경.
