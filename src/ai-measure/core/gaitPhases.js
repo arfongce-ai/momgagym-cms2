@@ -56,6 +56,7 @@ export const PHASE_TUNING = {
   stanceKneeHighDeg: 15,      // 중간·말기 입각기 무릎이 이보다 굽어 있으면 과굴곡 후보
   hipExtLowDeg: -10,          // 말기입각~전유각 최대 신전이 이보다 덜하면(예: -4) 신전 부족 후보
   hipSwingPeakLowDeg: 15,
+  hipLrHighDeg: 30,           // 부하반응기 고관절(허벅지) 굽힘이 이보다 크면 과도한 굴곡 후보 — Perry 13장 p.240 '>30°'
   ankleDfStanceLowDeg: 0,     // 입각기 최대 배측굴곡이 이보다 작으면 부족 후보
   ankleDfStanceHighDeg: 20,
   ankleSwingDropDeg: -10,     // 중간·말기 유각기 발목이 이보다 더 저측이면 처짐 후보
@@ -601,7 +602,7 @@ export function analyzePhases(frames, opts = {}) {
       stancePct: r1(a.pct.ownTO),
       peaks: {
         kneeStanceMin: r1(a.ext.stance.kneeMin), kneeLrPeak: r1(a.ext.lr.kneeMax), kneeSwingPeak: r1(a.ext.swing.kneeMax),
-        kneeTswEnd: r1(a.end.tsw.knee), hipExtMax: r1(a.ext.tstPsw.hipMin), hipSwingPeak: r1(a.ext.mswTsw.hipMax),
+        kneeTswEnd: r1(a.end.tsw.knee), hipExtMax: r1(a.ext.tstPsw.hipMin), hipSwingPeak: r1(a.ext.mswTsw.hipMax), hipLrPeak: r1(a.ext.lr.hipMax),
         ankleDfStanceMax: r1(a.ext.stance.ankMax), ankleSwingMin: r1(a.ext.mswTsw.ankMin),
       },
       wobble: r1(a.wobble),
@@ -676,6 +677,10 @@ function detectWalkCandidates(agg, q) {
     const hs = a.ext.mswTsw.hipMax;
     if (isNum(hs) && hs < T.hipSwingPeakLowDeg) {
       add({ ...base, key: 'hip_swing_limited', phase: 'msw', title: `${sideName[side]} 유각기 고관절 앞으로 굽힘 부족 후보`, value: r1(hs), ref: PHASE_REF_END.msw.hip, unit: '°', devDeg: r1(hs - PHASE_REF_END.msw.hip), level: lvl(hs - PHASE_REF_END.msw.hip, T.tolHipDeg * 1.5), source: 'Perry 9장 p.149' });
+    }
+    const hl = a.ext.lr.hipMax;
+    if (isNum(hl) && hl > T.hipLrHighDeg) {
+      add({ ...base, key: 'hip_flex_excess_lr', phase: 'lr', title: `${sideName[side]} 체중 받을 때 고관절 과도한 굽힘 후보`, value: r1(hl), ref: PHASE_REF_END.lr.hip, unit: '°', devDeg: r1(hl - PHASE_REF_END.lr.hip), level: lvl(hl - PHASE_REF_END.lr.hip, T.tolHipDeg), source: 'Perry 13장 p.240' });
     }
     const dfMax = a.ext.stance.ankMax;
     if (isNum(dfMax) && dfMax < T.ankleDfStanceLowDeg) {
