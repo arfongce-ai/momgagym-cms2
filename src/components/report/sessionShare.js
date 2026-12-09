@@ -124,3 +124,17 @@ export function extractSessionDetailTiles(menu, data = {}) {
   }
   return tiles;
 }
+
+// ── 직전 회차 대비 (2026-12-10) ─────────────────────────────────────────
+//  원본 값 표(SessionDataSheet)에 있던 ▲▼ 비교를 A4 결과 리포트로 옮긴다.
+//  같은 라벨의 타일끼리, 둘 다 숫자일 때만 차이를 계산한다(혈압 "120/80" 같은 문자열 값은 비교하지 않는다).
+const toNum = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+export function compareTiles(tiles = [], prevTiles = []) {
+  const prevByLabel = new Map((prevTiles || []).map((t) => [t.label, t.value]));
+  return (tiles || []).map((t) => {
+    const cur = toNum(t.value);
+    const prev = toNum(prevByLabel.get(t.label));
+    const delta = cur != null && prev != null ? Math.round((cur - prev) * 100) / 100 : null;
+    return { ...t, delta, prevValue: prev };
+  });
+}

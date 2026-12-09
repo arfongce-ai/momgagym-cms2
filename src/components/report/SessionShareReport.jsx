@@ -9,18 +9,20 @@
 import {
   MetricCard, UnifiedReportCanvas, UnifiedReportHeader, UnifiedReportPage, UnifiedReportSection,
 } from './UnifiedReportPrimitives';
-import { extractSessionDetailTiles } from './sessionShare';
+import { extractSessionDetailTiles, compareTiles } from './sessionShare';
 
 function formatDateOnly(value) {
   return String(value || '').slice(0, 10) || '-';
 }
 
-export default function SessionShareReport({ item, member }) {
+export default function SessionShareReport({ item, member, previous = null }) {
   if (!item) return null;
   const summary = item.summary || {};
   const data = item.report || item.session?.data || {};
   const menu = item.session?.menu || item.reportType || '';
-  const tiles = extractSessionDetailTiles(menu, data);
+  // 직전 회차(같은 측정)가 넘어오면 같은 라벨의 숫자 값끼리 차이(▲▼)를 붙인다.
+  const tiles = compareTiles(extractSessionDetailTiles(menu, data), previous?.data ? extractSessionDetailTiles(previous.menu || menu, previous.data) : []);
+  const hasDelta = tiles.some((t) => t.delta != null && t.delta !== 0);
   const findings = (summary.topFindings || []).filter(Boolean);
   const metrics = (summary.keyMetrics || []).slice(0, 6);
   const recommendations = (summary.recommendations || []).filter(Boolean);
@@ -64,9 +66,15 @@ export default function SessionShareReport({ item, member }) {
                   {t.value}
                   {t.unit && <span className="ml-1 text-xs font-bold text-slate-500">{t.unit}</span>}
                 </p>
+                {t.delta != null && t.delta !== 0 && (
+                  <p className={`mt-1 text-[11px] font-black ${t.delta > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`} data-testid="session-tile-delta">
+                    {t.delta > 0 ? '▲' : '▼'}{Math.abs(t.delta)}{t.unit ? ` ${t.unit}` : ''}
+                  </p>
+                )}
               </div>
             ))}
           </div>
+          {hasDelta && <p className="mt-2 text-[10px] font-bold text-slate-500" data-testid="session-delta-note">▲▼ = 바로 이전 회차 대비 변화</p>}
         </UnifiedReportSection>
       )}
 

@@ -2156,7 +2156,7 @@ export default function Report() {
                   : (
                     <>
                       <ReportActions reportNodeId={`session-share-${sessionViewerItem(sessionViewer.session, member).id}`} baseName={`${member?.name || '회원'}_${sessionViewer.session.menuTitle || sessionViewer.session.menu || '측정'}`} onMessage={setMsg} />
-                      <SessionShareReport item={sessionViewerItem(sessionViewer.session, member)} member={member} />
+                      <SessionShareReport item={sessionViewerItem(sessionViewer.session, member)} member={member} previous={sessionViewer.previous} />
                     </>
                   )}
               </div>
