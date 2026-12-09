@@ -45,6 +45,19 @@
 
 ## 작업 로그
 
+### 2026-12-09 · Claude Code · AI 분석 "스페셜 테스트" 탭 신설 (브랜치 feat/special-test-1209)
+- 요청: 스페셜 테스트 가이드(special-test-guide.vercel.app)를 AI 분석에 새 탭으로. 신규등록 문진 통증 부위 연동, S/O, 부위별 추천 3개, VAS 가로 막대, 체크 방식, 회차 비교, 기존 측정 연계.
+- 새 탭 `special`(15번, 전용 묶음 '스페셜 테스트'). **번호가 한 칸씩 밀림**: 전/후 비교 15→16, 영상 확인 16→17, 일반 녹화 17→18, 초시계 18→19(1~14번은 그대로). 음성 명령은 이름 기준이라 영향 없음.
+- 데이터: `core/specialTestData.js`(생성 파일, 가이드의 11개 부위 179개 검사 — 이름·평가대상·시행 방법·양성 기준·민감도/특이도). 민감도·특이도는 가이드의 "참고 수치"이고 원문 논문 대조 전이라 점수·판정에 쓰지 않는다(예: 일부 수치가 의심스러움 — 어깨 Neer 특이도 6%). 평가대상 분류(`st`)와 의뢰·위험 표시(`caution`)는 우리가 키워드+수동 목록으로 붙인 것이라 검수 필요.
+- 로직: `core/specialTestsBase.js`(데이터 불필요 — 부위·S 질문·VAS·요약·회차 비교·연계, 결과리포트·이력이 이것만 불러옴) + `core/specialTests.js`(데이터 필요 — 추천·필터·기록 만들기, 위를 재노출).
+- 화면: `menus/SpecialTestMeasure.jsx` — 부위 선택(문진 통증 부위 우선, 없으면 직접) → S(아픈 쪽·시작·기간·경과·증상 칩·밤통증/저림·VAS 2개·질문 직접 추가) → 추천 3개(증상 칩으로 바뀜, 의뢰·위험 검사는 추천 제외) → O(좌/우 음성·통증만·양성·시행불가 + 검사 중 VAS) → 검사 더 찾기(부위·평가대상·목적·검색) → 연계·회차 비교 → 저장. 녹화 없음(실시간은 추후).
+- 저장: 기존 세션(`aiStore.addSession`, menu `special`, `data.kind` `special_test`). 새 컬렉션 없음, 통합 리포트 미러링·측정 추천에는 섞이지 않음(기존 테스트와 별개). 허브는 시니어·PAPS와 같은 방식(alert 없이 세션 반환·실패 전파).
+- 연계(참고용, 새 판정 기준 없음): 신체정보 최근 14일 통증 NRS, 자세 저장값(어깨 높이차·머리 전방·골반 높이차 등), ROM의 기존 '제한' 판정(증상 쪽 일치 여부), 영상 확인 안내.
+- 결과리포트: `components/report/SpecialTestReportSheet.jsx`(A4). `Report.jsx`(공유 캡처·열람·추이), `reportService.menuGroupKey`(부위별 묶음 `special_<부위>`), `measureHistoryService`(이력 라벨·핵심 값), 측정 방법 팝업(`measureHowTo.js`), 음성 키워드(`voiceCommandService`, `functions/api/voice-command.js` enum).
+- 테스트: `special_tests_1209.test.js`(로직 28), `special_tests_ui_1209.test.jsx`(화면·리포트·배선 14). 번호가 밀려 `measure_menu_groups`, `senior_tests_1124` 기대값 갱신. `npx vitest run` 417 파일 4796 통과, `npm run build` 성공.
+- 확인 못 함: 클릭·슬라이더 동작은 이 환경에 DOM 테스트 도구(jsdom)가 없어 렌더·로직 테스트까지만 했고 실제 브라우저·폰에서는 보지 못함. 실제 문진 데이터로 부위 연동 왕복, 저장 후 결과리포트 열람도 실기기 확인 필요.
+- 후속 후보: 검사 데이터 원문 논문 대조·수치 검수, 목적 분류 기준 검토, 실시간 카메라 보조(추후), 부위별 추천 세트의 트레이너 검수.
+
 ### 2026-12-08 · Claude Code · 측정·결과 리포트 보완 6건 (브랜치 fix/measure-report-1208)
 - 요청: ①스쿼트 안내 1번→2번 ②한발서기 종료 시 녹화 미종료 ③리포트 이미지 여백·싱크·통일성·시인성 ④ROM 촬영 방향 표시 ⑤카운터 소리 ⑥측정·리포트 오류 점검.
 - ① `core/measureHowTo.js`, `CaptureGuideStrip.jsx`: 정면 2번 + 측면 2번(총 4번)으로 문구 통일(실제 `SQUAT_LIVE_MAX_TRIALS_PER_VIEW = 2`와 일치).

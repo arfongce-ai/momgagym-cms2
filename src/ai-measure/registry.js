@@ -8,6 +8,7 @@ import { lazy } from 'react';
 //   [근력·균형]      8 바벨 리프팅 · 9 한다리서기(SLST) · 10 오버헤드 딥 스쿼트
 //   [심폐지구력]     11 심폐지구력(VO2max)
 //   [비교·영상·도구] 12 전/후 비교 · 13 근골격계 영상 확인 · 14 일반 녹화 · 15 초시계(항상 맨 마지막)
+//  [2026-12-09] 스페셜 테스트를 15번에 추가 → 전/후 비교 16 · 영상 확인 17 · 일반 녹화 18 · 초시계 19 (위 1~15 표기는 2026-11-13 기준)
 //  (예전 번호: 보행&스프린터 7→5, 점프 5→6, 제자리멀리뛰기 6→7, 심폐지구력 15→11,
 //   전/후 비교 11→12, 영상 확인 12→13, 일반 녹화 13→14, 초시계 14→15)
 //  [트레드밀/필드 구분 2026-09-05] 4번(gait)은 트레드밀 등 실내 고정 보행 측정,
@@ -44,6 +45,7 @@ export const MEASURE_GROUPS = [
   { id: 'cardio', title: '심폐지구력', hint: '장비 자동 기록, 심박·회복, VO2max' },
   { id: 'senior', title: '시니어 · 기능', hint: '30초 의자 일어서기, 5회 일어서기, TUG' },
   { id: 'paps', title: 'PAPS · 청소년 체력', hint: '팔굽혀펴기, 윗몸, 사이드스텝, 매달리기, 유연성, 악력' },
+  { id: 'special', title: '스페셜 테스트', hint: '부위별 정형 도수검사 체크 · S/O · VAS · 회차 비교' },
   { id: 'tool', title: '비교 · 영상 · 도구', hint: '영상 분석/비교, 영상 확인, 녹화, 초시계' },
 ];
 
@@ -222,8 +224,22 @@ export const MEASURE_MENUS = [
     orientation: 'any',
   },
   {
-    id: 'compare',
+    // [스페셜 테스트 2026-12-09] 부위별 정형 도수검사 "체크" 기록(녹화 없음). 대상 부위는 신규등록 문진의 통증 체크에서 가져오고,
+    //  부위당 3개를 추천한다. S(증상·VAS)·O(좌/우 체크+VAS)·회차 비교·기존 측정 연계. 기록은 menu:'special'(kind:'special_test')로 저장.
+    //  번호 15번에 끼워 넣어 전/후 비교~초시계가 16~19번으로 한 칸씩 밀렸다(예전 15→16, 16→17, 17→18, 18→19).
+    id: 'special',
     no: 15,
+    group: 'special',
+    title: '스페셜 테스트',
+    desc: '부위별 정형 도수검사 체크 — 문진 통증 부위 연동, 추천 3개, S/O·VAS, 회차 비교',
+    icon: 'SPC',
+    status: 'ready',
+    component: lazy(() => import('./menus/SpecialTestMeasure.jsx')),
+    orientation: 'any',
+  },
+  {
+    id: 'compare',
+    no: 16,
     group: 'tool',
     title: '영상 분석/비교',
     desc: '전·후 겹쳐보기, 뼈대·각도 분석, 사진·영상 저장',
@@ -235,7 +251,7 @@ export const MEASURE_MENUS = [
   },
   {
     id: 'imaging',
-    no: 16,
+    no: 17,
     group: 'tool',
     title: '근골격계 영상 확인',
     desc: 'X-ray·CT·초음파·MRI 업로드 — 각도/거리 측정, 소견 태그(내부 참고용)',
@@ -247,7 +263,7 @@ export const MEASURE_MENUS = [
   },
   {
     id: 'record',
-    no: 17,
+    no: 18,
     group: 'tool',
     title: '일반 영상 녹화',
     desc: '카메라 녹화 및 저장',
@@ -259,7 +275,7 @@ export const MEASURE_MENUS = [
   },
   {
     id: 'timer',
-    no: 18,
+    no: 19,
     group: 'tool',
     title: '초시계·메트로놈',
     desc: '초시계, 타이머, 인터벌, 메트로놈',
