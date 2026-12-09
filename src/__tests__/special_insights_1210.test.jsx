@@ -187,6 +187,73 @@ describe('③ 다른 부위·ROM 과 결합', () => {
   });
 });
 
+describe('③-2 자세·체형 / 신체정보 결합', () => {
+  const NOW = Date.parse('2026-12-10T12:00:00Z');
+  const sh = rec('shoulder', { 'hawkins-kennedy': ['pos', ''], neer: ['pos', ''] }, { subjective: { side: 'L', vasNow: 5 } });
+  const posture = (over = {}) => ({
+    measuredAt: '2026-12-05', reliability: { validCount: 10, requiredCount: 10 },
+    frontal: { shoulderHeightDiffMm: 20, pelvisHeightDiffMm: 18, pelvisHigherSide: 'left', ...(over.frontal || {}) },
+    sagittal: { forwardHeadMm: 50, ...(over.sagittal || {}) },
+    cog: { available: true, offsetPct: 9, ...(over.cog || {}) },
+  });
+  const body = (painNrs, date = '2026-12-08') => ({ painNrs, measuredAt: date });
+
+  it('어깨 양성 + 어깨 높이차·전방머리(기존 기준 이상) → 자세 요인 소견', () => {
+    const c = combineSpecialInsights({ current: sh, postureContext: posture(), now: NOW }).find((x) => x.kind === 'posture');
+    expect(c.title).toBe('견봉하 충돌 증후군 의심 + 자세 요인(어깨 정렬·전방머리)');
+    expect(c.text).toContain('어깨 높이차 20mm');
+    expect(c.text).toContain('머리 앞쪽 이동 50mm');
+    expect(c.sources[1]).toContain('자세·체형(2026-12-05)');
+  });
+  it('기준 미만이면 자세 소견을 만들지 않는다(어깨 18mm·전방머리 45mm)', () => {
+    const p = posture({ frontal: { shoulderHeightDiffMm: 17 }, sagittal: { forwardHeadMm: 44 } });
+    expect(combineSpecialInsights({ current: sh, postureContext: p, now: NOW }).some((x) => x.kind === 'posture')).toBe(false);
+    const edge = posture({ frontal: { shoulderHeightDiffMm: 18 }, sagittal: { forwardHeadMm: 44 } });
+    expect(combineSpecialInsights({ current: sh, postureContext: edge, now: NOW }).find((x) => x.kind === 'posture').text).toContain('어깨 높이차 18mm');
+  });
+  it('자세 측정 신뢰도가 낮거나(70% 미만) 양성이 없으면 결합하지 않는다', () => {
+    const low = { ...posture(), reliability: { validCount: 6, requiredCount: 10 } };
+    expect(combineSpecialInsights({ current: sh, postureContext: low, now: NOW }).some((x) => x.kind === 'posture')).toBe(false);
+    const neg = rec('shoulder', { neer: ['neg', ''] });
+    expect(combineSpecialInsights({ current: neg, postureContext: posture(), bodyRecords: [body(3)], now: NOW })).toEqual([]);
+  });
+  it('부위별 자세 지표: 하체=골반 높이차·무게중심, 목=전방머리, 손목=어깨·목 정렬', () => {
+    const kn = rec('knee', { lachman: ['pos', ''] });
+    const k = combineSpecialInsights({ current: kn, postureContext: posture(), now: NOW }).find((x) => x.kind === 'posture');
+    expect(k.text).toContain('골반 높이차 18mm(왼쪽이 높음)');
+    expect(k.text).toContain('무게중심 편위 9%');
+    const nk = rec('neck', { spurling: ['pos', ''] });
+    expect(combineSpecialInsights({ current: nk, postureContext: posture({ frontal: { shoulderHeightDiffMm: 0 } }), now: NOW }).find((x) => x.kind === 'posture').text).toContain('머리 앞쪽 이동 50mm');
+    const wr = rec('wrist', { 'carpal-compression': ['pos', ''] });
+    expect(combineSpecialInsights({ current: wr, postureContext: posture(), now: NOW }).find((x) => x.kind === 'posture').title).toContain('어깨·목 정렬');
+    // 무게중심 측정이 없으면(available false) 골반만
+    const k2 = combineSpecialInsights({ current: kn, postureContext: posture({ cog: { available: false } }), now: NOW }).find((x) => x.kind === 'posture');
+    expect(k2.text).not.toContain('무게중심');
+  });
+  it('신체정보 통증 NRS: 이번 VAS 와 높다/낮다/같다만 비교(문턱값 없음), 14일 지난 기록은 제외', () => {
+    const at = (vas) => rec('shoulder', { neer: ['pos', ''] }, { subjective: { side: 'L', vasNow: vas } });
+    const text = (cur, b) => combineSpecialInsights({ current: cur, bodyRecords: [b], now: NOW }).find((x) => x.kind === 'body');
+    expect(text(at(7), body(3)).text).toContain('보다 높습니다');
+    expect(text(at(2), body(6)).text).toContain('보다 낮습니다');
+    expect(text(at(4), body(4)).text).toContain('같습니다');
+    expect(text(at(3), body(0)).text).toContain('특정 동작이나 부하에서만');
+    expect(text(rec('shoulder', { neer: ['pos', ''] }), body(5)).text).toContain('일상 통증과 이어지는지');
+    expect(text(at(7), body(3)).title).toContain('통증 NRS 3/10');
+    expect(text(at(7), body(3)).sources[1]).toBe('신체정보(2026-12-08) 통증 NRS 3/10');
+    expect(text(at(7), body(3, '2026-11-20'))).toBeUndefined();
+    expect(text(at(7), { painNrs: '' })).toBeUndefined();
+  });
+  it('최신 신체정보 기록 하나만 쓴다', () => {
+    const cur = rec('shoulder', { neer: ['pos', ''] }, { subjective: { side: 'L', vasNow: 6 } });
+    const c = combineSpecialInsights({ current: cur, bodyRecords: [body(2, '2026-12-01'), body(5, '2026-12-09')], now: NOW }).find((x) => x.kind === 'body');
+    expect(c.title).toContain('NRS 5/10');
+  });
+  it('저장용 정리(trimCombos)가 posture·body 종류를 그대로 둔다', () => {
+    const r = rec('shoulder', { neer: ['pos', ''] }, { combos: [{ id: 'a', kind: 'posture', title: 't', text: 'x', sources: [] }, { id: 'b', kind: 'body', title: 't', text: 'x', sources: [] }, { id: 'c', kind: 'zzz', title: 't', text: 'x' }] });
+    expect(r.insights.combos.map((c) => c.kind)).toEqual(['posture', 'body', 'region']);
+  });
+});
+
 describe('화면·리포트 연결', () => {
   const r = rec('shoulder', { 'hawkins-kennedy': ['pos', ''], neer: ['pos', ''], 'empty-can': ['neg', ''], 'full-can': ['neg', ''] }, {
     combos: [{ id: 'shoulder-wrist-elbow', kind: 'region', title: '팔꿈치 의심 (연결 구간)', text: '어깨와 손목 검사가 모두 양성입니다.', sources: ['어깨 스페셜 테스트', '손목·손 스페셜 테스트'] }],
@@ -219,5 +286,7 @@ describe('화면·리포트 연결', () => {
     expect(src).toContain('pickRecentOtherRegions(ctx.sessions');
     expect(src).toContain('endedAt: endedAtRef.current || new Date().toISOString(), combos');
     expect(src).toContain('special-insights');
+    expect(src).toContain('postureContext: linkSrc.postureContext');
+    expect(src).toContain('bodyRecords: linkSrc.bodyRecords');
   });
 });

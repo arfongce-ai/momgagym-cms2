@@ -6,7 +6,9 @@
 //   · 트레이너가 체크한 양성/통증/음성 "개수"를 규칙으로 묶어 "~ 의심(가능성)"으로만 표현한다. 확정 진단이 아니다.
 //   · 민감도·특이도는 점수·판정에 쓰지 않는다(원문 논문 대조 전). 개수와 쪽(좌/우)만 쓴다.
 //   · ① 같은 부위 검사 묶음 → 부위 안 소견   ② 다른 부위 검사끼리 → 연결 소견   ③ 같은 관절 ROM(기존 제한 판정) → ROM 결합 소견
-//   · 새 판정 기준 수치를 만들지 않는다. ROM 은 저장된 left/right_restricted · hypermobile 판정만 옮겨 쓴다.
+//   · 새 판정 기준 수치를 만들지 않는다. ROM 은 저장된 left/right_restricted · hypermobile 판정만 옮겨 쓰고,
+//     자세는 romPostureIntegration.js 가 이미 쓰는 기준(어깨 18mm·전방머리 45mm·골반 15mm·무게중심 8%)만 쓴다.
+//     신체정보 통증 NRS 는 문턱값 없이 이번 VAS 와 높다/낮다/같다만 비교한다.
 //   · 문구에 "AI"를 쓰지 않는다(센터 콘텐츠 규칙).
 // ═════════════════════════════════════════════════════════════════════════
 import { REGION_BY_ID, regionLabel, SPECIAL_KIND } from './specialTestsBase';
@@ -15,6 +17,9 @@ export const INSIGHT_NOTE = '체크한 검사 결과를 규칙으로 묶은 참�
 export const COMBINE_DAYS = 30;   // 다른 부위 스페셜 테스트를 묶는 기간
 const ROM_MAX_DAYS = 365;         // buildSpecialLinks 의 ROM 연계와 같은 1년
 const DAY = 86400000;
+const BODY_PAIN_DAYS = 14;        // buildSpecialLinks 의 신체정보 통증 기준과 같은 14일
+// 자세 기준: ai-measure/core/romPostureIntegration.js (shoulder_alignment_context 18 · forward_head_context 45 · pelvis_alignment_context 15 · cog_shift_context 8)와 같다.
+export const POSTURE_LIMITS = { shoulderDiffMm: 18, forwardHeadMm: 45, pelvisDiffMm: 15, cogOffsetPct: 8 };
 
 // ── 검사 묶음(같은 구조를 보는 검사끼리). 묶음에 없는 검사는 자기 target 이름으로 단독 소견을 만든다. ──
 //   ids 는 specialTestData 의 검사 id. 묶음 라벨은 각 검사의 target(대상) 필드에서 가져온 말이다.
@@ -255,10 +260,10 @@ const sidesCompatible = (list) => {
 
 /**
  * 현재 기록 + (같은 회원의) 다른 부위 최근 기록 + ROM → 결합 소견.
- * @param {{current:object, others?:object[], romReports?:object[], now?:number}} p
- * @returns {Array<{id:string, kind:'region'|'rom', title:string, text:string, sources:string[], suggest?:string}>}
+ * @param {{current:object, others?:object[], romReports?:object[], postureContext?:object|null, postureDate?:string, bodyRecords?:object[], now?:number}} p
+ * @returns {Array<{id:string, kind:'region'|'rom'|'posture'|'body', title:string, text:string, sources:string[], suggest?:string}>}
  */
-export function combineSpecialInsights({ current, others = [], romReports = [], now = Date.now() } = {}) {
+export function combineSpecialInsights({ current, others = [], romReports = [], postureContext = null, postureDate = '', bodyRecords = [], now = Date.now() } = {}) {
   const out = [];
   if (!current?.regionId) return out;
   const entryOf = (rec) => ({ regionId: rec.regionId, findings: analyzeSpecialTests(rec.tests).findings, rec });
@@ -311,13 +316,81 @@ export function combineSpecialInsights({ current, others = [], romReports = [], 
       }
     });
   }
+  // 자세·체형 / 신체정보 — 현재 부위에 양성 소견이 있을 때만.
+  if (hasPos(cur)) {
+    const top = cur.findings.find((f) => f.pos >= 1);
+    const posture = postureCombo(current.regionId, top, postureContext, postureDate);
+    if (posture) out.push(posture);
+    const body = bodyCombo(current, top, bodyRecords, now);
+    if (body) out.push(body);
+  }
   return out;
+}
+
+const mmText = (v) => (Number.isFinite(v) ? `${Math.round(Math.abs(v))}mm` : '');
+const POSTURE_SIDE = { left: '왼쪽', right: '오른쪽' };
+
+function postureCombo(regionId, top, ctx, date) {
+  if (!ctx || !top) return null;
+  const rel = ctx.reliability || {};
+  if (Number.isFinite(rel.validCount) && rel.requiredCount && rel.validCount / rel.requiredCount < 0.7) return null; // 신뢰도 낮으면 결합하지 않는다
+  const f = ctx.frontal || {}; const sg = ctx.sagittal || {}; const cog = ctx.cog || {};
+  const shoulder = Number.isFinite(f.shoulderHeightDiffMm) && Math.abs(f.shoulderHeightDiffMm) >= POSTURE_LIMITS.shoulderDiffMm ? `어깨 높이차 ${mmText(f.shoulderHeightDiffMm)}` : '';
+  const head = Number.isFinite(sg.forwardHeadMm) && Math.abs(sg.forwardHeadMm) >= POSTURE_LIMITS.forwardHeadMm ? `머리 앞쪽 이동 ${mmText(sg.forwardHeadMm)}` : '';
+  const pelvis = Number.isFinite(f.pelvisHeightDiffMm) && Math.abs(f.pelvisHeightDiffMm) >= POSTURE_LIMITS.pelvisDiffMm
+    ? `골반 높이차 ${mmText(f.pelvisHeightDiffMm)}${f.pelvisHigherSide ? `(${POSTURE_SIDE[f.pelvisHigherSide] || f.pelvisHigherSide}이 높음)` : ''}` : '';
+  const shift = cog.available && Number.isFinite(cog.offsetPct) && Math.abs(cog.offsetPct) >= POSTURE_LIMITS.cogOffsetPct ? `무게중심 편위 ${Math.round(Math.abs(cog.offsetPct))}%` : '';
+  const when = String(date || ctx.measuredAt || '').slice(0, 10);
+  const mk = (suffix, bits, text) => ({
+    id: `posture-${regionId}`, kind: 'posture', title: `${top.label} 의심 + 자세 요인(${suffix})`, text,
+    sources: [`${regionLabel(regionId)} 스페셜 테스트`, `자세·체형${when ? `(${when})` : ''}: ${bits.join(' · ')}`],
+  });
+  if (regionId === 'shoulder') {
+    const bits = [shoulder, head].filter(Boolean);
+    if (bits.length) return mk('어깨 정렬·전방머리', bits, `어깨 검사 소견과 함께 ${bits.join(', ')}이(가) 관찰됩니다. 견갑·흉곽 정렬과 목·등 보상이 어깨 증상에 영향을 주고 있을 수 있어 자세와 가동성을 함께 확인하세요.`);
+  }
+  if (regionId === 'neck' || regionId === 'thoracic') {
+    const bits = [head, shoulder].filter(Boolean);
+    if (bits.length) return mk('목·어깨 정렬', bits, `목·흉추 검사 소견과 함께 ${bits.join(', ')}이(가) 관찰됩니다. 자세가 신경·혈관이 지나는 통로를 좁히는 요인일 수 있어 목·어깨 정렬을 함께 확인하세요.`);
+  }
+  if (regionId === 'elbow' || regionId === 'wrist') {
+    const bits = [shoulder, head].filter(Boolean);
+    if (bits.length) return mk('어깨·목 정렬', bits, `팔 쪽 검사 소견과 함께 ${bits.join(', ')}이(가) 관찰됩니다. 어깨·목 정렬이 팔로 가는 신경과 근막 경로에 영향을 줄 수 있어 위쪽 정렬도 함께 확인하세요.`);
+  }
+  if (['lumbar', 'pelvis', 'knee', 'ankle'].includes(regionId)) {
+    const bits = [pelvis, shift].filter(Boolean);
+    if (bits.length) return mk('골반·체중 분배', bits, `하체 검사 소견과 함께 ${bits.join(', ')}이(가) 관찰됩니다. 한쪽 다리에 부하가 쏠려 증상 쪽 구조에 영향을 줄 수 있어 체중 분배와 골반 정렬을 함께 확인하세요.`);
+  }
+  return null;
+}
+
+const vasOf = (rec) => (Number.isFinite(rec?.subjective?.vasNow) ? rec.subjective.vasNow : null);
+const bodyTs = (r) => { const t = Date.parse(r?.measuredAt || r?.createdAt || r?.recordedAt || r?.date || ''); return Number.isFinite(t) ? t : 0; };
+
+function bodyCombo(current, top, bodyRecords, now) {
+  const body = [...(Array.isArray(bodyRecords) ? bodyRecords : [])]
+    .filter((r) => r && r.painNrs !== '' && r.painNrs != null && Number.isFinite(Number(r.painNrs)))
+    .sort((a, b) => bodyTs(b) - bodyTs(a))[0];
+  if (!body || (bodyTs(body) && now - bodyTs(body) > BODY_PAIN_DAYS * DAY)) return null;
+  const nrs = Number(body.painNrs);
+  const vas = vasOf(current);
+  const when = String(body.measuredAt || body.createdAt || body.recordedAt || body.date || '').slice(0, 10);
+  let text;
+  if (vas == null) text = `최근 신체정보에 일상 통증 NRS ${nrs}/10이 기록돼 있습니다. 이번 양성 소견이 일상 통증과 이어지는지 함께 확인하세요.`;
+  else if (nrs === 0 && vas > 0) text = `최근 일상 통증은 NRS 0이었는데 이번 VAS는 ${vas}/10입니다. 평소엔 없다가 특정 동작이나 부하에서만 나타나는 통증일 수 있어 어떤 동작에서 아픈지 확인하세요.`;
+  else if (vas > nrs) text = `이번 VAS ${vas}/10이 최근 일상 통증 NRS ${nrs}/10보다 높습니다. 최근에 악화됐거나 검사 자극으로 올라간 것일 수 있어 경과를 다시 확인하세요.`;
+  else if (vas < nrs) text = `이번 VAS ${vas}/10이 최근 일상 통증 NRS ${nrs}/10보다 낮습니다. 검사 당일 컨디션이 나았거나 일상 동작에서 더 아픈 것일 수 있어 일상 통증 유발 동작을 확인하세요.`;
+  else text = `이번 VAS ${vas}/10이 최근 일상 통증 NRS ${nrs}/10과 같습니다. 일상 통증과 이번 양성 소견이 이어진다고 볼 수 있습니다.`;
+  return {
+    id: 'body-pain', kind: 'body', title: `${top.label} 의심 + 최근 신체정보 통증 NRS ${nrs}/10`, text,
+    sources: [`${regionLabel(current.regionId)} 스페셜 테스트`, `신체정보${when ? `(${when})` : ''} 통증 NRS ${nrs}/10`],
+  };
 }
 
 /** 저장용으로 줄인 결합 소견(문구 길이 제한·개수 제한). */
 export function trimCombos(combos = []) {
   return (Array.isArray(combos) ? combos : []).slice(0, 8).map((c) => ({
-    id: String(c.id || '').slice(0, 60), kind: c.kind === 'rom' ? 'rom' : 'region',
+    id: String(c.id || '').slice(0, 60), kind: ['rom', 'posture', 'body'].includes(c.kind) ? c.kind : 'region',
     title: String(c.title || '').slice(0, 80), text: String(c.text || '').slice(0, 260),
     sources: (Array.isArray(c.sources) ? c.sources : []).slice(0, 4).map((s) => String(s).slice(0, 40)),
     ...(c.suggest ? { suggest: String(c.suggest).slice(0, 20) } : {}),
