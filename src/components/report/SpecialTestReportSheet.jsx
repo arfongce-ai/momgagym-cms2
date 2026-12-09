@@ -37,7 +37,7 @@ function VasTile({ label, value, delta }) {
     <div className="rounded-xl border border-slate-300 bg-slate-100/60 p-3 dark:border-slate-700 dark:bg-slate-800/60">
       <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
       <p className="mt-2 font-mono text-2xl font-black leading-none text-slate-800 dark:text-slate-100">
-        {Number.isFinite(value) ? value : '-'}<span className="ml-1 text-xs font-bold text-slate-500">mm</span>
+        {Number.isFinite(value) ? value : '-'}<span className="ml-1 text-xs font-bold text-slate-500">/ 10</span>
       </p>
       {Number.isFinite(delta) && (
         <p className={`mt-1 text-[11px] font-black ${delta < 0 ? 'text-emerald-700 dark:text-emerald-300' : delta > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500'}`}>
@@ -80,7 +80,7 @@ export default function SpecialTestReportSheet({ report, member, previous = null
             </div>
           )}
 
-          <UnifiedReportSection title="통증 VAS" subtitle="0 통증 없음 ~ 100 상상할 수 있는 최악 (mm)" className="mb-4">
+          <UnifiedReportSection title="통증 VAS" subtitle="0 통증 없음 ~ 10 상상할 수 있는 최악 (점)" className="mb-4">
             <div className="grid grid-cols-3 gap-2" data-testid="special-report-vas">
               <VasTile label="지금 통증" value={summary.vasNow} delta={cmp?.vasNow?.delta} />
               <VasTile label="최근 가장 심할 때" value={summary.vasWorst} delta={cmp?.vasWorst?.delta} />

@@ -136,10 +136,10 @@ describe('신규등록 문진(통증 체크) 연계', () => {
 });
 
 describe('S/O 기록(buildSpecialRecord)', () => {
-  const sub = { side: 'R', onset: 'gradual', night: 'no', neuro: 'no', aggravators: ['overhead', '엉뚱한칩'], vasNow: 62.4, vasWorst: 140, customQuestions: [{ q: ' 야간에 팔이 저린가요? ', a: 'yes' }, { q: '   ', a: 'no' }] };
+  const sub = { side: 'R', onset: 'gradual', night: 'no', neuro: 'no', aggravators: ['overhead', '엉뚱한칩'], vasNow: 6.4, vasWorst: 14, customQuestions: [{ q: ' 야간에 팔이 저린가요? ', a: 'yes' }, { q: '   ', a: 'no' }] };
   const results = {
-    'painful-arc': { L: { result: 'neg' }, R: { result: 'pos', vas: 71 } },
-    'hawkins-kennedy': { R: { result: 'pain', vas: 40 } },
+    'painful-arc': { L: { result: 'neg' }, R: { result: 'pos', vas: 7 } },
+    'hawkins-kennedy': { R: { result: 'pain', vas: 4 } },
     'full-can': {},
     '없는검사': { R: { result: 'pos' } },
   };
@@ -147,8 +147,8 @@ describe('S/O 기록(buildSpecialRecord)', () => {
   it('저장 형태와 값 정리', () => {
     expect(rec.kind).toBe(SPECIAL_KIND);
     expect(rec).toMatchObject({ regionId: 'shoulder', regionLabel: '어깨', version: 'special-v1' });
-    expect(rec.subjective.vasNow).toBe(62);
-    expect(rec.subjective.vasWorst).toBe(100); // 0~100 범위로 정리
+    expect(rec.subjective.vasNow).toBe(6);
+    expect(rec.subjective.vasWorst).toBe(10); // 0~10 범위로 정리
     expect(rec.subjective.aggravators).toEqual(['overhead']);
     expect(rec.subjective.customQuestions).toEqual([{ q: '야간에 팔이 저린가요?', a: 'yes', memo: '' }]);
     expect(rec.recommendedIds).toEqual(['painful-arc', 'hawkins-kennedy', 'full-can']);
@@ -157,20 +157,20 @@ describe('S/O 기록(buildSpecialRecord)', () => {
     expect(rec.tests.map((t) => t.id)).toEqual(['painful-arc', 'hawkins-kennedy']);
     const arc = rec.tests[0];
     expect(arc.sides.L).toEqual({ result: 'neg', vas: null });
-    expect(arc.sides.R).toEqual({ result: 'pos', vas: 71 });
-    expect(arc.vasMax).toBe(71);
+    expect(arc.sides.R).toEqual({ result: 'pos', vas: 7 });
+    expect(arc.vasMax).toBe(7);
   });
   it('요약: 시행·양성·통증만 건수와 현재 VAS', () => {
-    expect(rec.summary).toMatchObject({ testedCount: 3, positiveCount: 1, painOnlyCount: 1, unableCount: 0, vasNow: 62, vasWorst: 100, redFlag: false });
+    expect(rec.summary).toMatchObject({ testedCount: 3, positiveCount: 1, painOnlyCount: 1, unableCount: 0, vasNow: 6, vasWorst: 10, redFlag: false });
     expect(rec.summary.positives).toEqual([{ id: 'painful-arc', ko: TEST_BY_ID['painful-arc'].ko, side: 'R' }]);
   });
   it('결과가 없을 때 VAS 는 버리고, 의뢰 검사가 양성이면 의뢰 표시를 요약에 남긴다', () => {
-    const r = buildSpecialRecord({ regionId: 'ankle', selectedIds: ['ottawa-ankle', 'talar-tilt'], resultsById: { 'ottawa-ankle': { L: { result: 'pos' } }, 'talar-tilt': { R: { vas: 50 } } } });
+    const r = buildSpecialRecord({ regionId: 'ankle', selectedIds: ['ottawa-ankle', 'talar-tilt'], resultsById: { 'ottawa-ankle': { L: { result: 'pos' } }, 'talar-tilt': { R: { vas: 5 } } } });
     expect(r.tests.map((t) => t.id)).toEqual(['ottawa-ankle']);
     expect(r.summary.referFlags).toEqual([{ id: 'ottawa-ankle', ko: TEST_BY_ID['ottawa-ankle'].ko, caution: 'refer' }]);
   });
   it('VAS 정리', () => {
-    expect(clampVas('')).toBeNull(); expect(clampVas(null)).toBeNull(); expect(clampVas(-5)).toBe(0); expect(clampVas('37.6')).toBe(38);
+    expect(clampVas('')).toBeNull(); expect(clampVas(null)).toBeNull(); expect(clampVas(-5)).toBe(0); expect(clampVas('3.6')).toBe(4); expect(clampVas(11)).toBe(10); expect(clampVas(100)).toBe(10); expect(clampVas(0)).toBe(0);
   });
 });
 
@@ -178,21 +178,21 @@ describe('회차 비교', () => {
   const mk = (vasNow, vasWorst, tests) => buildSpecialRecord({
     regionId: 'knee', subjective: { vasNow, vasWorst }, selectedIds: Object.keys(tests), resultsById: tests,
   });
-  const prev = mk(70, 90, { lachman: { L: { result: 'pos', vas: 60 } }, mcmurray: { L: { result: 'pain', vas: 40 } }, thessaly: { L: { result: 'neg' } }, 'patellar-tap': { L: { result: 'pos' } } });
-  const cur = mk(35, 60, { lachman: { L: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 55 } }, thessaly: { L: { result: 'neg' } }, 'valgus-stress-knee': { L: { result: 'neg' } } });
+  const prev = mk(7, 9, { lachman: { L: { result: 'pos', vas: 6 } }, mcmurray: { L: { result: 'pain', vas: 4 } }, thessaly: { L: { result: 'neg' } }, 'patellar-tap': { L: { result: 'pos' } } });
+  const cur = mk(4, 6, { lachman: { L: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 5 } }, thessaly: { L: { result: 'neg' } }, 'valgus-stress-knee': { L: { result: 'neg' } } });
   const cmp = compareSpecial(cur, prev);
   const by = (id) => cmp.rows.find((r) => r.id === id);
   it('같은 검사·같은 쪽끼리 호전/악화/변화 없음/새로/미시행', () => {
     expect(by('lachman')).toMatchObject({ change: 'improved', from: 'pos', to: 'neg' });
-    expect(by('mcmurray')).toMatchObject({ change: 'worsened', from: 'pain', to: 'pos', vasDelta: 15 });
+    expect(by('mcmurray')).toMatchObject({ change: 'worsened', from: 'pain', to: 'pos', vasDelta: 1 });
     expect(by('thessaly')).toMatchObject({ change: 'same' });
     expect(by('valgus-stress-knee')).toMatchObject({ change: 'new' });
     expect(by('patellar-tap')).toMatchObject({ change: 'dropped', from: 'pos', to: '' });
     expect(cmp.improved).toBe(1); expect(cmp.worsened).toBe(1);
   });
   it('통증 VAS 변화는 숫자 차이(음수=호전)로, 양성 건수 변화도 함께', () => {
-    expect(cmp.vasNow).toEqual({ from: 70, to: 35, delta: -35 });
-    expect(cmp.vasWorst.delta).toBe(-30);
+    expect(cmp.vasNow).toEqual({ from: 7, to: 4, delta: -3 });
+    expect(cmp.vasWorst.delta).toBe(-3);
     expect(cmp.positiveDelta).toBe(-1);
   });
   it('다른 부위끼리·기록이 없으면 비교하지 않는다', () => {
@@ -208,7 +208,7 @@ describe('회차 비교', () => {
     ];
     expect(specialHistory(sessions, 'knee').map((h) => h.sessionId)).toEqual(['s2', 's1']);
     expect(specialHistory(sessions).map((h) => h.sessionId)).toEqual(['s4', 's2', 's1']);
-    expect(vasTrend(specialHistory(sessions, 'knee')).map((p) => p.vasNow)).toEqual([70, 35]);
+    expect(vasTrend(specialHistory(sessions, 'knee')).map((p) => p.vasNow)).toEqual([7, 4]);
   });
 });
 

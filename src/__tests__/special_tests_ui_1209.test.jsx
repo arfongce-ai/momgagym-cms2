@@ -20,9 +20,9 @@ const memberWithPain = {
 
 const record = (over = {}) => buildSpecialRecord({
   regionId: 'knee',
-  subjective: { side: 'L', onset: 'gradual', duration: '1to4w', course: 'same', night: 'no', neuro: 'no', aggravators: ['front_stairs'], vasNow: 40, vasWorst: 70, customQuestions: [{ q: '계단 내려갈 때 더 아픈가요?', a: 'yes', memo: '' }] },
+  subjective: { side: 'L', onset: 'gradual', duration: '1to4w', course: 'same', night: 'no', neuro: 'no', aggravators: ['front_stairs'], vasNow: 4, vasWorst: 7, customQuestions: [{ q: '계단 내려갈 때 더 아픈가요?', a: 'yes', memo: '' }] },
   selectedIds: ['lachman', 'mcmurray'],
-  resultsById: { lachman: { L: { result: 'neg' }, R: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 55 }, R: { result: 'neg' } } },
+  resultsById: { lachman: { L: { result: 'neg' }, R: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 5 }, R: { result: 'neg' } } },
   recommendedIds: ['lachman', 'valgus-stress-knee', 'mcmurray'],
   startedAt: '2026-12-09T10:00:00.000Z', endedAt: '2026-12-09T10:10:00.000Z',
   ...over,
@@ -45,14 +45,15 @@ describe('스페셜 테스트 화면', () => {
     const noMember = renderToString(<SpecialTestMeasure />);
     expect(noMember).toContain('special-region-shoulder');
   });
-  it('VAS 막대는 0~100 가로 막대이고 값이 없으면 미입력으로 보인다', () => {
+  it('VAS 막대는 0~10 가로 막대이고 값이 없으면 미입력으로 보인다', () => {
     const empty = renderToString(<VasSlider value={null} onChange={() => {}} label="지금 통증 (VAS)" testId="v" />);
     expect(empty).toContain('type="range"');
     expect(empty).toContain('min="0"');
-    expect(empty).toContain('max="100"');
+    expect(empty).toContain('max="10"');
     expect(empty).toContain('미입력');
-    const set = renderToString(<VasSlider value={35} onChange={() => {}} label="지금 통증 (VAS)" testId="v" />);
-    expect(set).toContain('35 mm');
+    expect(empty).not.toContain('max="100"');
+    const set = renderToString(<VasSlider value={3} onChange={() => {}} label="지금 통증 (VAS)" testId="v" />);
+    expect(set).toContain('3 / 10');
     expect(set).toContain('지우기');
   });
 });
@@ -60,8 +61,8 @@ describe('스페셜 테스트 화면', () => {
 describe('스페셜 테스트 A4 리포트', () => {
   it('S·O·VAS·직전 비교·연계가 모두 나온다', () => {
     const prev = record({
-      subjective: { side: 'L', vasNow: 60, vasWorst: 80 },
-      resultsById: { lachman: { L: { result: 'neg' }, R: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 70 }, R: { result: 'neg' } } },
+      subjective: { side: 'L', vasNow: 6, vasWorst: 8 },
+      resultsById: { lachman: { L: { result: 'neg' }, R: { result: 'neg' } }, mcmurray: { L: { result: 'pos', vas: 7 }, R: { result: 'neg' } } },
       startedAt: '2026-11-25T10:00:00.000Z',
     });
     const cur = record({ links: [{ source: 'rom', label: 'ROM', text: 'ROM(2026-12-01)에서 왼쪽 가동범위 제한 판정' }] });

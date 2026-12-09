@@ -282,7 +282,7 @@ export function buildAiReport(aiSessions = []) {
       }
       case 'special': {
         const sm = d.summary || {};
-        metric = `지금 통증 ${Number.isFinite(sm.vasNow) ? `${sm.vasNow}mm` : '-'} · 양성 ${sm.positiveCount ?? 0}/${sm.testedCount ?? 0}`;
+        metric = `지금 통증 ${Number.isFinite(sm.vasNow) ? `${sm.vasNow}/10` : '-'} · 양성 ${sm.positiveCount ?? 0}/${sm.testedCount ?? 0}`;
         break;
       }
       case 'body':    metric = `${d.weight ?? '-'}kg${d.systolic ? ` · ${d.systolic}/${d.diastolic}` : ''}`; break;
