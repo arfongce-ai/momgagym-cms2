@@ -12,7 +12,7 @@ import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker }
 import { isSkeletonEnabled, subscribeSkeleton, useSkeletonOverlay } from '../core/skeletonPref';
 import { isTrajectoryEnabled, subscribeTrajectory, useTrajectoryOverlay } from '../core/trajectoryPref';
 import { angleDeg } from '../core/postureMath';
-import { createSmoother, createAngleStabilizer } from '../core/smoothing';
+import { createSmoother, createAngleStabilizer, holdLowVisibility } from '../core/smoothing';
 import SkeletonToggleChip from './SkeletonToggleChip';
 import TrajectoryToggleChip from './TrajectoryToggleChip';
 
@@ -354,8 +354,15 @@ function drawTrajectoryToRecordCover(ctx, video, buffer, width, height) {
 
 // 매 프레임 포즈 검출 — 스켈레톤/궤적 두 오버레이가 동일한 호출 방식을
 // 공유하도록 뺀 헬퍼(중복 방지). 실패 시 null.
-function detectPoseThisFrame(video, tsRef) {
+function detectPoseThisFrame(video, tsRef, gateRef = null) {
   try {
+    // [2026-12-09] 화면 갱신(60~120Hz)마다 같은 카메라 프레임(30fps)을 또 추론하던 낭비 제거 — 새 프레임일 때만 검출.
+    //  currentTime 이 멈춰 보이는 브라우저를 위해 90ms 넘게 같으면 그래도 한 번 돌린다.
+    if (gateRef) {
+      const now = performance.now(), vt = video.currentTime;
+      if (vt === gateRef.current.vt && now - gateRef.current.at < 90) return null;
+      gateRef.current = { vt, at: now };
+    }
     const ts = Math.max(tsRef.current + 1, Math.round(performance.now()));
     tsRef.current = ts;
     const res = detectPoseFrame(video, ts);
@@ -502,6 +509,8 @@ export default function RecordMeasure({ member: _member, onBack }) {
   const smootherRef = useRef(createSmoother(SKELETON_SMOOTHING_ALPHA));
   const angleStabilizerRef = useRef(createAngleStabilizer({ alpha: 0.25, deadbandDeg: 3 }));
   const poseDetectTsRef = useRef(0);       // detectPoseFrame 타임스탬프 단조 증가용
+  const poseGateRef = useRef({ vt: -1, at: 0 });   // 같은 프레임 재검출 방지
+  const holdMemRef = useRef({});                    // 관절별 마지막 좋은 위치(깜빡임 완화)
   const skeletonOnRef = useRef(isSkeletonEnabled()); // 콜백 안 최신 on/off
   const poseLoadingRef = useRef(false);    // 로더 중복 호출 방지
   const [poseReady, setPoseReady] = useState(false); // 모델 준비 여부(UI 안내)
@@ -546,6 +555,7 @@ export default function RecordMeasure({ member: _member, onBack }) {
         ensurePoseModel();
         // 꺼져있던 동안의 낡은 좌표/각도로 갑자기 당겨지는 것 방지
         smootherRef.current = createSmoother(SKELETON_SMOOTHING_ALPHA);
+        holdMemRef.current = {};
         angleStabilizerRef.current.reset();
       } else {
         latestLandmarksRef.current = null;
@@ -597,12 +607,12 @@ export default function RecordMeasure({ member: _member, onBack }) {
     if (video && canvas && video.videoWidth) {
       if (skeletonOnRef.current && isPoseReady()) {
         // 미리보기에 스켈레톤 표시 — detectPoseFrame 은 단조 증가 타임스탬프 필요
-        const landmarks = detectPoseThisFrame(video, poseDetectTsRef);
+        const landmarks = detectPoseThisFrame(video, poseDetectTsRef, poseGateRef);
         // 새로 검출된 프레임만 스무더에 통과시킨다. 이번 프레임에 검출이 비면(landmarks
         // null) 스무더를 건드리지 않고 마지막으로 표시하던 좌표를 그대로 유지한다
         // (기존 동작과 동일) — 스무더에 null을 넣으면 내부 상태가 리셋돼버리기 때문.
         if (landmarks) {
-          latestLandmarksRef.current = smootherRef.current(landmarks);
+          latestLandmarksRef.current = holdLowVisibility(smootherRef.current(landmarks), holdMemRef.current, performance.now());
         }
         // 궤적 ON 이면 같은 프레임의 랜드마크로 손목·발목 잔상 버퍼를 갱신한다.
         if (trajectoryOnRef.current && landmarks) {
@@ -616,7 +626,7 @@ export default function RecordMeasure({ member: _member, onBack }) {
         }
       } else if (trajectoryOnRef.current && isPoseReady()) {
         // 스켈레톤은 꺼져 있어도 궤적만 켜져 있으면 포즈 검출은 계속 필요하다.
-        const landmarks = detectPoseThisFrame(video, poseDetectTsRef);
+        const landmarks = detectPoseThisFrame(video, poseDetectTsRef, poseGateRef);
         if (landmarks) {
           pushTrailPoint(trailBufferRef.current, smootherRef.current(landmarks), performance.now());
         }

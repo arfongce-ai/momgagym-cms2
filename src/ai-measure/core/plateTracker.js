@@ -512,12 +512,14 @@ export function createPlateTracker(opts = {}) {
   let prevAnchor = null;
   let lastAnchors = null;
   let offAnchor = 0;
+  let banned = [];                               // [2026-12-09] 손목을 따라 움직이지 않아 풀어 낸 가짜 원(위치·반지름·만료시각)
+  const isBanned = (c, ts) => banned.some((b) => ts < b.until && Math.hypot(c.cx - b.cx, c.cy - b.cy) < Math.max(c.r, b.r) * 0.7 && Math.abs(c.r - b.r) / b.r < 0.3);
   const ANCHOR_SCAN_MS = opts.anchorScanMs ?? 150;
   const radiusRange = () => {
     const body = bodyHist.length ? Math.max(...bodyHist.map((b) => b.v)) : 0;
     const short = Math.min(W || 1, H || 1);
     return body > short * 0.25
-      ? { rMin: body * 0.13, rMax: body * 0.42 }
+      ? { rMin: body * 0.12, rMax: body * 0.3 }   // [2026-12-09] 실제 원판 반지름 ≈ 코~발목의 0.145배 → 상한 0.42→0.3(랙·배경의 큰 원을 원판으로 잡던 것 차단)
       : { rMin: short * 0.06, rMax: short * 0.5 };
   };                      // 마지막 전체 탐색 시각(잠금 중 도전자 후보 찾기)
   const quality = (t) => t.covEma * Math.max(0.02, t.pkEma);   // 테두리가 얼마나 뚜렷하고 빙 둘러 보이는가
@@ -713,6 +715,23 @@ export function createPlateTracker(opts = {}) {
             t.hubMiss = hb && hb.cov >= 0.45 && hb.peak >= 0.6 ? 0 : (t.hubMiss || 0) + 1;
             if (t.hubMiss >= 3) { locked = null; tracks = []; pend = null; offAnchor = 0; return api.current(); }
           }
+          // [2026-12-09] 진짜 원판은 손목과 함께 움직인다 — 손목이 반지름의 0.8배 이상 움직였는데 원은 30% 미만이면
+          //   배경·랙에 걸린 정지 원으로 보고 풀고 4초간 같은 자리를 후보에서 뺀다(눌러서 고른 원판 예외)
+          if (!t.forced && !fallback && lead) {
+            if (!t.mRef) t.mRef = { ax: lead.x, ay: lead.y, px: t.cx, py: t.cy };
+            else {
+              const wn = Math.hypot(lead.x - t.mRef.ax, lead.y - t.mRef.ay);
+              if (wn >= t.r * 0.8) {
+                const pn = Math.hypot(t.cx - t.mRef.px, t.cy - t.mRef.py);
+                if (pn < wn * 0.3) {
+                  banned.push({ cx: t.cx, cy: t.cy, r: t.r, until: ts + 4000 });
+                  locked = null; tracks = []; pend = null; offAnchor = 0;
+                  return api.current();
+                }
+                t.mRef = { ax: lead.x, ay: lead.y, px: t.cx, py: t.cy };
+              }
+            }
+          }
         } else {
           t.lost += 1; t.vx *= 0.5; t.vy *= 0.5;
         }
@@ -728,7 +747,7 @@ export function createPlateTracker(opts = {}) {
       // 아직 못 잡았거나 놓친 상태: 손·어깨 근처에서 찾는다
       if ((!locked || locked.lost > 0) && anchors.length && ts - lastAnchorScan >= ANCHOR_SCAN_MS) {
         lastAnchorScan = ts;
-        const best = detectPlateNear(g, w, h, { anchors, rMin, rMax, maxDist: fallback ? 2.6 : 1.8 })[0];
+        const best = detectPlateNear(g, w, h, { anchors, rMin, rMax, maxDist: fallback ? 2.6 : 1.8 }).find((c) => !isBanned(c, ts));
         if (best && locked) {
           if (Math.abs(best.r - locked.r) / locked.r < 0.25) {
             Object.assign(locked, { cx: best.cx, cy: best.cy, lost: 0, vx: 0, vy: 0 });
@@ -802,7 +821,7 @@ export function createPlateTracker(opts = {}) {
     },
     hasCandidates() { return (anchored && !!pend) || tracks.some((t) => t.lost === 0) || (!!locked && locked.lost === 0); },
     candidates() { return tracks.map((t) => ({ x: t.cx / (W || 1), y: t.cy / (H || 1), r: t.r, lost: t.lost })); },
-    reset() { tracks = []; locked = null; pend = null; offAnchor = 0; prevAnchor = null; lastAnchors = null; lastAnchorScan = -Infinity; },
+    reset() { tracks = []; locked = null; pend = null; offAnchor = 0; banned = []; prevAnchor = null; lastAnchors = null; lastAnchorScan = -Infinity; },
     /** 잠금만 풀고 다시 움직임으로 확정(세트 사이에 랙에 걸었다 다시 들 때 등) */
     unlock() { if (locked) { tracks = [locked]; locked.minY = locked.maxY = locked.cy; locked = null; } },
   };
@@ -855,13 +874,16 @@ export function grabGrayFrame(video, holder, longSide = 288) {
  *  · 원판이 움직임으로 확정되면 → 원판(녹화 시작 이후 원판 기록을 처음부터 다시 넣는다: reset + 재생)
  *  · 원판 후보가 아예 없이 2초, 또는 6초가 지나도 확정이 안 되면 → 손목(그동안 모아 둔 손목 기록 재생)
  *  · 손목으로 가다가 나중에 원판이 확정되면 → 원판으로 바꿔 처음부터 다시(원판이 더 정확)
+ *  · [2026-12-09] 원판을 쓰다가 2.5초 넘게 못 잡으면 → 손목으로 되돌아가 처음부터 다시(되돌아간 뒤엔 원판으로 안 바꿈)
  * 순수 함수(DOM 없음)라 테스트로 확인한다.
  */
-export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000 } = {}) {
-  let src = null, start = 0, buf = [];
+export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000, plateLostMs = 2500, plateConfirmMs = 300 } = {}) {
+  let src = null, start = 0, buf = [], wbuf = [], lostSince = null, demoted = false, lockStart = null;
   return {
-    begin(ts) { src = null; start = ts; buf = []; },
+    begin(ts) { src = null; start = ts; buf = []; wbuf = []; lostSince = null; demoted = false; lockStart = null; },
     source() { return src; },
+    /** 원판을 쓰다가 오래 놓쳐 손목으로 되돌아갔는가(이번 세트) */
+    demoted() { return demoted; },
     /**
      * @param {number} ts
      * @param {object} p
@@ -871,14 +893,25 @@ export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000
      * @returns {{reset:boolean, points:Array<{bar:object, raw:object, ts:number}>, lost:boolean, waiting:boolean}}
      */
     step(ts, p = {}) {
-      if (p.plateLocked && src !== 'plate') {
-        src = 'plate'; buf = [];
+      // [2026-12-09] 손목 기록은 출처와 상관없이 계속 모아 둔다 — 원판을 오래 놓치면 손목으로 되돌아가 처음부터 다시 계산
+      if (p.wristBar && wbuf.length < 40000) wbuf.push({ bar: p.wristBar, raw: p.wristRaw, ts });
+      // 잠금이 plateConfirmMs 이상 이어져야 원판으로 바꾼다(스쳐 지나가는 가짜 잠금 무시)
+      if (!p.plateLocked) lockStart = null; else if (lockStart == null) lockStart = ts;
+      if (p.plateLocked && src !== 'plate' && !demoted && ts - lockStart >= plateConfirmMs) {
+        src = 'plate'; buf = []; lostSince = null;
         const hist = (p.plateHistory ? p.plateHistory(start) : []);
         const points = hist.map((h) => ({ bar: p.toMeasure ? p.toMeasure(h) : h, raw: h, ts: h.ts }));
         return { reset: true, points, lost: false, waiting: false };
       }
       if (src === 'plate') {
-        return { reset: false, points: p.plateBar ? [{ bar: p.plateBar, raw: p.plateRaw, ts }] : [], lost: !p.plateBar, waiting: false };
+        if (p.plateBar) { lostSince = null; return { reset: false, points: [{ bar: p.plateBar, raw: p.plateRaw, ts }], lost: false, waiting: false }; }
+        if (lostSince == null) lostSince = ts;
+        // 원판이 plateLostMs 이상 안 잡히면(잘못 잠갔거나 가려짐) 손목으로 되돌아간다. 한 번 되돌아가면 이번 세트에서는 다시 원판으로 안 바꾼다(출처가 계속 뒤집히면 가짜 렙).
+        if (ts - lostSince >= plateLostMs && wbuf.length >= 15) {
+          src = 'wrist'; demoted = true; lostSince = null;
+          return { reset: true, points: wbuf.slice(), lost: false, waiting: false };
+        }
+        return { reset: false, points: [], lost: true, waiting: false };
       }
       if (src === 'wrist') {
         return { reset: false, points: p.wristBar ? [{ bar: p.wristBar, raw: p.wristRaw, ts }] : [], lost: !p.wristBar, waiting: false };

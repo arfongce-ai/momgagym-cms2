@@ -211,6 +211,9 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       }
     }
     const canvas = canvasRef.current;
+    // [2026-12-09] 캔버스 크기를 영상 크기에 맞춘다 — video 와 canvas 가 같은 object-contain 이라 내부 크기가 다르면
+    //   스켈레톤·원판 고리가 찌그러져 어긋난다(loadedmetadata 는 <video> 가 마운트되기 전에 등록돼 한 번도 안 불렸음).
+    if (canvas && _video?.videoWidth && (canvas.width !== _video.videoWidth || canvas.height !== _video.videoHeight)) { canvas.width = _video.videoWidth; canvas.height = _video.videoHeight; }
     if (canvas) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);

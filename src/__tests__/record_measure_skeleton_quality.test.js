@@ -32,7 +32,7 @@ function fnBodyOf(src, fnName) {
 
 describe('RecordMeasure.jsx — 관절각 스무딩(ROM 민감도 완화)', () => {
   it('공용 스무더와 각도 안정화기를 함께 가져온다', () => {
-    expect(src).toMatch(/import \{ createSmoother, createAngleStabilizer \} from '\.\.\/core\/smoothing';/);
+    expect(src).toMatch(/import \{ createSmoother, createAngleStabilizer, holdLowVisibility \} from '\.\.\/core\/smoothing';/);
   });
 
   it('좌표 EMA 계수를 상수로 두고, 다른 화면(0.28)보다 더 세게 잡는다', () => {
@@ -50,7 +50,8 @@ describe('RecordMeasure.jsx — 관절각 스무딩(ROM 민감도 완화)', () =
   });
 
   it('새로 검출된 랜드마크만 스무더에 통과시켜 저장한다(검출 실패 프레임은 마지막 값 유지)', () => {
-    expect(src).toMatch(/if \(landmarks\) \{\s*latestLandmarksRef\.current = smootherRef\.current\(landmarks\);\s*\}/);
+    // [2026-12-09] 스무더 통과 뒤 관절별 잠깐 보존(holdLowVisibility)을 한 번 더 거친다 — 스무더를 먼저 통과한다는 점은 그대로
+    expect(src).toMatch(/if \(landmarks\) \{\s*latestLandmarksRef\.current = holdLowVisibility\(smootherRef\.current\(landmarks\), holdMemRef\.current, performance\.now\(\)\);\s*\}/);
     const loopStart = src.indexOf('const drawLoop = useCallback');
     const loopBody = src.slice(loopStart, loopStart + 1500);
     expect(loopBody).not.toMatch(/latestLandmarksRef\.current = landmarks \|\| latestLandmarksRef\.current;/);

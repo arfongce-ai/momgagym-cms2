@@ -61,3 +61,21 @@ export function createAngleStabilizer({ alpha = 0.25, deadbandDeg = 3 } = {}) {
     reset() { ema.clear(); shown.clear(); },
   };
 }
+
+// ════════════════════════════════════════════════════════════════════════
+//  [2026-12-09] 관절별 잠깐 보존 — 일반 영상 녹화(18번) 스켈레톤이 깜빡이거나 끊긴다는 현장 피드백.
+//  한 프레임 신뢰도(visibility)가 문턱 아래로 떨어지면 그 관절만 통째로 사라져 뼈대가 끊겨 보인다.
+//  신뢰도가 다시 오를 때까지 holdMs 동안은 마지막으로 잘 보이던 위치를 유지한다(그 뒤엔 정직하게 숨김).
+//  memory: 호출하는 쪽이 들고 있는 객체({}) — 관절 번호별 마지막 좋은 값. 입력 배열은 바꾸지 않는다.
+// ════════════════════════════════════════════════════════════════════════
+export function holdLowVisibility(lms, memory, now, { minVis = 0.35, holdMs = 700 } = {}) {
+  if (!Array.isArray(lms) || !memory) return lms;
+  return lms.map((p, i) => {
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return p;
+    const vis = p.visibility == null ? 1 : p.visibility;
+    if (vis >= minVis) { memory[i] = { x: p.x, y: p.y, z: p.z, t: now }; return p; }
+    const m = memory[i];
+    if (m && now - m.t <= holdMs) return { ...p, x: m.x, y: m.y, z: m.z, visibility: minVis };
+    return p;
+  });
+}
