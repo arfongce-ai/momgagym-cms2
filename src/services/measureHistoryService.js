@@ -13,6 +13,7 @@ import { HEART_RATE_RECORD_KIND, heartRateHistoryMetrics } from '../ai-measure/c
 import { CARDIO_RECORD_KIND, cardioHistoryMetrics, cardioContextLabel } from '../ai-measure/core/cardioTest';
 import { SENIOR_KIND, seniorHistoryMetrics } from '../ai-measure/core/seniorTests';
 import { PAPS_KIND, papsHistoryMetrics } from '../ai-measure/core/papsTests';
+import { SPECIAL_KIND, specialHistoryMetrics } from '../ai-measure/core/specialTestsBase';
 
 export const TYPE_LABEL = Object.freeze({
   body: '신체정보',
@@ -30,6 +31,7 @@ export const TYPE_LABEL = Object.freeze({
   cardio_test: '심폐지구력',
   senior_test: '시니어 기능',
   paps_test: 'PAPS 체력평가',
+  special_test: '스페셜 테스트',
   general: '측정',
 });
 
@@ -145,6 +147,8 @@ export function mergeMeasureEntries({ sessions = [], gait = [], posture = [], ro
     if (isSenior) type = SENIOR_KIND;
     const isPaps = !main && s.data?.kind === PAPS_KIND;
     if (isPaps) type = PAPS_KIND;
+    const isSpecial = !main && s.data?.kind === SPECIAL_KIND;
+    if (isSpecial) type = SPECIAL_KIND;
     entries.push({
       id: s.id,
       sessionId: s.id,
@@ -152,7 +156,7 @@ export function mergeMeasureEntries({ sessions = [], gait = [], posture = [], ro
       reportCollection: linked[0]?.col || '',
       source: main ? 'session+report' : 'session',
       type,
-      title: isHeartRate ? TYPE_LABEL.heart_rate : isPaps ? `${TYPE_LABEL.paps_test} · ${s.data.testLabel || ''}`.trim() : isSenior ? `${TYPE_LABEL.senior_test} · ${s.data.testLabel || ''}`.trim() : isCardio ? `${TYPE_LABEL.cardio_test} · ${cardioContextLabel(s.data.machineId)} · ${s.data.machineLabel || ''} ${s.data.protocolLabel || ''}`.trim() : (s.menuTitle || TYPE_LABEL[type] || '측정'),
+      title: isHeartRate ? TYPE_LABEL.heart_rate : isSpecial ? `${TYPE_LABEL.special_test} · ${s.data.regionLabel || ''}`.trim() : isPaps ? `${TYPE_LABEL.paps_test} · ${s.data.testLabel || ''}`.trim() : isSenior ? `${TYPE_LABEL.senior_test} · ${s.data.testLabel || ''}`.trim() : isCardio ? `${TYPE_LABEL.cardio_test} · ${cardioContextLabel(s.data.machineId)} · ${s.data.machineLabel || ''} ${s.data.protocolLabel || ''}`.trim() : (s.menuTitle || TYPE_LABEL[type] || '측정'),
       date: s.recordedAt || dateOnly(isoOf(s)),
       at: isoOf(s) || isoOf(main),
       memo: s.memo || '',
@@ -193,6 +197,9 @@ export function describeEntry(entry, limit = 4) {
   }
   if (entry.type === PAPS_KIND) {
     return { metrics: papsHistoryMetrics(entry.payload).slice(0, limit), confidence: { pct: null, source: '' } };
+  }
+  if (entry.type === SPECIAL_KIND) {
+    return { metrics: specialHistoryMetrics(entry.payload).slice(0, limit), confidence: { pct: null, source: '' } };
   }
   if (entry.type === SENIOR_KIND) {
     return { metrics: seniorHistoryMetrics(entry.payload).slice(0, limit), confidence: { pct: null, source: '' } };

@@ -158,6 +158,8 @@ export function menuGroupKey(session) {
   const d = session?.data || {};
   // [시니어 2026-11-24] 30초 의자·5회 의자·TUG 는 각각 별도 추이.
   if (session?.menu === 'senior' && d.testId) return `senior_${d.testId}`;
+  // [스페셜 테스트 2026-12-09] 부위마다 별도 추이(무릎 VAS 와 어깨 VAS 가 섞이지 않게).
+  if (session?.menu === 'special' && d.regionId) return `special_${d.regionId}`;
   // [PAPS 2026-11-25] 테스트(·무릎 방식)마다 별도 추이.
   if (session?.menu === 'paps' && d.testId) return `paps_${d.testId}${d.variant ? `_${d.variant}` : ''}`;
   if (session?.menu === 'jump') {
@@ -240,6 +242,7 @@ export function buildAiReport(aiSessions = []) {
       const [baseKey, ex] = groupKey.split(':');
       title = `${GROUP_TITLE[baseKey] || 'VBT'} · ${exerciseLabel(ex)}`.replace('1RM · 역도 · ', '1RM · ');
     }
+    if (!GROUP_TITLE[groupKey] && groupKey.startsWith('special_')) title = `스페셜 테스트 · ${d.regionLabel || ''}`.trim();
     let metric = '';
     switch (latest.menu) {
       case 'onerm':   metric = `1RM ${d.oneRM ?? '-'}kg (${d.liftLabel ?? ''} ${d.weight}kg×${d.reps})`; break;
@@ -275,6 +278,11 @@ export function buildAiReport(aiSessions = []) {
         metric = Number.isFinite(cv) ? `VO2max ${cv}mL/kg/min`
           : Number.isFinite(cr.durationSec) ? `기록 ${cr.durationSec}초${Number.isFinite(cr.distanceM) ? ` · ${cr.distanceM}m` : ''}`
           : `${rows.length}회 측정`;
+        break;
+      }
+      case 'special': {
+        const sm = d.summary || {};
+        metric = `지금 통증 ${Number.isFinite(sm.vasNow) ? `${sm.vasNow}mm` : '-'} · 양성 ${sm.positiveCount ?? 0}/${sm.testedCount ?? 0}`;
         break;
       }
       case 'body':    metric = `${d.weight ?? '-'}kg${d.systolic ? ` · ${d.systolic}/${d.diastolic}` : ''}`; break;

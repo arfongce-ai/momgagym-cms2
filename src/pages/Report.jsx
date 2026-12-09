@@ -40,6 +40,7 @@ const LiftingReportDashboard = lazy(() => import('../ai-measure/menus/LiftingRep
 import CardioReportSheet from '../components/report/CardioReportSheet';
 import SeniorReportSheet from '../components/report/SeniorReportSheet';
 import PapsReportSheet from '../components/report/PapsReportSheet';
+import SpecialTestReportSheet from '../components/report/SpecialTestReportSheet';
 import { papsGroupKey } from '../ai-measure/core/papsTests';
 // [리포트 통합 2026-08-09] SLST 저장된 리포트 열람 신설 — 다른 5개 측정 종류와
 // 마찬가지로 이제 이 화면에서도 볼 수 있다(StanceAnalysisHub.jsx/
@@ -68,6 +69,7 @@ const REPORT_TYPE_META = {
   vbt: { title: '운동 속도 근력', badge: 'VBT', accent: 'text-fuchsia-700 dark:text-fuchsia-300', bg: 'bg-fuchsia-500/15', border: 'border-fuchsia-500/25' },
   cardio: { title: '심폐지구력', badge: 'VO2', accent: 'text-rose-700 dark:text-rose-300', bg: 'bg-rose-500/15', border: 'border-rose-500/25' },
   paps: { title: 'PAPS 체력평가', badge: 'PAP', accent: 'text-lime-700 dark:text-lime-300', bg: 'bg-lime-500/15', border: 'border-lime-500/25' },
+  special: { title: '스페셜 테스트', badge: 'SPC', accent: 'text-pink-700 dark:text-pink-300', bg: 'bg-pink-500/15', border: 'border-pink-500/25' },
   senior: { title: '시니어 기능', badge: 'SNR', accent: 'text-teal-700 dark:text-teal-300', bg: 'bg-teal-500/15', border: 'border-teal-500/25' },
   general: { title: '측정 결과', badge: 'AI', accent: 'text-slate-600 dark:text-slate-300', bg: 'bg-slate-200 dark:bg-slate-700', border: 'border-slate-300 dark:border-slate-700' },
 };
@@ -818,6 +820,8 @@ function ShareCaptureReport({ item, member, simple, previousReport }) {
             ? <CardioReportSheet report={{ ...item.session.data, measuredAt: item.date }} member={reportMember} showActions={false} reportNodeId={`cardio-report-${item.id || 'x'}`} />
             : item.session?.data?.kind === 'paps_test'
               ? <PapsReportSheet report={{ ...item.session.data, measuredAt: item.date }} member={reportMember} showActions={false} reportNodeId={`paps-report-${item.id || 'x'}`} />
+            : item.session?.data?.kind === 'special_test'
+              ? <SpecialTestReportSheet report={{ ...item.session.data, measuredAt: item.date }} member={reportMember} showActions={false} reportNodeId={`special-report-${item.id || 'x'}`} />
             : item.session?.data?.kind === 'senior_test'
               ? <SeniorReportSheet report={{ ...item.session.data, measuredAt: item.date }} member={reportMember} showActions={false} reportNodeId={`senior-report-${item.id || 'x'}`} />
             : <SessionShareReport item={item} member={reportMember} />}
@@ -869,6 +873,8 @@ export function extractSessionMetric(session) {
       return { value: null, unit: '', label: `심폐지구력 (${name})`.trim() };
     }
     case 'paps':    return { value: Number.isFinite(d.value) ? d.value : null, unit: d.unit || '', label: `${d.testLabel || 'PAPS 테스트'}${d.variant === 'knee' ? ' (무릎)' : ''}` };
+    // [스페셜 테스트 2026-12-09] 추이는 '지금 통증 VAS'(낮을수록 좋음). 부위별로 묶인 목록(menuGroupKey)이라 같은 부위끼리만 비교된다.
+    case 'special': return { value: Number.isFinite(d.summary?.vasNow) ? d.summary.vasNow : null, unit: 'mm', label: `통증 VAS · ${d.regionLabel || '스페셜 테스트'} · 양성 ${d.summary?.positiveCount ?? 0}/${d.summary?.testedCount ?? 0}`, lowerBetter: true };
     case 'senior':  return { value: Number.isFinite(d.value) ? d.value : null, unit: d.unit || '', label: `${d.testLabel || '시니어 테스트'}${d.statusLabel ? ` (${d.statusLabel})` : ''}` };
     case 'rsi':     return { value: d.rsi, unit: '', label: `RSI · 높이 ${d.heightCm ?? '-'}cm` };
     case 'vbt':     return { value: plausibleVelocity(d.meanVelocity), unit: 'm/s', label: `평균속도 (${d.zone ?? ''})` };
@@ -1444,6 +1450,12 @@ export default function Report() {
     if (session.menu === 'paps' && session.data?.kind === 'paps_test' && idx >= 0) {
       const key = papsGroupKey(session.data);
       const older = same.slice(idx + 1).filter((x) => papsGroupKey(x.data) === key);
+      setSessionViewer({ session, previous: older[0] || null, history: older.map((x) => x.data).filter(Boolean) });
+      return;
+    }
+    // [스페셜 테스트 2026-12-09] 같은 부위끼리만 직전·추이를 비교한다(menuGroupKey 가 부위별로 묶음).
+    if (session.menu === 'special' && session.data?.kind === 'special_test' && idx >= 0) {
+      const older = same.slice(idx + 1).filter((x) => x.data?.regionId === session.data.regionId);
       setSessionViewer({ session, previous: older[0] || null, history: older.map((x) => x.data).filter(Boolean) });
       return;
     }
@@ -2115,6 +2127,11 @@ export default function Report() {
             {sessionViewer.session.menu === 'paps' && sessionViewer.session.data?.kind === 'paps_test' && (
               <div className="mx-auto w-full max-w-[794px] p-4">
                 <PapsReportSheet report={sessionViewer.session.data} member={member} previous={sessionViewer.previous?.data || null} history={sessionViewer.history || []} onMessage={setMsg} />
+              </div>
+            )}
+            {sessionViewer.session.menu === 'special' && sessionViewer.session.data?.kind === 'special_test' && (
+              <div className="mx-auto w-full max-w-[794px] p-4">
+                <SpecialTestReportSheet report={sessionViewer.session.data} member={member} previous={sessionViewer.previous?.data || null} history={sessionViewer.history || []} onMessage={setMsg} />
               </div>
             )}
             {sessionViewer.session.menu === 'senior' && sessionViewer.session.data?.kind === 'senior_test' && (
