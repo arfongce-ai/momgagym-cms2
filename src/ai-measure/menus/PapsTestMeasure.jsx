@@ -523,7 +523,7 @@ export default function PapsTestMeasure({ onBack, member = null, onSave = null, 
                 <button type="button" data-testid="paps-video-save"
                   onClick={async () => {
                     if (!blobRef.current) return;
-                    const r = await saveVideoToPhone(blobRef.current, { measure: `paps_${testId}`, member });
+                    const r = await saveVideoToPhone(blobRef.current, { video: { id: 'paps', test: 'paps', sub: testId } });
                     if (r.saved) setVideoState({ state: 'saved', fileName: r.fileName, method: r.method });
                   }}
                   className="mt-1.5 w-full rounded-lg border-2 border-amber-400 bg-amber-50 py-2 text-xs font-black text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">

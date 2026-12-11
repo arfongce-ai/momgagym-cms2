@@ -28,6 +28,7 @@ import { OrientationVoter } from '../core/gaitBiomechanics';
 import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker } from '../core/poseBackend';
 import { openMainCameraStream, describeCameraError, readStreamFps } from '../core/cameraSelect';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { beepTick, beepGo, primeAudio } from '../core/audioCue';
 import { lockZoom, unlockZoom } from '../../utils/viewportLock';
 import ReportActions from '../../components/report/ReportActions';
@@ -589,7 +590,11 @@ export default function JumpPrecisionAnalysis({ member, onBack, onSaveToFirebase
       rec.onstop = () => {
         if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
         if (recordStreamRef.current) { recordStreamRef.current.getTracks().forEach(t => t.stop()); recordStreamRef.current = null; }
-        recordedBlobRef.current = chunksRef.current.length ? new Blob(chunksRef.current, { type: mime || 'video/webm' }) : null;
+        recordedBlobRef.current = chunksRef.current.length
+          ? tagMeasureVideo(new Blob(chunksRef.current, { type: mime || 'video/webm' }), jumpType === 'horizontal'
+            ? { id: 'broadjump', test: 'broadjump' }
+            : { id: 'jump', test: 'jump', sub: jumpSubType })
+          : null;
       };
       rec.start();
     } catch (e) { /* 녹화 불가 환경 — 측정은 계속 */ }

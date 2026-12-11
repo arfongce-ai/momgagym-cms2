@@ -239,7 +239,7 @@ export default function SquatReportDashboard({ report, member, onClose, onRemeas
 
       <div className="w-full max-w-[794px] mx-auto mt-3 space-y-2">
         <ReportActions reportNodeId="squat-report-sheet" videoBlob={report.videoBlob || null}
-          baseName={`${report.member?.name || '회원'}_오버헤드스쿼트`} onMessage={setVideoShareMsg}
+          baseName={`${report.member?.name || '회원'}_오버헤드스쿼트`} videoName={{ id: 'squat', test: 'ohs' }} onMessage={setVideoShareMsg}
           simpleSummary={buildSummaryData(report, { reportType: 'squat' })} simpleMember={member} />
         {videoShareMsg && <p className="text-center text-xs text-emerald-700 dark:text-emerald-400">{videoShareMsg}</p>}
         {!member?.isVirtual && typeof onViewInReport === 'function' && (

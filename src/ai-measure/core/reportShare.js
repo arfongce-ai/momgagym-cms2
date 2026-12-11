@@ -13,6 +13,7 @@
 //  · SDK 는 index.html 에서 defer 로 로드 → window.Kakao 준비를 잠시 기다린다.
 //  · 실패 시 throw 하지 않고 { ok:false, msg } 를 돌려 UI 가 친절히 안내하게 한다.
 import { shareSummaryToKakao } from './unifiedReport';
+import { measureVideoFileName } from './videoNaming';
 
 const KAKAO_JS_KEY = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_KAKAO_JS_KEY) || '';
 
@@ -374,7 +375,7 @@ function triggerDownload(file) {
  * @param {object}      opts        { baseName, title }
  * @returns {Promise<{ok, mode, msg}>}
  */
-export async function shareReportWithVideo(reportNode, videoBlob, { baseName = '분석', title = '분석 리포트' } = {}) {
+export async function shareReportWithVideo(reportNode, videoBlob, { baseName = '분석', title = '분석 리포트', videoName = null } = {}) {
   const files = [];
   // 1) 리포트 JPG
   if (reportNode) {
@@ -384,8 +385,8 @@ export async function shareReportWithVideo(reportNode, videoBlob, { baseName = '
   }
   // 2) 영상
   if (videoBlob) {
-    const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
-    files.push(new File([videoBlob], `몸가짐_${baseName}_영상.${ext}`, { type: videoBlob.type }));
+    // [2026-12-11] 영상 파일명: YYMMDD-HHmm-번호-측정명-세부N (videoNaming)
+    files.push(new File([videoBlob], measureVideoFileName(videoBlob, videoName || {}), { type: videoBlob.type }));
   }
   if (!files.length) return { ok: false, mode: 'none', msg: '공유할 항목이 없습니다.' };
 

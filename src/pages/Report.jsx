@@ -15,7 +15,7 @@ import { loadAllMeasureRecords, deleteMeasureRound, deleteMeasureType, deleteMea
 import { findAnomalies } from '../ai-measure/core/comprehensiveReport';
 import ProtocolReportSection from '../components/ai/ProtocolReportSection';
 import { captureNodeToA4Files, shareMeasurementSummaryToKakao } from '../ai-measure/core/reportShare';
-import { canCaptureUnifiedResult, isLiftingShapedSession } from '../components/report/sessionShare';
+import { canCaptureUnifiedResult, isLiftingShapedSession, hasDistinctSimpleReport } from '../components/report/sessionShare';
 import SessionShareReport from '../components/report/SessionShareReport';
 // [쉬운 버전 리포트 2026-08-27] 측정 종류를 안 가리는 단일 컴포넌트라 lazy 아님
 // (preloadReportChunk 대상 아님 — 캡처 시점에 바로 준비되어 있어야 하는 작은 파일).
@@ -922,6 +922,7 @@ export function extractSessionMetric(session) {
 }
 
 function UnifiedResultCard({ item, onOpen, onShare, onShareSimple, sharing, sharingSimple }) {
+  const showSimple = hasDistinctSimpleReport(item);
   const statusStyle = STATUS_STYLE[item.summary.status] || STATUS_STYLE.unknown;
   const findings = (item.summary.topFindings || []).slice(0, 3);
   const canOpen = item.source !== 'session' || item.session?.menu;
@@ -975,8 +976,9 @@ function UnifiedResultCard({ item, onOpen, onShare, onShareSimple, sharing, shar
 
       {/* 카카오톡 공유: 리포트 화면이 있으면 이미지 파일 공유, 없으면 요약 공유.
           쉬운 버전(오른쪽)은 트레이너용 상세 화면은 그대로 두고, 회원에게 보낼
-          카드만 큰 아이콘·쉬운 말 중심으로 새로 만든 버전이다(모든 측정 종류 공통). */}
-      <div className="mt-3 grid grid-cols-2 gap-2">
+          카드만 큰 아이콘·쉬운 말 중심으로 새로 만든 버전이다.
+          [2026-12-11] 상세 리포트와 결과 평가가 같은 측정(심폐·시니어·PAPS·스페셜 테스트, 전용 대시보드 없는 세션)은 쉬운 버전 버튼을 뺀다. */}
+      <div className={`mt-3 grid gap-2 ${showSimple ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onShare?.(item); }}
@@ -985,14 +987,17 @@ function UnifiedResultCard({ item, onOpen, onShare, onShareSimple, sharing, shar
         >
           {sharing ? '생성 중…' : '상세 리포트 공유'}
         </button>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onShareSimple?.(item); }}
-          disabled={sharing || sharingSimple}
-          className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-500/10 py-2.5 text-[12.5px] font-black text-amber-700 dark:text-amber-300 transition active:scale-[0.99] disabled:opacity-60"
-        >
-          {sharingSimple ? '생성 중…' : '🙂 쉬운 버전 공유'}
-        </button>
+        {showSimple && (
+          <button
+            type="button"
+            data-testid="simple-share-button"
+            onClick={(e) => { e.stopPropagation(); onShareSimple?.(item); }}
+            disabled={sharing || sharingSimple}
+            className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-500/10 py-2.5 text-[12.5px] font-black text-amber-700 dark:text-amber-300 transition active:scale-[0.99] disabled:opacity-60"
+          >
+            {sharingSimple ? '생성 중…' : '🙂 쉬운 버전 공유'}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -304,6 +304,7 @@ function GaitReportDashboardInner({ report, onComment, onClose, videoBlob, membe
           reportNodeId="gait-report-sheet"
           videoBlob={videoBlob || report?.videoBlob || null}
           baseName={`${memberName}_보행`}
+          videoName={{ id: 'gait', test: 'gait' }}
           simpleSummary={buildSummaryData(report, { reportType: 'gait' })}
           simpleMember={member}
         />

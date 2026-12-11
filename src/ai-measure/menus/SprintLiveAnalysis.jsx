@@ -31,6 +31,7 @@ import { beepTickLoud, starterShot, primeAudio } from '../core/audioCue';
 import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker } from '../core/poseBackend';
 import { openMainCameraStream, describeCameraError } from '../core/cameraSelect';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { drawMeasurementOverlay } from '../core/recordingOverlay';
 import { drawAnkleTrail } from '../core/trajectoryPref';
 import TrajectoryToggleChip from './TrajectoryToggleChip';
@@ -425,7 +426,7 @@ export default function SprintLiveAnalysis({ member, onBack, onSaveToFirebase, o
         if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
         if (recordStreamRef.current) { recordStreamRef.current.getTracks().forEach((t) => t.stop()); recordStreamRef.current = null; }
         recordedBlobRef.current = chunksRef.current.length
-          ? new Blob(chunksRef.current, { type: mime || 'video/webm' })
+          ? tagMeasureVideo(new Blob(chunksRef.current, { type: mime || 'video/webm' }), { id: 'sprint', test: 'sprint', sub: testKey })
           : null;
       };
       mediaRecorderRef.current = rec;

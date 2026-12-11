@@ -159,7 +159,7 @@ export default function StanceReportDashboard({ report, member, onClose, onRemea
 
   const shareVideo = async (blob, label) => {
     setVideoShareMsg('');
-    const res = await shareReportWithVideo(null, blob, { baseName: `SLST_${label}`, title: `한다리서기 ${label} 영상` });
+    const res = await shareReportWithVideo(null, blob, { baseName: `SLST_${label}`, title: `한다리서기 ${label} 영상`, videoName: { id: 'stance', test: 'slst' } });
     setVideoShareMsg(res.msg || '');
   };
 

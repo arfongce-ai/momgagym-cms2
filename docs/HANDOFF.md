@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-11 · Claude Code · 측정 영상 파일명 통일 + 쉬운 버전 공유 정리 (브랜치 feat/video-name-report-tabs-1211)
+- 요청: ① 기기 저장 영상명 = 날짜-시간-측정번호-측정명-세부·회차(예 261211-2118-08-vbt-squat1) ② 모든 측정 영상 저장에 적용 ③ 11·12 심폐·13 시니어·14 PAPS·15 스페셜 테스트 등 상세/쉬운 버전 결과 평가가 같은 리포트는 '쉬운 버전 공유' 제거.
+- ① `core/videoNaming.js` 신규: `tagMeasureVideo(blob, {id,test,sub})`가 녹화 종료 시 이름 확정(회차 = 같은 날·같은 번호/측정명/세부로 이 기기에서 몇 번째, localStorage `momga_video_take_counts_v1`, 오늘 것만 보관). `measureVideoFileName(blob, fallback)`은 이름표가 있으면 그대로, 없으면(업로드 영상) fallback으로 만든다. 번호표 `MEASURE_MENU_NO`는 registry.js와 테스트로 일치 확인. 회원 실명은 파일명에서 뺌.
+- ② 녹화 종료 이름표: ROM(rom-관절)·보행(gait[-walk/run])·스프린트(sprint-testKey)·점프(jump-세부)/멀리뛰기(broadjump)·VBT(vbt-종목)·1RM(1rm-종목)·한다리서기(slst-좌우+open/closed)·스쿼트(ohs). 저장 경로: `ReportActions.saveVideo`·`shareReportWithVideo`(videoName 인자 추가)·`saveVideoToPhone`(meta.video; 심폐 스텝 cardio-step·PAPS paps-테스트)·18번 일반녹화(record)·16번 비교 영상(compare). 예전 `buildVideoFileName`·`buildRecordingFileName`은 코드에 남기되 사용 안 함.
+- ③ `sessionShare.hasDistinctSimpleReport`: 쉬운 버전은 자세·ROM·보행/점프/스프린트(saved-report)·바벨 리프팅만. 심폐·시니어·PAPS·스페셜 세션과 요약만으로 그리는 세션(신체정보·한다리서기·스쿼트 기록 등)은 리포트 목록 카드에서 버튼 숨김(Report.jsx `UnifiedResultCard`). 측정 직후 화면의 쉬운 버전 버튼(전용 대시보드 있는 측정)은 그대로.
+- 테스트 `video_name_simple_tab_1211.test.js` 신규, 예전 파일명 단언 2개 갱신. `npm test` 426파일 4916개 통과, 빌드 성공, eslint 새 오류 없음(기존 3개 그대로). 실제 폰 저장 파일명 확인 못 함.
+
 ### 2026-12-11 · Claude Code · AI분석 3~8번 실시간 촬영·녹화 60fps 고정 (브랜치 feat/measure-60fps-record-1211)
 - 요청: AI분석 3 ROM · 4 보행러닝 · 5 스프린터 · 6 점프 · 7 제자리멀리뛰기 · 8 바벨의 동영상 촬영 fps 60 고정, 실시간 촬영녹화.
 - `recordSink.js`: `MEASURE_RECORD_FPS=60`, `createFrameGate`(120Hz 화면에서도 합성은 초당 60장, 60Hz 흔들림에 30으로 안 떨어지게 문턱 0.75프레임), `measureRecordBitrate`(해상도×60fps, 4~12Mbps), `measureRecorderOptions`.

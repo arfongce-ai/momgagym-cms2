@@ -126,6 +126,7 @@ export default function LiftingReportDashboard({ report, onClose, member, previo
         <ReportActions
           reportNodeId="lifting-report"
           baseName={`바벨리프팅_${exLabel}`}
+          videoName={{ id: 'lifting', test: mode === 'onerm' ? '1rm' : mode, sub: report.exerciseType }}
           videoBlob={report.videoBlob || null}
           simpleSummary={buildSummaryData(report)}
           simpleMember={member}

@@ -16,6 +16,7 @@ import {
 } from '../core/plates';
 import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../core/lifting';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { autoReferenceFromPlate } from '../core/plateDisc';
 import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing, plateHintFromPose, pickPlateAt } from '../core/plateTracker';
@@ -664,7 +665,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
             mr.onstop = () => {
               stopCompose();
               const type = mr.mimeType || 'video/webm';
-              const blob = new Blob(chunksRef.current, { type });
+              const blob = tagMeasureVideo(new Blob(chunksRef.current, { type }), { id: 'lifting', test: 'vbt', sub: exerciseTypeRef.current });
               videoBlobRef.current = blob;
               setVideoBlob(blob);
             };

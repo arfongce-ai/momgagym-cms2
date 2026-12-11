@@ -18,6 +18,7 @@ import { createSmoother } from '../core/smoothing';
 import { RomAccumulator, jointAngleByMode, normalizePose, LM, symmetryIndex, viewSeparationRatio, ROM_VIEW_RATIO_MAX, ROM_VIEW_RATIO_MIN_FRONT } from '../core/bodyMechanics';
 import { generateRomDiagnosis } from '../core/romClinical';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { beepSuccess, primeAudio } from '../core/audioCue';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
@@ -450,7 +451,7 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
           if (composeIntervalRef.current) { clearInterval(composeIntervalRef.current); composeIntervalRef.current = null; }
           if (recordStreamRef.current) { recordStreamRef.current.getTracks().forEach((t) => t.stop()); recordStreamRef.current = null; }
           const type = mr.mimeType || 'video/webm';
-          const blob = new Blob(chunksRef.current, { type });
+          const blob = tagMeasureVideo(new Blob(chunksRef.current, { type }), { id: 'rom', test: 'rom', sub: joint });
           recordedBlobRef.current = blob;
           const url = URL.createObjectURL(blob);
           if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);

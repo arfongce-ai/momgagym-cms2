@@ -34,6 +34,7 @@ import { drawGaugeHud } from '../core/recordingOverlay';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
 import { beepRep } from '../core/audioCue';
+import { tagMeasureVideo } from '../core/videoNaming';
 
 // SquatAnalysisHub.jsx·StanceAnalysisHub.jsx와 동일한 상태 표기 — 이 화면의
 // '측정 완료' 직전 미리보기 배지도 리포트와 같은 어휘를 써야 한다([2026-08-03]
@@ -327,7 +328,7 @@ export default function SquatLiveAnalysis({ member, onBack, onComplete }) {
         mr.onstop = () => {
           stopComposeLoop();
           const type = mr.mimeType || 'video/webm';
-          const blob = new Blob(chunksRef.current, { type });
+          const blob = tagMeasureVideo(new Blob(chunksRef.current, { type }), { id: 'squat', test: 'ohs' });
           finishWithBlob(blob);
         };
         mr.start();

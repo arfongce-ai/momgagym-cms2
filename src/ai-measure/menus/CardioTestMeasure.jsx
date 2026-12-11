@@ -609,7 +609,7 @@ export default function CardioTestMeasure({ onBack, member = null, onSave = null
           <p className="mt-0.5 font-semibold text-slate-500">자동 카운트는 참고용입니다(문턱은 시작값). 인식률이 낮으면 값을 믿지 마세요. 스텝 점수는 박자를 맞춘 3분과 종료 후 맥박으로 계산되며 이 카운트는 점수에 쓰이지 않습니다.</p>
           {stepVideo.state !== 'none' && (
             <button type="button" data-testid="cardio-step-video-save"
-              onClick={async () => { if (!stepBlobRef.current) return; const r = await saveVideoToPhone(stepBlobRef.current, { measure: 'cardio_step', member }); if (r.saved) setStepVideo({ state: 'saved', fileName: r.fileName }); }}
+              onClick={async () => { if (!stepBlobRef.current) return; const r = await saveVideoToPhone(stepBlobRef.current, { video: { id: venue === 'field' ? 'cardio_field' : 'cardio', test: 'cardio', sub: 'step' } }); if (r.saved) setStepVideo({ state: 'saved', fileName: r.fileName }); }}
               className="mt-1.5 w-full rounded-lg border-2 border-amber-400 bg-amber-50 py-2 text-xs font-black text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               {stepVideo.state === 'saved' ? `✓ 폰에 저장됨 (${stepVideo.fileName})` : '영상 폰에 저장 (초시계·박자·사이클·인식률 포함)'}
             </button>

@@ -2,7 +2,7 @@
 // General video recording. Preview and saved video use the selected frame
 // ratio at full quality (high resolution + bitrate).
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { buildRecordingFileName } from '../../utils/recordingName';
+import { measureVideoFileName } from '../core/videoNaming';
 import { boostedGain, whistle, primeAudio } from '../core/audioCue';
 import { openMainCameraStream, refocusCameraStream } from '../core/cameraSelect';
 import { formatStopwatch } from '../core/recordingOverlay';
@@ -872,8 +872,8 @@ export default function RecordMeasure({ member: _member, onBack }) {
           Math.max(current || 0, Math.ceil((Date.now() - startTsRef.current) / 1000))
         ));
         const url = URL.createObjectURL(blob);
-        // 녹화 종료 시각 기준 고유 이름(몸가짐YYMMDDHHmm) — 같은 분이면 초 추가.
-        const fileName = buildRecordingFileName(type);
+        // [2026-12-11] 측정 영상 공통 이름(YYMMDD-HHmm-18-record N) — 녹화 종료 시각 기준.
+        const fileName = measureVideoFileName(blob, { id: 'record', test: 'record' });
         setSavedFileName(fileName);
         setVideoUrl((old) => {
           if (old) URL.revokeObjectURL(old);

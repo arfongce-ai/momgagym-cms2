@@ -27,6 +27,18 @@ export function isLiftingShapedSession(data = {}) {
     && (data.metrics.oneRM != null || data.metrics.meanVelocity != null || data.metrics.rangeOfMotion != null));
 }
 
+// [2026-12-11] '쉬운 버전 공유'가 상세 리포트와 실제로 다른지.
+//  쉬운 버전(SimpleResultReport)은 통합 요약(buildSummaryData)만으로 그린다. 상세 리포트도 같은 요약으로 그리는
+//  측정(전용 대시보드 없는 세션 → SessionShareReport)이나, 전용 시트가 결과 평가를 이미 쉬운 말로 담는
+//  11·12 심폐지구력 · 13 시니어 · 14 PAPS · 15 스페셜 테스트는 결과 평가가 같아 쉬운 버전을 내지 않는다.
+//  쉬운 버전을 남기는 곳: 전용 대시보드가 따로 있는 자세·ROM·보행/점프/스프린트·바벨 리프팅.
+export function hasDistinctSimpleReport(item) {
+  if (!item) return false;
+  if (item.source === 'saved-report' || item.source === 'posture' || item.source === 'rom' || item.source === 'lifting') return true;
+  if (item.source !== 'session') return false;
+  return isLiftingShapedSession(item.report || item.session?.data || {});
+}
+
 // A4 캡처 가능 여부: 전용 리포트 화면이 있거나, 세션이라도 데이터가 있으면 가능.
 export function canCaptureUnifiedResult(item) {
   if (!item) return false;

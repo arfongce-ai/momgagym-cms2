@@ -27,6 +27,7 @@ import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../cor
 import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
 import { beepRep } from '../core/audioCue';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import { BARBELL_MODEL_TIER } from '../core/barbellLight';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, rotateLandmarksNormalized } from '../core/recordAspect';
@@ -338,7 +339,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
               mr.onstop = () => {
                 stopCompose();
                 const type = mr.mimeType || 'video/webm';
-                const blob = new Blob(chunksRef.current, { type });
+                const blob = tagMeasureVideo(new Blob(chunksRef.current, { type }), { id: 'lifting', test: '1rm', sub: liftToEx(liftRef.current) });
                 videoBlobRef.current = blob;
                 setVideoBlob(blob);
                 resolve(blob);

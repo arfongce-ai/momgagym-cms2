@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { captureNodeToA4Files } from '../../ai-measure/core/reportShare';
 import SimpleResultReport from './SimpleResultReport';
+import { measureVideoFileName } from '../../ai-measure/core/videoNaming';
 
 async function shareOrDownload(files, title, onMessage) {
   const list = Array.isArray(files) ? files : [files];
@@ -38,6 +39,8 @@ export default function ReportActions({
   imageFiles = null,
   imageButtonLabel = '📸 사진 저장',
   baseName = '측정',
+  // [2026-12-11] 영상 파일명 이름표(videoNaming ctx). 녹화 때 이미 붙었으면 그 이름을 쓰고, 업로드 영상 등은 이 값으로 만든다.
+  videoName = null,
   onMessage,
   onReportClick,
   onAfterReportSave,
@@ -103,8 +106,7 @@ export default function ReportActions({
     setBusy('video');
     onMessage?.('동영상 준비 중...');
     try {
-      const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
-      const file = new File([videoBlob], `몸가짐_${baseName}_동영상.${ext}`, { type: videoBlob.type });
+      const file = new File([videoBlob], measureVideoFileName(videoBlob, videoName || {}), { type: videoBlob.type });
       await shareOrDownload(file, '측정 동영상', onMessage);
     } catch (e) {
       onMessage?.('동영상 저장에 실패했습니다. 다시 시도해주세요.');
