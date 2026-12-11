@@ -118,3 +118,42 @@ export function pickRecorderMime() {
   ];
   return order.find(m => MediaRecorder.isTypeSupported(m)) || '';
 }
+
+// ── [2026-12-11] AI분석 3~8번(ROM·보행러닝·스프린터·점프·멀리뛰기·바벨) 실시간 녹화 60fps 고정 ──
+// 합성 캔버스(captureStream)와 카메라 요청을 모두 60fps 로 맞춘다. 카메라가 60fps 를 못 내는 기기는
+// cameraSelect 의 단계 폴백(60→30)대로 열리며, 녹화 파일은 그래도 60fps 트랙으로 만들어진다.
+export const MEASURE_RECORD_FPS = 60;
+
+/**
+ * 60fps 프레임 게이트. 120Hz 화면(갤럭시 S23 등)에서 rAF 가 초당 120번 돌아도
+ * 합성은 60번만 그리게 한다(포즈 인식·원판 추적이 밀리지 않게). 60Hz 화면의
+ * 프레임 간격 흔들림(15~17ms)에 30fps 로 떨어지지 않도록 문턱값은 0.75 프레임.
+ * @returns {(now:number)=>boolean} true 면 이번 프레임을 그린다
+ */
+export function createFrameGate(fps = MEASURE_RECORD_FPS) {
+  const minGap = (1000 / fps) * 0.75;
+  let last = -Infinity;
+  return (now) => {
+    if (now - last < minGap) return false;
+    last = now;
+    return true;
+  };
+}
+
+/**
+ * 60fps 녹화용 비트레이트. 기본값(약 2.5Mbps)은 60fps 에서 움직임이 뭉개지므로
+ * 해상도×60fps 기준으로 올리되, 측정 영상 공유(카카오톡) 용량을 고려해 상한을 둔다.
+ */
+export function measureRecordBitrate(width, height, fps = MEASURE_RECORD_FPS) {
+  const w = Number(width) || 1280;
+  const h = Number(height) || 720;
+  const bps = Math.round(w * h * fps * 0.07);
+  return Math.max(4_000_000, Math.min(12_000_000, bps));
+}
+
+/** MediaRecorder 옵션(mimeType + 60fps 비트레이트). */
+export function measureRecorderOptions(mime, width, height) {
+  const opts = { videoBitsPerSecond: measureRecordBitrate(width, height) };
+  if (mime) opts.mimeType = mime;
+  return opts;
+}

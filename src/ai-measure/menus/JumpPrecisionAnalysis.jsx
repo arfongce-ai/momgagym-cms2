@@ -27,7 +27,7 @@ import { applyRepFreeze } from '../core/repFreeze';
 import { OrientationVoter } from '../core/gaitBiomechanics';
 import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker } from '../core/poseBackend';
 import { openMainCameraStream, describeCameraError, readStreamFps } from '../core/cameraSelect';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { beepTick, beepGo, primeAudio } from '../core/audioCue';
 import { lockZoom, unlockZoom } from '../../utils/viewportLock';
 import ReportActions from '../../components/report/ReportActions';
@@ -54,7 +54,7 @@ function resolveWeight(member, fallback = null) {
   return Number.isFinite(w) ? w : null;
 }
 
-const RECORD_FPS = 30;
+const RECORD_FPS = MEASURE_RECORD_FPS; // [2026-12-11] 실시간 녹화 60fps 고정
 const REC_SIZE = { width: 720, height: 960 }; // 3:4 세로
 const REC_SIZE_LANDSCAPE = { width: 960, height: 540 }; // 제자리멀리뛰기(수평) 16:9 가로
 const LAND_WINDOW = 10; // 착지 직후 생체역학 지표를 누적할 프레임 수
@@ -550,7 +550,9 @@ export default function JumpPrecisionAnalysis({ member, onBack, onSaveToFirebase
     canvas.width = recSize.width; canvas.height = recSize.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
+      if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawCoverJump(ctx, video, canvas.width, canvas.height, rotationDegRef.current);
       drawJumpLiveOverlay(ctx, canvas.width, canvas.height, {
@@ -581,7 +583,7 @@ export default function JumpPrecisionAnalysis({ member, onBack, onSaveToFirebase
     const mime = pickRecorderMime();
     try {
       const stream = createRecordedStream();
-      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const rec = new MediaRecorder(stream, measureRecorderOptions(mime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
       mediaRecorderRef.current = rec;
       rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       rec.onstop = () => {

@@ -30,7 +30,7 @@ import { RunMechanicsTracker } from '../core/runMechanics';
 import { beepTickLoud, starterShot, primeAudio } from '../core/audioCue';
 import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker } from '../core/poseBackend';
 import { openMainCameraStream, describeCameraError } from '../core/cameraSelect';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { drawMeasurementOverlay } from '../core/recordingOverlay';
 import { drawAnkleTrail } from '../core/trajectoryPref';
 import TrajectoryToggleChip from './TrajectoryToggleChip';
@@ -385,7 +385,9 @@ export default function SprintLiveAnalysis({ member, onBack, onSaveToFirebase, o
     canvas.height = video.videoHeight;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
+      if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const tracker = trackerRef.current;
       const last = tracker?.samples[tracker.samples.length - 1] || null;
@@ -403,7 +405,7 @@ export default function SprintLiveAnalysis({ member, onBack, onSaveToFirebase, o
     };
     if (composeRafRef.current) cancelAnimationFrame(composeRafRef.current);
     draw();
-    const canvasStream = canvas.captureStream ? canvas.captureStream(30) : null;
+    const canvasStream = canvas.captureStream ? canvas.captureStream(MEASURE_RECORD_FPS) : null;
     if (!canvasStream) return null; // 폴백은 startRecording에서 원본 스트림으로 처리
     recordStreamRef.current = canvasStream;
     return canvasStream;
@@ -417,7 +419,7 @@ export default function SprintLiveAnalysis({ member, onBack, onSaveToFirebase, o
       // HUD가 번인된 캔버스 스트림을 우선 시도하고, 실패하면 원본 스트림으로 폴백
       // (HUD 없이라도 다시보기 영상 자체는 남아야 한다).
       const recordingStream = createRecordedStream() || streamRef.current;
-      const rec = new MediaRecorder(recordingStream, mime ? { mimeType: mime } : undefined);
+      const rec = new MediaRecorder(recordingStream, measureRecorderOptions(mime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
       rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       rec.onstop = () => {
         if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }

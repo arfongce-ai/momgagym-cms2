@@ -15,7 +15,7 @@ import {
   plateCmPerRatio, PLATE_CALIBRATION_TAGS,
 } from '../core/plates';
 import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../core/lifting';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { autoReferenceFromPlate } from '../core/plateDisc';
 import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing, plateHintFromPose, pickPlateAt } from '../core/plateTracker';
@@ -437,12 +437,10 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     canvas.width = size.width; canvas.height = size.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
-    let lastDraw = 0;
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
-      // 녹화는 30fps 면 충분 — 화면 주사율(60~120Hz)마다 그리면 원판 추적·포즈 인식이 밀린다
-      const now = performance.now();
-      if (now - lastDraw < 31) { composeRafRef.current = requestAnimationFrame(draw); return; }
-      lastDraw = now;
+      // [2026-12-11] 녹화 60fps 고정 — 120Hz 화면에서도 초당 60장만 그려 원판 추적·포즈 인식이 밀리지 않게 한다
+      if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg); // 검은 여백 없이 중앙 크롭(+회전 보정)
@@ -468,7 +466,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     };
     if (composeRafRef.current) cancelAnimationFrame(composeRafRef.current);
     draw();
-    const canvasStream = canvas.captureStream ? canvas.captureStream(30) : null;
+    const canvasStream = canvas.captureStream ? canvas.captureStream(MEASURE_RECORD_FPS) : null;
     if (!canvasStream) return null;
     recordStreamRef.current = canvasStream;
     return canvasStream;
@@ -660,7 +658,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
           const stream = createRecordedStream();
           if (stream) {
             const mime = pickRecorderMime();
-            const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+            const mr = new MediaRecorder(stream, measureRecorderOptions(mime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
             mediaRecorderRef.current = mr;
             mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
             mr.onstop = () => {
