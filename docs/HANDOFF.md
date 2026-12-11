@@ -45,6 +45,13 @@
 
 ## 작업 로그
 
+### 2026-12-11 · Claude Code · AI분석 3~8번 실시간 촬영·녹화 60fps 고정 (브랜치 feat/measure-60fps-record-1211)
+- 요청: AI분석 3 ROM · 4 보행러닝 · 5 스프린터 · 6 점프 · 7 제자리멀리뛰기 · 8 바벨의 동영상 촬영 fps 60 고정, 실시간 촬영녹화.
+- `recordSink.js`: `MEASURE_RECORD_FPS=60`, `createFrameGate`(120Hz 화면에서도 합성은 초당 60장, 60Hz 흔들림에 30으로 안 떨어지게 문턱 0.75프레임), `measureRecordBitrate`(해상도×60fps, 4~12Mbps), `measureRecorderOptions`.
+- 적용: `RomMeasure`·`GaitRunningAnalysis`·`SprintLiveAnalysis`·`JumpPrecisionAnalysis`(6·7번 공용)·`VbtMeasure`·`OneRMEstimate` — captureStream 30→60, 합성 루프 60fps 게이트, MediaRecorder 비트레이트 지정. ROM은 카메라 요청에 `preferFps: 60` 추가(나머지는 이미 60 요청). VBT의 30fps 스로틀(31ms) 제거.
+- 카메라가 60fps를 지원하지 않는 기기는 기존 단계 폴백(60→30)으로 열림 — 이때 녹화 파일은 60fps 트랙이지만 같은 장면이 2번씩 들어감. 9·10번·18번 일반녹화·16번 비교·미사용 LiftingMeasure는 범위 밖(손대지 않음).
+- 테스트 `measure_record_60fps_1211.test.js` 신규. `npm test` 425파일 4898개 통과, 빌드 성공, 변경 파일 eslint OK. 실제 폰(갤럭시 S23) 촬영 확인 못 함.
+
 ### 2026-12-10 · Claude Code · 전용 시트 없는 측정의 A4 결과 리포트에 직전 회차 대비 ▲▼ (브랜치 feat/session-report-compare-1210)
 - 요청: 원본 값 표에 있던 이전 회차 대비 ▲▼ 비교를 A4 결과 리포트에도 추가.
 - `sessionShare.js` `compareTiles(tiles, prevTiles)`: 같은 라벨의 숫자 타일끼리 차이(소수 둘째 자리). 이전 값이 없거나 숫자가 아니면(혈압 "120/80" 등) 비교 안 함. `SessionShareReport`에 `previous` prop(직전 세션) → 타일 아래 ▲(초록)/▼(빨강)+단위, 변한 값이 있을 때만 "▲▼ = 바로 이전 회차 대비 변화" 안내. `Report.jsx` 열람 화면이 `sessionViewer.previous`를 넘긴다(같은 측정 묶음의 바로 이전 기록).

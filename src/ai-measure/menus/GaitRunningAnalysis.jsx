@@ -10,7 +10,7 @@ import { boostedGain } from '../core/audioCue';
 import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker } from '../core/poseBackend';
 import { openMainCameraStream, describeCameraError } from '../core/cameraSelect';
 import { shareReportWithVideo } from '../core/reportShare';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import { lockZoom, unlockZoom } from '../../utils/viewportLock';
 import { isSkeletonEnabled } from '../core/skeletonPref';
@@ -24,7 +24,7 @@ import { drawGaitGuides } from '../core/gaitGuide';
 
 // 캘리브레이션: 세이프존 + 인식 안정이 이만큼 유지되면 락
 const CALIB_HOLD_MS = 800; // 사람이 잡히면 거의 즉시 인식(0.8초 안정화로 깜빡임만 방지)
-const RECORD_FPS = 30;
+const RECORD_FPS = MEASURE_RECORD_FPS; // [2026-12-11] 실시간 녹화 60fps 고정
 // 화면비별 녹화 출력 해상도 (캔버스 합성 → 검은 영역 없이 꽉 채워 크롭)
 const OUTPUT_SIZE = {
   '3/4': { width: 1080, height: 1440 },
@@ -494,7 +494,9 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
     canvas.height = size.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
+      if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawCover(ctx, video, canvas.width, canvas.height, rotationDeg);
@@ -541,7 +543,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
     let selectedMime = pickRecorderMime();
 
     const recordingStream = createRecordedStream(); // 캔버스 합성 스트림
-    mediaRecorderRef.current = new MediaRecorder(recordingStream, { mimeType: selectedMime });
+    mediaRecorderRef.current = new MediaRecorder(recordingStream, measureRecorderOptions(selectedMime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
     mediaRecorderRef.current.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
     mediaRecorderRef.current.onstop = () => {
       if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }

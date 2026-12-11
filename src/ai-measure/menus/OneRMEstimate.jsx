@@ -26,7 +26,7 @@ import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRi
 import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../core/calibration';
 import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
 import { beepRep } from '../core/audioCue';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import { BARBELL_MODEL_TIER } from '../core/barbellLight';
 import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, rotateLandmarksNormalized } from '../core/recordAspect';
@@ -331,7 +331,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
           const stream = createRecordedStream();
           if (stream) {
             const mime = pickRecorderMime();
-            const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+            const mr = new MediaRecorder(stream, measureRecorderOptions(mime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
             mediaRecorderRef.current = mr;
             recorderDoneRef.current = new Promise((resolve) => {
               mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
@@ -380,7 +380,9 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     canvas.width = size.width; canvas.height = size.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
+      if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg);
@@ -405,7 +407,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     };
     if (composeRafRef.current) cancelAnimationFrame(composeRafRef.current);
     draw();
-    const canvasStream = canvas.captureStream ? canvas.captureStream(30) : null;
+    const canvasStream = canvas.captureStream ? canvas.captureStream(MEASURE_RECORD_FPS) : null;
     if (!canvasStream) return null;
     recordStreamRef.current = canvasStream;
     return canvasStream;

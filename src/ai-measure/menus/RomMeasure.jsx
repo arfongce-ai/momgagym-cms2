@@ -17,7 +17,7 @@ import { usePoseEngine } from '../core/usePoseEngine';
 import { createSmoother } from '../core/smoothing';
 import { RomAccumulator, jointAngleByMode, normalizePose, LM, symmetryIndex, viewSeparationRatio, ROM_VIEW_RATIO_MAX, ROM_VIEW_RATIO_MIN_FRONT } from '../core/bodyMechanics';
 import { generateRomDiagnosis } from '../core/romClinical';
-import { pickRecorderMime } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
 import { beepSuccess, primeAudio } from '../core/audioCue';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
@@ -294,7 +294,7 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joint, poseMode, side, rotationDeg]);
 
-  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handlePose, modelTier: 'heavy' }); // [정밀 모델 2026-11-16] 정지·느린 동작 측정은 heavy(GPU 전용, CPU면 full 자동)
+  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handlePose, modelTier: 'heavy', preferFps: 60 }); // [정밀 모델 2026-11-16] 정지·느린 동작 측정은 heavy(GPU 전용, CPU면 full 자동)
 
   useEffect(() => {
     if (mode !== 'live') return undefined;
@@ -328,7 +328,9 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
     canvas.height = size.height;
     recordCanvasRef.current = canvas;
     const ctx = canvas.getContext('2d', { alpha: false });
+    const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
+      if (!frameGate(performance.now())) return;
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg); // 검은 여백 없이 중앙 크롭(+회전 보정)
@@ -343,7 +345,7 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
     rafLoop();
     if (composeIntervalRef.current) clearInterval(composeIntervalRef.current);
     composeIntervalRef.current = setInterval(draw, 66);
-    const canvasStream = canvas.captureStream ? canvas.captureStream(30) : null;
+    const canvasStream = canvas.captureStream ? canvas.captureStream(MEASURE_RECORD_FPS) : null;
     if (!canvasStream) return null;
     recordStreamRef.current = canvasStream;
     return canvasStream;
@@ -440,7 +442,7 @@ export default function RomMeasure({ member, onSave, onBack, onViewInReport }) {
       const selectedMime = pickRecorderMime();
       const stream = createRecordedStream();
       if (stream) {
-        const mr = new MediaRecorder(stream, selectedMime ? { mimeType: selectedMime } : undefined);
+        const mr = new MediaRecorder(stream, measureRecorderOptions(selectedMime, recordCanvasRef.current?.width, recordCanvasRef.current?.height));
         mediaRecorderRef.current = mr;
         mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
         mr.onstop = () => {
