@@ -53,8 +53,9 @@ describe("일반 영상 녹화 — '다시 녹화' 즉시성 배선", () => {
     expect(onstop).toContain('stopRecordStream()'); // 캔버스 합성 스트림만 정리
   });
 
-  it('파일명은 종료 시점에 buildRecordingFileName 으로 고정·표시된다', () => {
-    expect(src).toContain('buildRecordingFileName(type)');
+  // [2026-12-11] 측정 영상 공통 이름(YYMMDD-HHmm-18-recordN)으로 변경
+  it('파일명은 종료 시점에 measureVideoFileName 으로 고정·표시된다', () => {
+    expect(src).toContain("measureVideoFileName(blob, { id: 'record', test: 'record' })");
     expect(src).toContain('setSavedFileName(fileName)');
     expect(src).toContain('{savedFileName}');
   });

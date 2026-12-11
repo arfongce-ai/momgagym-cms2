@@ -11,6 +11,7 @@ import { loadPoseLandmarker, detectPoseFrame, isPoseReady, closePoseLandmarker }
 import { openMainCameraStream, describeCameraError } from '../core/cameraSelect';
 import { shareReportWithVideo } from '../core/reportShare';
 import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { tagMeasureVideo } from '../core/videoNaming';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import { lockZoom, unlockZoom } from '../../utils/viewportLock';
 import { isSkeletonEnabled } from '../core/skeletonPref';
@@ -548,7 +549,7 @@ export default function GaitRunningAnalysis({ member, onBack, onSaveToFirebase, 
     mediaRecorderRef.current.onstop = () => {
       if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
       if (recordStreamRef.current) { recordStreamRef.current.getTracks().forEach(t => t.stop()); recordStreamRef.current = null; }
-      recordedBlobRef.current = new Blob(chunksRef.current, { type: selectedMime });
+      recordedBlobRef.current = tagMeasureVideo(new Blob(chunksRef.current, { type: selectedMime }), { id: 'gait', test: 'gait', sub: gaitModeSelRef.current === 'auto' ? '' : gaitModeSelRef.current });
 
       // blob URL 을 즉시 생성해 state 로 넣는다(비디오 src 반영). 이전 URL 은 해제.
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);

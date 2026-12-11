@@ -413,6 +413,7 @@ function JumpReportDashboardInner({ report, onClose, onComment, member, previous
           reportNodeId="jump-report-sheet"
           videoBlob={report.videoBlob || null}
           baseName={saveName}
+          videoName={isHorizontal ? { id: 'broadjump', test: 'broadjump' } : { id: 'jump', test: 'jump', sub: jumpSubType }}
           onMessage={setMessage}
           simpleSummary={buildSummaryData(report, { reportType: 'jump' })}
           simpleMember={member}

@@ -9,6 +9,8 @@
 //      묶음을 만든다. 저장 위치는 사용자가 공유 시트에서 폴더를 고른다.)
 // ════════════════════════════════════════════════════════════════════════
 
+import { measureVideoFileName } from './videoNaming';
+
 /** 파일명에 못 쓰는 문자를 안전치환. */
 function safeSeg(s) {
   return String(s ?? '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'na';
@@ -54,13 +56,12 @@ export function buildVideoFileName({ measure, member, ext = 'webm', at = new Dat
  *  - Web Share(파일 공유) 지원 시: 공유 시트 → 갤러리/파일앱/드라이브 등에 저장.
  *  - 미지원/취소 시: a[download] 로 직접 다운로드(폴백).
  * @param {Blob} blob
- * @param {{ measure?:string, member?:object, at?:Date }} meta
+ * @param {{ video?:object }} meta  video = videoNaming 이름표(ctx). [2026-12-11] 파일명은 YYMMDD-HHmm-번호-측정명-세부N
  * @returns {Promise<{ saved:boolean, method:'share'|'download'|'none', fileName:string }>}
  */
 export async function saveVideoToPhone(blob, meta = {}) {
   if (!blob) return { saved: false, method: 'none', fileName: '' };
-  const ext = extForBlob(blob);
-  const fileName = buildVideoFileName({ ...meta, ext });
+  const fileName = measureVideoFileName(blob, meta.video || {});
 
   // 1) Web Share(파일) — 모바일에서 갤러리/파일앱으로 저장하기 가장 자연스러움.
   try {

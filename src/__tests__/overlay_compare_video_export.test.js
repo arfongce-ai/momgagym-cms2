@@ -63,7 +63,7 @@ describe('OverlayCompare.jsx — 영상으로 저장 (MediaRecorder)', () => {
     expect(idx).toBeGreaterThan(-1);
     const block = src.slice(idx, idx + 500);
     expect(block).toContain('new Blob(recordChunksRef.current');
-    expect(block).toContain('.webm');
+    expect(block).toContain("measureVideoFileName(blob, { id: 'compare'"); // [2026-12-11] 측정 영상 공통 이름
     expect(block).toContain('shareOrDownloadFile(file');
   });
 

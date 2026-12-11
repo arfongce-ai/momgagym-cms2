@@ -267,6 +267,7 @@ function SprintReportDashboardInner({ report, previousReport, onComment, onClose
           reportNodeId="sprint-report-sheet"
           videoBlob={videoBlob || report?.videoBlob || null}
           baseName={`${memberName}_스프린트`}
+          videoName={{ id: 'sprint', test: 'sprint', sub: report?.testKey }}
           simpleSummary={summary}
           simpleMember={member}
         />

@@ -16,6 +16,7 @@ import { loadImagePoseLandmarker } from '../core/poseImageBackend';
 import { detectPoseRobust } from '../core/poseRobust';
 import CompareAnalysis from './CompareAnalysis.jsx';
 import { clamp, computeContainRect, solveAutoAlign, extractAlignPair } from '../core/overlayAlign';
+import { measureVideoFileName } from '../core/videoNaming';
 
 const BLEND_OPTIONS = [
   { value: 'normal', label: '기본(Normal)' },
@@ -711,7 +712,7 @@ export default function OverlayCompare({ onBack }) {
       recordChunksRef.current = [];
       setIsRecording(false);
       if (blob.size > 0) {
-        const file = new File([blob], `몸가짐_전후비교_${Date.now()}.webm`, { type: mimeType.split(';')[0] });
+        const file = new File([blob], measureVideoFileName(blob, { id: 'compare', test: 'compare' }), { type: mimeType.split(';')[0] });
         await shareOrDownloadFile(file, '전/후 비교 영상');
       }
     };

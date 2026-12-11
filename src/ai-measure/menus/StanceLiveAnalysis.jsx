@@ -25,6 +25,7 @@ import { drawGaugeHud } from '../core/recordingOverlay';
 import { beepRep } from '../core/audioCue';
 import CameraStage from './CameraStage.jsx';
 import GaugeHud from './GaugeHud.jsx';
+import { tagMeasureVideo } from '../core/videoNaming';
 
 const LEG_KO = { left: '왼쪽', right: '오른쪽' };
 const MAX_RECORD_MS = 60000;
@@ -183,7 +184,7 @@ export default function StanceLiveAnalysis({ member, stanceLeg, eyesClosed, onBa
         mr.onstop = () => {
           stopComposeLoop();
           const type = mr.mimeType || 'video/webm';
-          const blob = new Blob(chunksRef.current, { type });
+          const blob = tagMeasureVideo(new Blob(chunksRef.current, { type }), { id: 'stance', test: 'slst', sub: `${stanceLeg || ''}${eyesClosed ? 'closed' : 'open'}` });
           finishWithBlob(blob);
         };
         mr.start();
