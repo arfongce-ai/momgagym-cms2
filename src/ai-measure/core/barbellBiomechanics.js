@@ -119,17 +119,20 @@ export class BarbellAccumulator {
     //  minRepRomCm        : 실제 거리(cm)로 본 최소 가동범위. 스케일(cmPerRatio)이 있을 때만 적용.
     //  consistencyFrac    : 이미 확정된 렙이 있으면 그 중앙값 가동범위의 이 비율 미만 움직임은 렙이 아님(바닥에서 쉬며 몸 흔들기·세트 뒤 걸어 나감)
     //  requirePriorDescent: 직전에 충분한 하강이 있어야 상승을 렙으로 인정(스쿼트·벤치: 랙에서 빼는 동작을 렙으로 세지 않음)
-    this.G = { minRepRomCm: 0, consistencyFrac: 0, requirePriorDescent: false };
+    //  requireReturnToBase: 올림픽 리프트 — 새 렙은 앞선 렙들과 같은 출발 높이(바닥·행 위치)에서 시작해야 한다.
+    //                       캐치 스쿼트에서 일어서는 상승·저크의 두 번째 상승은 더 높은 곳에서 시작하므로 렙이 아니다.
+    this.G = { minRepRomCm: 0, consistencyFrac: 0, requirePriorDescent: false, requireReturnToBase: false };
     this.cmPerRatio = null;
     this.reset();
   }
 
   /** 종목별 보호 규칙·거리 스케일 갱신(매 프레임 불러도 가볍다). reset() 해도 유지된다. */
-  configure({ cmPerRatio, minRepRomCm, consistencyFrac, requirePriorDescent } = {}) {
+  configure({ cmPerRatio, minRepRomCm, consistencyFrac, requirePriorDescent, requireReturnToBase } = {}) {
     if (cmPerRatio !== undefined) this.cmPerRatio = Number.isFinite(cmPerRatio) && cmPerRatio > 0 ? cmPerRatio : null;
     if (minRepRomCm !== undefined) this.G.minRepRomCm = Math.max(0, Number(minRepRomCm) || 0);
     if (consistencyFrac !== undefined) this.G.consistencyFrac = Math.min(0.9, Math.max(0, Number(consistencyFrac) || 0));
     if (requirePriorDescent !== undefined) this.G.requirePriorDescent = !!requirePriorDescent;
+    if (requireReturnToBase !== undefined) this.G.requireReturnToBase = !!requireReturnToBase;
   }
 
   /** 화면비 기준 유효 최소 가동범위 — 거리 스케일이 있으면 cm 기준과 큰 쪽(스케일 오류 대비 상한 0.5). */
@@ -139,9 +142,17 @@ export class BarbellAccumulator {
     return base;
   }
 
-  /** 이번 상승 구간(travel, 비율)이 보호 규칙을 통과하는가. */
-  _passesRepGuards(travel) {
+  /** 이번 상승 구간(travel, 비율; startY = 상승 출발 y)이 보호 규칙을 통과하는가. */
+  _passesRepGuards(travel, startY) {
     const G = this.G;
+    if (G.requireReturnToBase && this._repStartY.length && Number.isFinite(startY)) {
+      // [2026-12-12 클린 영상] 클린 1회를 3회로 셌다 — 캐치 스쿼트에서 일어서는 상승(바가 어깨 높이에서 출발)이 또 한 렙으로 잡혔다.
+      //  바닥(가장 낮은 출발 y) 대비 이번 출발이 렙 가동범위의 0.4배 넘게 높으면 같은 렙의 연속 동작으로 본다(y 는 아래로 갈수록 큼).
+      const base = Math.max(...this._repStartY);
+      const roms = this.repsRaw.map(r => r.romRatio).filter(Number.isFinite).sort((a, b) => a - b);
+      const med = roms.length ? roms[Math.floor(roms.length / 2)] : travel;
+      if (startY < base - Math.max(med, travel) * 0.4) return false;
+    }
     if (G.consistencyFrac > 0 && this.repsRaw.length >= 1) {
       const roms = this.repsRaw.map(r => r.romRatio).filter(Number.isFinite).sort((a, b) => a - b);
       if (roms.length) {
@@ -160,6 +171,7 @@ export class BarbellAccumulator {
 
   reset() {
     this._lastDownTravel = 0;
+    this._repStartY = [];     // 확정 렙마다의 출발 y(requireReturnToBase 판정용) — repsRaw 와 같은 순서
     this.samples = [];        // { x, y, ts } — 평활 좌표(그리기 겸용)
     this.fx = new OneEuroFilter({ minCutoff: this.T.filterMinCutoff, beta: this.T.filterBeta });
     this.fy = new OneEuroFilter({ minCutoff: this.T.filterMinCutoff, beta: this.T.filterBeta });
@@ -246,7 +258,7 @@ export class BarbellAccumulator {
     this._lastDownTravel = 0;
     if (travel < this._minRom()) return;
     this._lastDownTravel = priorDescent; // 보호 규칙 판정에 직전 하강 크기를 쓰도록 잠시 복원
-    const okGuards = this._passesRepGuards(travel);
+    const okGuards = this._passesRepGuards(travel, S[a].y);
     this._lastDownTravel = 0;
     if (!okGuards) return;
     const durationSec = (S[b].ts - S[a].ts) / 1000;
@@ -264,6 +276,7 @@ export class BarbellAccumulator {
     }
     const efficiency = pathLen > 0 ? Math.min(1, travel / pathLen) : null;
 
+    this._repStartY.push(S[a].y);
     this.repsRaw.push({
       repNo: this.repsRaw.length + 1,
       startMs: Math.round(S[a].ts),
@@ -285,7 +298,7 @@ export class BarbellAccumulator {
     if (this.dir !== -1 || !S.length) return false;
     const travel = Math.abs(S[this.extremeIdx].y - S[this.anchorIdx].y);
     if (travel < this._minRom()) return false;
-    if (!this._passesRepGuards(travel)) return false;
+    if (!this._passesRepGuards(travel, S[this.anchorIdx].y)) return false;
     const durationSec = (S[this.extremeIdx].ts - S[this.anchorIdx].ts) / 1000;
     return durationSec >= this.T.minRepDurationSec;
   }
@@ -551,7 +564,8 @@ export function estimateOneRmFromMeanVelocity({ exerciseType, loadKg, meanVeloci
  * [2026-12-12] 종목별 렙 보호 규칙 — BarbellAccumulator.configure() 에 그대로 넘긴다.
  *  · 스쿼트·벤치: 하강 뒤 상승만 렙(랙에서 바를 빼는 동작 제외) + 최소 가동범위 20·15cm
  *  · 데드리프트: 바닥에서 시작하므로 하강 선행은 요구하지 않는다 + 최소 20cm
- *  · 올림픽 리프트: 가동범위가 크고 들쭉날쭉해 최소 25cm 만 두고 일관성 기준은 느슨하게
+ *  · 올림픽 리프트: 가동범위가 크고 들쭉날쭉해 최소 25cm 만 두고 일관성 기준은 느슨하게 +
+ *    바닥(출발 높이)으로 돌아온 뒤의 상승만 렙(캐치 스쿼트에서 일어서기·저크는 같은 렙의 연속 동작)
  *  consistencyFrac: 이미 센 렙의 중앙값 가동범위 대비 이 비율 미만의 움직임은 렙이 아니다.
  */
 export function repGuardFor(exerciseType) {
@@ -559,7 +573,7 @@ export function repGuardFor(exerciseType) {
     case 'squat': return { minRepRomCm: 20, consistencyFrac: 0.5, requirePriorDescent: true };
     case 'bench_press': case 'bench': return { minRepRomCm: 15, consistencyFrac: 0.5, requirePriorDescent: true };
     case 'deadlift': return { minRepRomCm: 20, consistencyFrac: 0.5, requirePriorDescent: false };
-    case 'snatch': case 'clean': case 'clean_jerk': return { minRepRomCm: 25, consistencyFrac: 0.4, requirePriorDescent: false };
-    default: return { minRepRomCm: 0, consistencyFrac: 0, requirePriorDescent: false };
+    case 'snatch': case 'clean': case 'clean_jerk': return { minRepRomCm: 25, consistencyFrac: 0.4, requirePriorDescent: false, requireReturnToBase: true };
+    default: return { minRepRomCm: 0, consistencyFrac: 0, requirePriorDescent: false, requireReturnToBase: false };
   }
 }

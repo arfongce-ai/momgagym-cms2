@@ -259,3 +259,81 @@ describe('화면 연결 (소스 확인)', () => {
     expect(sink).toMatch(/export const RECORD_POSE_GAP_MS = \d+/);
   });
 });
+
+// y(0=위, 1=아래), cm 200 기준 0.1 = 20cm
+describe('올림픽 리프트: 바닥으로 돌아온 뒤의 상승만 렙 (2026-12-12 클린 영상)', () => {
+  // 영상: 클린 2회(바닥 당김 → 캐치 스쿼트 → 일어서기 → 바닥으로 내림)를 3회로 셌다 — 일어서기 상승이 한 렙으로 잡혔다.
+  const cleanLegs = (n, floor = 0.85) => {
+    const legs = [{ to: floor, sec: 1.2 }];
+    for (let i = 0; i < n; i++) {
+      legs.push(
+        { to: 0.45, sec: 0.9 },     // 바닥에서 당겨 올림(80cm)
+        { to: 0.62, sec: 0.5 },     // 캐치 스쿼트로 내려앉음(34cm)
+        { to: 0.62, sec: 0.3 },
+        { to: 0.42, sec: 1.0 },     // 일어서기(40cm — 최소 가동범위·일관성 기준은 통과하는 크기)
+        { to: 0.42, sec: 0.6 },
+        { to: floor, sec: 1.2 },    // 바닥으로 내림
+        { to: floor, sec: 1.5 },    // 다음 렙 준비
+      );
+    }
+    return legs;
+  };
+
+  it('규칙을 끄면(예전 동작) 클린 1회가 2회로 센다 — 문제 재현', () => {
+    const acc = new BarbellAccumulator();
+    acc.configure({ ...repGuardFor('clean'), requireReturnToBase: false });
+    run(acc, series(0.85, cleanLegs(1)));
+    acc.finish();
+    expect(acc.confirmedReps()).toBeGreaterThanOrEqual(2);
+  });
+
+  it('클린 2회 = 2렙. 일어서기 상승은 세지 않고, 화면 표시(+1 미리보기)도 부풀지 않는다', () => {
+    const acc = new BarbellAccumulator();
+    acc.configure(repGuardFor('clean'));
+    const seen = run(acc, series(0.85, cleanLegs(2)));
+    acc.finish();
+    expect(acc.confirmedReps()).toBe(2);
+    expect(acc.live(200).reps).toBe(2);
+    expect(Math.max(...seen)).toBe(2);
+  });
+
+  it('스내치·클린&저크도 같은 규칙: 캐치에서 일어서기·저크 상승은 렙이 아니다', () => {
+    for (const ex of ['snatch', 'clean_jerk']) {
+      const acc = new BarbellAccumulator();
+      acc.configure(repGuardFor(ex));
+      const legs = cleanLegs(2);
+      // 저크: 일어선 뒤 머리 위로 밀어올림(어깨 높이에서 출발하는 큰 상승)
+      const withJerk = [];
+      for (const l of legs) { withJerk.push(l); if (l.to === 0.42 && l.sec === 0.6) withJerk.push({ to: 0.12, sec: 0.5 }, { to: 0.12, sec: 0.5 }, { to: 0.42, sec: 0.6 }); }
+      run(acc, series(0.85, withJerk));
+      acc.finish();
+      expect(acc.confirmedReps()).toBe(2);
+    }
+  });
+
+  it('행 클린(중간 높이에서 시작하는 반복)은 출발 높이가 같으니 전부 센다', () => {
+    const acc = new BarbellAccumulator();
+    acc.configure(repGuardFor('clean'));
+    const legs = [{ to: 0.62, sec: 1.0 }];
+    for (let i = 0; i < 3; i++) legs.push({ to: 0.32, sec: 0.8 }, { to: 0.5, sec: 0.5 }, { to: 0.34, sec: 0.8 }, { to: 0.62, sec: 1.2 }, { to: 0.62, sec: 1.2 });
+    run(acc, series(0.62, legs));
+    acc.finish();
+    expect(acc.confirmedReps()).toBe(3);
+  });
+
+  it('출발 높이가 렙마다 조금(±0.05) 달라도(바닥 닿는 위치 차이) 센다', () => {
+    const acc = new BarbellAccumulator();
+    acc.configure(repGuardFor('clean'));
+    const legs = [];
+    [0.85, 0.82, 0.87, 0.84].forEach((fl) => legs.push({ to: fl, sec: 1.2 }, { to: fl, sec: 1.2 }, { to: 0.45, sec: 0.9 }, { to: 0.45, sec: 0.4 }));
+    legs.push({ to: 0.85, sec: 1.2 });
+    run(acc, series(0.85, legs));
+    acc.finish();
+    expect(acc.confirmedReps()).toBe(4);
+  });
+
+  it('종목별 규칙: 올림픽 3종만 켜고 나머지는 그대로', () => {
+    for (const ex of ['snatch', 'clean', 'clean_jerk']) expect(repGuardFor(ex).requireReturnToBase).toBe(true);
+    for (const ex of ['squat', 'deadlift', 'bench_press', 'unknown']) expect(repGuardFor(ex).requireReturnToBase).toBeFalsy();
+  });
+});
