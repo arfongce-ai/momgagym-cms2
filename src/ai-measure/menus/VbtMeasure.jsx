@@ -15,7 +15,7 @@ import {
   plateCmPerRatio, PLATE_CALIBRATION_TAGS,
 } from '../core/plates';
 import { exerciseLabel as exerciseLabelLocal, snapWeight, stepWeight } from '../core/lifting';
-import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions, RECORD_POSE_GAP_MS } from '../core/recordSink';
 import { tagMeasureVideo } from '../core/videoNaming';
 import { drawLiftingDataHud } from '../core/recordingOverlay';
 import { autoReferenceFromPlate } from '../core/plateDisc';
@@ -23,7 +23,7 @@ import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRi
 import { LEG_BONES, LEG_DOTS, ARM_BONES, ARM_DOTS } from '../core/drawPoseSkeleton';
 import { isSkeletonEnabled } from '../core/skeletonPref';
 import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
-import { fpsLevel } from '../core/fpsMeter';
+import { fpsLevel, createFpsMeter } from '../core/fpsMeter';
 import { resetCaptureSnapshots } from '../core/captureQuality';
 import { isOlyType, analyzeOlyLift, pickSideJoints, betterSide, frontalRatio } from '../core/olyLiftAnalysis';
 import { BARBELL_MODEL_TIER } from '../core/barbellLight';
@@ -36,7 +36,7 @@ import {
   resolveDistanceScale, serializeDistanceScale, uprightHeightRatio, bodyHeightScale, scaleConfidence, NOSE_ANKLE_FRACTION,
 } from '../core/calibration';
 import { beepRep } from '../core/audioCue';
-import { BarbellAccumulator } from '../core/barbellBiomechanics';
+import { BarbellAccumulator, repGuardFor } from '../core/barbellBiomechanics';
 import PlateWeightInput from './PlateWeightInput';
 import FramingIntro from './FramingIntro';
 import HeightField from './HeightField';
@@ -51,6 +51,10 @@ const PLATE_FRAME_PX = 288;   // 원판 추적용 축소 흑백 이미지 긴 �
 const VBT_LEGEND = '평균속도 = 바를 올리는 구간의 평균(m/s) · 저하 = 이 세트 가장 빠른 렙 대비 감소율\n속도 구간: 1.0↑ 파워 · 0.75~1.0 근력·파워 · 0.5~0.75 근비대·근력 · 0.5↓ 최대근력\n저하 10%↑ 주의 · 20%↑ 세트 종료 권장 · 수직이동 = 바가 위아래로 움직인 폭(cm)';
 
 /** 화면 표시용 스켈레톤(원본 좌표 = 캔버스 좌표). 스켈레톤 끄기 설정이면 그리지 않는다. */
+// [2026-12-12] 궤적 표시 필터 — 정규화 좌표/초. 이보다 빠른 이동은 튐으로 보고, 이 시간 이상 비면 선을 끊는다.
+const TRAIL_MAX_SPEED = 1.2;
+const TRAIL_GAP_MS = 700;
+
 function drawLiveSkeleton(ctx, w, h, lms) {
   if (!Array.isArray(lms) || !lms.length || !isSkeletonEnabled()) return;
   const ok = (p) => !!p && (p.visibility == null || p.visibility >= 0.3);
@@ -125,6 +129,10 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
   const olyAspectRef = useRef(1);
   const trailOnRef = useRef(true);
   const [trailOn, setTrailOn] = useState(true);
+  // [2026-12-12 녹화 fps] 녹화 중에는 포즈 인식 사이에 쉬는 틈을 두어 합성 캔버스가 카메라 프레임마다 그려지게 한다.
+  const poseGapRef = useRef(0);
+  const recFpsMeterRef = useRef(createFpsMeter());
+  const [recFps, setRecFps] = useState(null);
   const phRef = useRef(null);
   const phSamplesRef = useRef([]);
   const phAllRef = useRef([]);     // 선 키 비율용 장기 버퍼(스쿼트·데드리프트에서 앉은 값이 스케일을 키우지 않게 상위 분위수 사용)
@@ -286,6 +294,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
       hasCandidates: tr.hasCandidates(),
       wristBar,
       wristRaw: wristBar ? rawBar : null,
+      keepPlate: fusedRef.current.confirmedReps() > 0, // 원판으로 렙을 센 뒤에는 손목으로 되돌아가 숫자가 줄거나 가짜 렙이 붙지 않게
     });
     if (step.waiting) return;                 // 아직 출처 결정 전(원판 확정 대기) — 모아 뒀다가 결정되면 한꺼번에 넣는다
     frameStatsRef.current.total += 1;
@@ -299,12 +308,17 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     // referenceScaleRef: 이번 프레임에 원판 기준이 막 잡혔어도 바로 쓴다(state 는 다음 렌더에 바뀜 → 첫 렙 카드가 키 환산으로 굳는 것 방지)
     const scale = resolveDistanceScale({ referenceScale: referenceScaleRef.current, personHeightRatio: phRef.current, heightCm: H, heightFraction: NOSE_ANKLE_FRACTION });
     const lastTs = step.points.length ? step.points[step.points.length - 1].ts : ts;
+    // [2026-12-12] 종목별 렙 보호 규칙(랙에서 빼는 동작·쉬는 중 몸 흔들림·세트 뒤 걸어 나감을 렙으로 세지 않음) + 거리 스케일
+    fusedRef.current.configure({ cmPerRatio: scale.cmPerRatio, ...repGuardFor(exerciseTypeRef.current) });
     step.points.forEach(({ bar, ts, raw }) => {
       fusedRef.current.push(bar, ts);
       // 표시용 궤적: 다시 계산(재생)할 때는 마지막 1.2초만 그린다
-      if (raw && lastTs - ts <= 1200 && pushTrailPoint(trailGateRef.current, trailStateRef.current, raw, ts, { keepMs: 1000 })) {
+      // [2026-12-12] 처리 fps 가 낮아도 빠른 정상 동작이 '튐'으로 걸러지지 않게 이동 허용량을 경과시간에 비례시키고(maxSpeed),
+      //  순간이동·긴 공백 뒤에는 선을 이어 그리지 않고 끊는다(brk). 한 동작(렙)이 끝날 때만 새 궤적을 시작하도록 확정 렙 수를 넘긴다.
+      if (raw && lastTs - ts <= 1200 && pushTrailPoint(trailGateRef.current, trailStateRef.current, raw, ts, { keepMs: 1000, maxSpeed: TRAIL_MAX_SPEED, gapMs: TRAIL_GAP_MS })) {
+        if (trailStateRef.current.broke) euroRef.current.reset();
         const sm = euroRef.current.filter(raw, ts);
-        if (sm) trailRef.current = repTrailRef.current.push(sm, ts, fusedRef.current.live(scale.cmPerRatio).reps);
+        if (sm) trailRef.current = repTrailRef.current.push(trailStateRef.current.broke ? { ...sm, brk: true } : sm, ts, fusedRef.current.confirmedReps());
       }
     });
     const bar = step.points.length ? step.points[step.points.length - 1].bar : null;
@@ -333,9 +347,17 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     };
   }, [heightCm, referenceScale, rotationDeg, referenceLengthCm]);
 
-  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true });
+  const { videoRef, start, stop, status, error, lockCapture, unlockCapture, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true, minGapRef: poseGapRef });
   const fpsInfoRef = useRef(fps);
   fpsInfoRef.current = fps;
+  // 녹화 중에만 인식 간격 확보 + 실제로 녹화 캔버스가 초당 몇 번 그려지는지 1초마다 읽어 화면에 보여 준다(60fps 적용 여부 확인용)
+  useEffect(() => {
+    poseGapRef.current = recording ? RECORD_POSE_GAP_MS : 0;
+    if (!recording) { setRecFps(null); return undefined; }
+    recFpsMeterRef.current.reset();
+    const id = setInterval(() => setRecFps(recFpsMeterRef.current.fps()), 1000);
+    return () => clearInterval(id);
+  }, [recording]);
   // 거리 환산 신뢰도 — 1초마다 갱신(키·기준물·선 자세 표본 기준)
   const [liveConf, setLiveConf] = useState(null);
   useEffect(() => {
@@ -442,6 +464,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
     const draw = () => {
       // [2026-12-11] 녹화 60fps 고정 — 120Hz 화면에서도 초당 60장만 그려 원판 추적·포즈 인식이 밀리지 않게 한다
       if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
+      if (recordingRef.current) recFpsMeterRef.current.tick(performance.now());
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg); // 검은 여백 없이 중앙 크롭(+회전 보정)
@@ -786,7 +809,7 @@ export default function VbtMeasure({ member, onSave, onBack, exerciseType, embed
         </span>
         {fps && (fps.stream || fps.proc) ? (
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${fpsLevel(fps.stream, fps.proc) === 'good' ? 'bg-emerald-500/85 text-slate-950' : fpsLevel(fps.stream, fps.proc) === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
-            📷 카메라 {fps.stream ?? '?'}fps · 처리 {fps.proc ?? '…'}fps
+            📷 카메라 {fps.stream ?? '?'}fps · 처리 {fps.proc ?? '…'}fps{recording ? ` · 녹화 ${recFps ?? '…'}fps` : ''}
           </span>
         ) : null}
         {recording && Number(liveHud?.romCm) > 100 && (

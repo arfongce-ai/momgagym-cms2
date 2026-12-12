@@ -100,6 +100,8 @@ export function createRepTrail({ holdMs = 600, restartDist = 0.03, maxPoints = 2
   let finished = false;
   let finishTs = 0;
   let finishPt = null;
+  let after = [];   // [2026-12-12] 렙이 끝난 뒤 들어온 점 — 다음 동작은 "끝난 지점"에서 이어 시작하도록 모아 둔다
+  const keep = (p) => ({ x: p.x, y: p.y, ts: p.ts, ...(p.brk ? { brk: true } : null) });
   return {
     push(pt, ts, reps) {
       if (!pt || !Number.isFinite(ts)) return pts;
@@ -109,44 +111,66 @@ export function createRepTrail({ holdMs = 600, restartDist = 0.03, maxPoints = 2
         finished = true;
         finishTs = ts;
         finishPt = pts.length ? { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y } : { x: pt.x, y: pt.y };
+        after = [];
       }
       if (finished) {
         const moved = Math.hypot(pt.x - finishPt.x, pt.y - finishPt.y);
+        after.push(keep({ ...pt, ts }));
+        if (after.length > 400) after.shift();
         if (ts - finishTs >= holdMs && moved > restartDist) {
-          pts = pts.filter(p => ts - p.ts <= seedMs); // 끊김 없이 이어지도록 직전 몇 프레임만 승계
+          // 새 동작 시작: 끝난 직후부터 모은 점으로 이어 시작(예전엔 직전 seedMs 만 승계해 앞부분이 잘렸다)
+          // 정지해 있던 점은 버리고, 끝난 지점을 떠나기 시작한 점(마지막으로 끝난 지점 근처였던 점)부터 이어 쓴다
+          let dep = 0;
+          for (let i = after.length - 1; i >= 0; i--) {
+            if (Math.hypot(after[i].x - finishPt.x, after[i].y - finishPt.y) <= restartDist) { dep = i; break; }
+          }
+          const seeded = after.slice(dep).filter((p) => ts - p.ts <= Math.max(seedMs, 3000));
+          pts = seeded.length ? seeded : [keep({ ...pt, ts })];
+          after = [];
           finished = false;
         } else {
-          return pts; // 렙 종료 후 정지 구간: 궤적 유지(점 추가 안 함)
+          return pts; // 렙 종료 후 정지 구간: 궤적 유지(완성된 한 동작 그대로 보여 준다)
         }
+        return pts;
       }
-      pts.push({ x: pt.x, y: pt.y, ts });
+      pts.push(keep({ ...pt, ts }));
       if (pts.length > maxPoints) pts.shift();
       return pts;
     },
     points() { return pts; },
     isFinished() { return finished; },
-    reset() { pts = []; lastReps = null; finished = false; finishTs = 0; finishPt = null; },
+    reset() { pts = []; after = []; lastReps = null; finished = false; finishTs = 0; finishPt = null; },
   };
 }
 
-/** 사라지지 않는 곡선 궤적. 중점 보간 2차 곡선으로 각진 떨림을 눈에 띄지 않게 한다. */
+/** 사라지지 않는 곡선 궤적. 중점 보간 2차 곡선으로 각진 떨림을 눈에 띄지 않게 한다.
+ *  [2026-12-12] 점에 brk 표시가 있으면 거기서 선을 끊는다(처리가 느려 원판을 놓쳤다 다시 잡았을 때
+ *  엉뚱한 곳으로 가로지르는 선이 그어지지 않게). */
 export function drawSolidBarTrail(ctx, path, width, height, opts = {}) {
   if (!Array.isArray(path) || path.length < 2) return;
   const rgb = opts.rgb ?? '34,211,238';
   const alpha = opts.alpha ?? 0.95;
   const lineWidth = Math.max(4, width / (opts.minWidthDivisor ?? 160));
-  const P = path.map(p => ({ x: p.x * width, y: p.y * height }));
+  const P = path.map(p => ({ x: p.x * width, y: p.y * height, brk: !!p.brk }));
+  // brk 에서 구간을 나눈다(점 1개짜리 구간은 선이 안 되므로 그리지 않는다)
+  const runs = [];
+  let cur = [];
+  P.forEach((p, i) => { if (p.brk && cur.length) { runs.push(cur); cur = []; } cur.push(p); if (i === P.length - 1) runs.push(cur); });
+  const lines = runs.filter(r => r.length >= 2);
+  if (!lines.length) return;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const tracePath = () => {
     ctx.beginPath();
-    ctx.moveTo(P[0].x, P[0].y);
-    for (let i = 1; i < P.length - 1; i++) {
-      const mx = (P[i].x + P[i + 1].x) / 2, my = (P[i].y + P[i + 1].y) / 2;
-      ctx.quadraticCurveTo(P[i].x, P[i].y, mx, my);
-    }
-    ctx.lineTo(P[P.length - 1].x, P[P.length - 1].y);
+    lines.forEach((R) => {
+      ctx.moveTo(R[0].x, R[0].y);
+      for (let i = 1; i < R.length - 1; i++) {
+        const mx = (R[i].x + R[i + 1].x) / 2, my = (R[i].y + R[i + 1].y) / 2;
+        ctx.quadraticCurveTo(R[i].x, R[i].y, mx, my);
+      }
+      ctx.lineTo(R[R.length - 1].x, R[R.length - 1].y);
+    });
   };
   // [2026-12-02] 어두운 외곽선을 먼저 깔아 밝은 벽·검정 원판 어느 배경에서도 선이 보이게(시인성)
   if (opts.outline !== false) {
@@ -161,8 +185,9 @@ export function drawSolidBarTrail(ctx, path, width, height, opts = {}) {
   ctx.stroke();
   // 시작점(작은 흰 점) · 현재점(채운 원)
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath(); ctx.arc(P[0].x, P[0].y, lineWidth * 0.7, 0, TWO_PI); ctx.fill();
-  const last = P[P.length - 1];
+  ctx.beginPath(); ctx.arc(lines[0][0].x, lines[0][0].y, lineWidth * 0.7, 0, TWO_PI); ctx.fill();
+  const lastRun = lines[lines.length - 1];
+  const last = lastRun[lastRun.length - 1];
   ctx.fillStyle = `rgba(${rgb},1)`;
   ctx.beginPath(); ctx.arc(last.x, last.y, lineWidth * 1.1, 0, TWO_PI); ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();

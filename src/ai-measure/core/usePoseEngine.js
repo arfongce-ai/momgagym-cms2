@@ -35,7 +35,7 @@ const MODEL_URLS = {
   heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
 };
 
-export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, maxPoses = FRONT_PERSON_MAX_POSES, light = false } = {}) {
+export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, maxPoses = FRONT_PERSON_MAX_POSES, light = false, minGapRef = null } = {}) {
   const videoRef = useRef(null);
   const landmarkerRef = useRef(null);
   const streamRef = useRef(null);
@@ -124,8 +124,21 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, max
 
       // 3) 프레임 루프 (requestVideoFrameCallback 우선, 없으면 rAF)
       let lastTs = 0;
+      let lastEnd = 0;
+      const reschedule = () => {
+        if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+          video.requestVideoFrameCallback(loop);
+        } else {
+          rafRef.current = requestAnimationFrame(loop);
+        }
+      };
       const loop = () => {
         if (!runningRef.current || !landmarkerRef.current || !video) return;
+        // [2026-12-12 녹화 fps] 포즈 인식은 메인 스레드를 통째로 점유해(한 번에 100~250ms) 녹화 합성 캔버스가 그 사이에 못 그려졌다 —
+        //  녹화 영상이 인식 fps(7~8fps)로만 저장된 원인. minGapRef.current(ms)가 있으면 직전 인식이 끝난 뒤 그만큼은 쉬어서
+        //  그 틈에 합성이 카메라 프레임마다 그려지게 한다(녹화 중에만 켠다. 0/없음 = 예전과 동일).
+        const gap = minGapRef?.current || 0;
+        if (gap > 0 && lastEnd && performance.now() - lastEnd < gap) { reschedule(); return; }
         let ts = performance.now();
         // MediaPipe는 동일/역행 timestamp에서 에러 → 단조증가 보장
         if (ts <= lastTs) ts = lastTs + 1;
@@ -141,11 +154,8 @@ export function usePoseEngine({ onResult, modelTier = 'full', preferFps = 0, max
           try { setFrameAspect(video.videoWidth, video.videoHeight); } catch (e) { /* 비율 설정 실패 무시 */ }
           onResultRef.current?.(lms, ts, video);
         } catch (e) { /* 단일 프레임 오류는 무시하고 계속 */ }
-        if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
-          video.requestVideoFrameCallback(loop);
-        } else {
-          rafRef.current = requestAnimationFrame(loop);
-        }
+        lastEnd = performance.now();
+        reschedule();
       };
       if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
         video.requestVideoFrameCallback(loop);

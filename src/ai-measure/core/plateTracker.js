@@ -890,6 +890,7 @@ export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000
      *   plateLocked, plateBar(측정 좌표)/plateRaw(원본 좌표) — 이번 프레임에 원판을 찾았을 때만
      *   plateHistory(sinceTs) → [{x,y,ts}] 원본 좌표, toMeasure(raw) → 측정 좌표
      *   hasCandidates, wristBar/wristRaw — 손목(전신 인식될 때만)
+     *   keepPlate — true 면 원판을 오래 놓쳐도 손목으로 되돌아가지 않는다(이미 확정된 렙이 있을 때)
      * @returns {{reset:boolean, points:Array<{bar:object, raw:object, ts:number}>, lost:boolean, waiting:boolean}}
      */
     step(ts, p = {}) {
@@ -907,7 +908,10 @@ export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000
         if (p.plateBar) { lostSince = null; return { reset: false, points: [{ bar: p.plateBar, raw: p.plateRaw, ts }], lost: false, waiting: false }; }
         if (lostSince == null) lostSince = ts;
         // 원판이 plateLostMs 이상 안 잡히면(잘못 잠갔거나 가려짐) 손목으로 되돌아간다. 한 번 되돌아가면 이번 세트에서는 다시 원판으로 안 바꾼다(출처가 계속 뒤집히면 가짜 렙).
-        if (ts - lostSince >= plateLostMs && wbuf.length >= 15) {
+        // [2026-12-12] keepPlate: 원판으로 이미 렙을 센 뒤에는 손목으로 되돌아가지 않는다. 되돌아가면 누적기를 처음부터 다시 계산해
+        //  숫자가 줄어들고(영상: 1→0), 손목은 쉬는 동안 몸이 흔들리거나 세트가 끝나 걸어 나갈 때도 움직여 가짜 렙이 붙었다.
+        //  원판을 놓친 동안은 lost 로 두고 숫자를 멈춰 둔다(다시 잡히면 이어서 센다).
+        if (ts - lostSince >= plateLostMs && wbuf.length >= 15 && !p.keepPlate) {
           src = 'wrist'; demoted = true; lostSince = null;
           return { reset: true, points: wbuf.slice(), lost: false, waiting: false };
         }
