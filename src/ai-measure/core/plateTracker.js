@@ -509,12 +509,14 @@ export function createPlateTracker(opts = {}) {
   let bodyHist = [];                             // 최근 8초 코~발목 길이(px) — 선 자세 기준 원판 크기 범위
   let pend = null;                               // 잠금 전 후보(연속 2번 같은 자리면 잠금)
   let lastAnchorScan = -Infinity;
+  let lastChallenge = -Infinity, challenger = null;   // [2026-12-12] 굳은 잠금을 손목 쪽 원판으로 갈아타는 확인용
   let prevAnchor = null;
   let lastAnchors = null;
   let offAnchor = 0;
   let banned = [];                               // [2026-12-09] 손목을 따라 움직이지 않아 풀어 낸 가짜 원(위치·반지름·만료시각)
   const isBanned = (c, ts) => banned.some((b) => ts < b.until && Math.hypot(c.cx - b.cx, c.cy - b.cy) < Math.max(c.r, b.r) * 0.7 && Math.abs(c.r - b.r) / b.r < 0.3);
   const ANCHOR_SCAN_MS = opts.anchorScanMs ?? 150;
+  const CHALLENGE_MS = opts.challengeMs ?? 300;
   const radiusRange = () => {
     const body = bodyHist.length ? Math.max(...bodyHist.map((b) => b.v)) : 0;
     const short = Math.min(W || 1, H || 1);
@@ -744,6 +746,38 @@ export function createPlateTracker(opts = {}) {
         if (locked && locked.lost >= LOST_LIMIT * 3) { locked = null; tracks = []; pend = null; }
       }
 
+      // [2026-12-12 클린 영상] 링이 풀리지 않은(초록) 채 실제 바에서 1~1.8지름 떨어진 원(엉덩이·랙 원판)에 굳어 몇 초씩 안 돌아왔다.
+      //   손목이 거의 안 움직이면 '손목은 움직이는데 원은 정지'(0.8r) 규칙도, '멀어짐'(1.8r) 규칙도 안 걸린다.
+      //   → 손목에서 멀리 있는 잠금보다 훨씬 가까운 같은 크기·허브 있는 원판이 두 번 연속(≥300ms 간격) 보이면 갈아탄다.
+      //   눌러 고른 원판은 더 보수적으로(1.4r 이상 떨어지고 0.9r 이상 더 가까울 때만).
+      if (!locked) challenger = null;
+      else if (locked.lost === 0 && anchors.length && !fallback && ts - lastChallenge >= CHALLENGE_MS) {
+        lastChallenge = ts;
+        const t = locked;
+        const dOf = (c) => Math.min(...anchors.map((a) => Math.hypot(c.cx - a.x, c.cy - a.y))) / t.r;
+        const dLock = dOf(t);
+        const needFar = t.forced ? 1.4 : 1.2, needGain = t.forced ? 0.9 : 0.7;
+        let cand = null;
+        if (dLock >= needFar) {
+          cand = detectPlateNear(g, w, h, { anchors, rMin, rMax, maxDist: 1.2 }).find((c) => !isBanned(c, ts)
+            && Math.abs(c.r - t.r) / t.r < 0.25
+            && Math.hypot(c.cx - t.cx, c.cy - t.cy) >= t.r * 0.8
+            && dOf(c) <= dLock - needGain) || null;
+        }
+        if (!cand) challenger = null;
+        else {
+          const same = challenger && Math.hypot(cand.cx - challenger.cx, cand.cy - challenger.cy) < t.r * 0.6;
+          challenger = { cx: cand.cx, cy: cand.cy, cov: cand.cov, n: same ? challenger.n + 1 : 1 };
+          if (challenger.n >= 2) {
+            banned.push({ cx: t.cx, cy: t.cy, r: t.r, until: ts + 3000 });
+            Object.assign(t, { cx: cand.cx, cy: cand.cy, lost: 0, vx: 0, vy: 0, hubMiss: 0, mRef: null, sig: null, cov: cand.cov, covEma: cand.cov, lastAccPos: null });
+            t.hist.push({ x: cand.cx / w, y: cand.cy / h, ts });
+            t.minY = Math.min(t.minY, cand.cy); t.maxY = Math.max(t.maxY, cand.cy);
+            offAnchor = 0; challenger = null;
+          }
+        }
+      }
+
       // 아직 못 잡았거나 놓친 상태: 손·어깨 근처에서 찾는다
       if ((!locked || locked.lost > 0) && anchors.length && ts - lastAnchorScan >= ANCHOR_SCAN_MS) {
         lastAnchorScan = ts;
@@ -821,7 +855,7 @@ export function createPlateTracker(opts = {}) {
     },
     hasCandidates() { return (anchored && !!pend) || tracks.some((t) => t.lost === 0) || (!!locked && locked.lost === 0); },
     candidates() { return tracks.map((t) => ({ x: t.cx / (W || 1), y: t.cy / (H || 1), r: t.r, lost: t.lost })); },
-    reset() { tracks = []; locked = null; pend = null; offAnchor = 0; banned = []; prevAnchor = null; lastAnchors = null; lastAnchorScan = -Infinity; },
+    reset() { tracks = []; locked = null; pend = null; offAnchor = 0; banned = []; prevAnchor = null; lastAnchors = null; lastAnchorScan = -Infinity; lastChallenge = -Infinity; challenger = null; },
     /** 잠금만 풀고 다시 움직임으로 확정(세트 사이에 랙에 걸었다 다시 들 때 등) */
     unlock() { if (locked) { tracks = [locked]; locked.minY = locked.maxY = locked.cy; locked = null; } },
   };
@@ -890,6 +924,7 @@ export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000
      *   plateLocked, plateBar(측정 좌표)/plateRaw(원본 좌표) — 이번 프레임에 원판을 찾았을 때만
      *   plateHistory(sinceTs) → [{x,y,ts}] 원본 좌표, toMeasure(raw) → 측정 좌표
      *   hasCandidates, wristBar/wristRaw — 손목(전신 인식될 때만)
+     *   keepPlate — true 면 원판을 오래 놓쳐도 손목으로 되돌아가지 않는다(이미 확정된 렙이 있을 때)
      * @returns {{reset:boolean, points:Array<{bar:object, raw:object, ts:number}>, lost:boolean, waiting:boolean}}
      */
     step(ts, p = {}) {
@@ -907,7 +942,10 @@ export function createBarSourceSelector({ waitNoPlateMs = 2000, waitMaxMs = 6000
         if (p.plateBar) { lostSince = null; return { reset: false, points: [{ bar: p.plateBar, raw: p.plateRaw, ts }], lost: false, waiting: false }; }
         if (lostSince == null) lostSince = ts;
         // 원판이 plateLostMs 이상 안 잡히면(잘못 잠갔거나 가려짐) 손목으로 되돌아간다. 한 번 되돌아가면 이번 세트에서는 다시 원판으로 안 바꾼다(출처가 계속 뒤집히면 가짜 렙).
-        if (ts - lostSince >= plateLostMs && wbuf.length >= 15) {
+        // [2026-12-12] keepPlate: 원판으로 이미 렙을 센 뒤에는 손목으로 되돌아가지 않는다. 되돌아가면 누적기를 처음부터 다시 계산해
+        //  숫자가 줄어들고(영상: 1→0), 손목은 쉬는 동안 몸이 흔들리거나 세트가 끝나 걸어 나갈 때도 움직여 가짜 렙이 붙었다.
+        //  원판을 놓친 동안은 lost 로 두고 숫자를 멈춰 둔다(다시 잡히면 이어서 센다).
+        if (ts - lostSince >= plateLostMs && wbuf.length >= 15 && !p.keepPlate) {
           src = 'wrist'; demoted = true; lostSince = null;
           return { reset: true, points: wbuf.slice(), lost: false, waiting: false };
         }

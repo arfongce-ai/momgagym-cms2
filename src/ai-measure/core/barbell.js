@@ -180,17 +180,29 @@ export function personHeightRatio(lms) {
  * 궤적(trail) 점 추가 — 손목 랜드마크가 튀는 구간(랙 포지션·캐치에서 손이 가려질 때)을 걸러 선이 어지럽지 않게 한다.
  *  · 한 프레임에 maxJump(정규화) 넘게 움직인 점은 건너뛴다. 단, 연속 maxSkip 번 건너뛰면 실제 이동으로 보고 받아들인다.
  *  · 받아들인 점은 살짝 평활(ema)한다. keepMs 보다 오래된 점은 버린다.
- * trail 은 배열(변경됨), state 는 { skipped } 객체. 점이 추가되면 true.
+ *  · [2026-12-12 처리 fps 보정] maxSpeed(정규화/초)를 주면 허용 이동량을 "프레임당 고정값"이 아니라
+ *    max(maxJump, maxSpeed × 경과초)로 잡는다. 처리가 4~8fps 로 느려지면 정상적인 빠른 동작도 한 프레임에 0.12 를
+ *    넘어 계속 걸러져 궤적이 끊기고, 3번 건너뛴 뒤엔 엉뚱한 위치로 한꺼번에 튀었다(원판 놓침 후 재획득도 동일).
+ *  · gapMs 이상 비었거나, 건너뛰기 한도에 걸려 억지로 받아들인 점은 state.broke=true 로 표시한다 —
+ *    호출한 쪽이 선을 이어 그리지 않고 끊어서(새 구간) 시작하게 하기 위함.
+ * trail 은 배열(변경됨), state 는 { skipped, broke } 객체. 점이 추가되면 true.
  */
-export function pushTrailPoint(trail, state, p, ts, { maxJump = 0.12, maxSkip = 3, ema = 0.6, keepMs = 1200 } = {}) {
+export function pushTrailPoint(trail, state, p, ts, { maxJump = 0.12, maxSkip = 3, ema = 0.6, keepMs = 1200, maxSpeed = null, gapMs = null } = {}) {
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
   const last = trail[trail.length - 1];
   let pt = { x: p.x, y: p.y, ts };
+  state.broke = false;
   if (last) {
     const jump = Math.hypot(p.x - last.x, p.y - last.y);
-    if (jump > maxJump && (state.skipped || 0) < maxSkip) { state.skipped = (state.skipped || 0) + 1; return false; }
+    const dtSec = Math.max(0, (ts - last.ts) / 1000);
+    const allowed = Number.isFinite(maxSpeed) && maxSpeed > 0 ? Math.max(maxJump, maxSpeed * dtSec) : maxJump;
+    const gap = Number.isFinite(gapMs) && gapMs > 0 && ts - last.ts > gapMs;
+    if (jump > allowed && (state.skipped || 0) < maxSkip) { state.skipped = (state.skipped || 0) + 1; return false; }
+    // 한도까지 걸러내다 억지로 받아들이는 점 = 순간이동(다른 물체로 옮겨 탔을 가능성) → 선을 이어 그리지 않는다
+    const forced = jump > allowed;
     state.skipped = 0;
-    pt = { x: last.x + ema * (p.x - last.x), y: last.y + ema * (p.y - last.y), ts };
+    if (gap || forced) { state.broke = true; pt = { x: p.x, y: p.y, ts }; }
+    else pt = { x: last.x + ema * (p.x - last.x), y: last.y + ema * (p.y - last.y), ts };
   }
   trail.push(pt);
   while (trail.length && ts - trail[0].ts > keepMs) trail.shift();

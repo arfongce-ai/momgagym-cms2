@@ -135,6 +135,7 @@ export function coverMapPath(path, video, width, height, rotationDeg = 0) {
     if (sr > tr) { sw = sh0 * tr; sx = (sw0 - sw) / 2; }
     else { sh = sw0 / tr; sy = (sh0 - sh) / 2; }
     return path.map((p) => ({
+      ...(p.brk ? { brk: true } : null), // 끊김 표시(궤적 선을 이어 그리지 않음)는 좌표 변환 후에도 유지
       x: ((p.x * sw0) - sx) / sw,
       y: ((p.y * sh0) - sy) / sh,
     }));
@@ -151,7 +152,7 @@ export function coverMapPath(path, video, width, height, rotationDeg = 0) {
     const u = ((p.x * sw0) - sx) / sw;
     const v = ((p.y * sh0) - sy) / sh;
     const off = rotateOffset((u - 0.5) * tw, (v - 0.5) * th, rot);
-    return { x: 0.5 + off.x / width, y: 0.5 + off.y / height };
+    return { ...(p.brk ? { brk: true } : null), x: 0.5 + off.x / width, y: 0.5 + off.y / height };
   });
 }
 //  · 검은 여백 없이 꽉 채운다(보행 drawCover 와 동일 규칙).

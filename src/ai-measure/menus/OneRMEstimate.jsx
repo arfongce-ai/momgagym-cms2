@@ -19,18 +19,20 @@ import {
 } from '../core/lifting';
 import { usePoseEngine } from '../core/usePoseEngine';
 import { assessFraming, FRAMING_PRESETS, MIN_CAMERA_DISTANCE_MM } from '../core/framingGuide';
-import { personHeightRatio, bodyLengthRatio, barbellPoint } from '../core/barbell';
+import { personHeightRatio, bodyLengthRatio, barbellPoint, pushTrailPoint } from '../core/barbell';
 import { getFrameAspect } from '../core/geometry';
 import { autoReferenceFromPlate } from '../core/plateDisc';
 import { createPlateTracker, grabGrayFrame, createBarSourceSelector, drawPlateRing, plateHintFromPose } from '../core/plateTracker';
 import { uprightHeightRatio, bodyHeightScale, NOSE_ANKLE_FRACTION } from '../core/calibration';
-import { BarbellAccumulator, estimateOneRmFromMeanVelocity } from '../core/barbellBiomechanics';
+import { BarbellAccumulator, estimateOneRmFromMeanVelocity, repGuardFor } from '../core/barbellBiomechanics';
+import { createOneEuro, createRepTrail, drawSolidBarTrail } from '../core/barTrail';
+import { fpsLevel, createFpsMeter } from '../core/fpsMeter';
 import { beepRep } from '../core/audioCue';
-import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions } from '../core/recordSink';
+import { pickRecorderMime, MEASURE_RECORD_FPS, createFrameGate, measureRecorderOptions, RECORD_POSE_GAP_MS } from '../core/recordSink';
 import { tagMeasureVideo } from '../core/videoNaming';
 import { drawGaugeHud } from '../core/recordingOverlay';
 import { BARBELL_MODEL_TIER } from '../core/barbellLight';
-import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, rotateLandmarksNormalized } from '../core/recordAspect';
+import { DEFAULT_ASPECT, outputSize, aspectLabel, drawVideoCover, coverMapPath, rotateLandmarksNormalized } from '../core/recordAspect';
 import { useCameraRotation } from '../core/useCameraRotation';
 import FramingIntro from './FramingIntro';
 import CameraStage from './CameraStage';
@@ -46,6 +48,10 @@ const WEIGHT_MODES = [
 ];
 
 const MAX_RECORDING_MS = 60000;
+
+// [2026-12-12] 궤적 표시 필터(VBT 와 동일) — 정규화 좌표/초. 이보다 빠른 이동은 튐, 이 시간 이상 비면 선을 끊는다.
+const TRAIL_MAX_SPEED = 1.2;
+const TRAIL_GAP_MS = 700;
 
 // 교재 반복최대(RM) 테스트 순서 — 1RM(실측 또는 추정)을 넣으면 준비 3세트+테스트 세트 무게를 계산해 준다.
 function RmTestGuide({ defaultOneRm }) {
@@ -122,6 +128,19 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
   const grayRef = useRef({});
   const plateScaleTsRef = useRef(-1e9);
   const barSelRef = useRef(createBarSourceSelector());
+  // [2026-12-12] 1RM 에도 바 궤적(VBT 와 같은 표시 규칙) + 켜기/끄기. 표시 전용이라 렙·1RM 계산에는 관여하지 않는다.
+  const trailRef = useRef([]);
+  const trailGateRef = useRef([]);
+  const trailStateRef = useRef({ skipped: 0 });
+  const euroRef = useRef(createOneEuro());
+  const repTrailRef = useRef(createRepTrail());
+  const trailOnRef = useRef(true);
+  const [trailOn, setTrailOn] = useState(true);
+  const resetTrail = () => { trailStateRef.current = { skipped: 0 }; trailGateRef.current = []; repTrailRef.current.reset(); euroRef.current.reset(); trailRef.current = []; };
+  // 녹화 중 인식 사이 휴식(녹화 fps 확보) + 실제 녹화 fps 측정
+  const poseGapRef = useRef(0);
+  const recFpsMeterRef = useRef(createFpsMeter());
+  const [recFps, setRecFps] = useState(null);
   const plateScaleRef = useRef(null);
   const phAllRef = useRef([]);
   const [plateScale, setPlateScale] = useState(null);
@@ -231,6 +250,11 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    // 바 궤적(세트 중 + 켜짐일 때만). 원판 고리보다 먼저 그려 고리가 위에 보이게 한다.
+    const paintTrail = () => {
+      if (!canvas || !trailOnRef.current || !countingRef.current || trailRef.current.length < 2) return;
+      drawSolidBarTrail(canvas.getContext('2d'), trailRef.current, canvas.width, canvas.height, { minWidthDivisor: canvas.width / 6 });
+    };
 
     // 원판 원형 추적(매 프레임, 축소 흑백 1장): 움직이는 원판만 바벨 원판으로 확정 → 중심 = 바 위치, 지름 450mm = 거리 기준
     const tr = plateTrRef.current;
@@ -243,6 +267,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
         plate = tr.update(gf.gray, gf.w, gf.h, ts, plateHintFromPose(rawLms, gf.w, gf.h));
       }
     }
+    paintTrail(); // 원판 고리보다 먼저(대기·분실로 아래에서 return 해도 궤적은 계속 보임). 새 점은 다음 프레임에 반영
     if (canvas && plate && gf) {
       drawPlateRing(canvas.getContext('2d'), canvas.width, canvas.height,
         { x: plate.x, y: plate.y, rx: plate.r / gf.w, ry: plate.r / gf.h, locked: plate.locked, lost: plate.lost });
@@ -290,6 +315,9 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     const usePlate = !!plate && plate.locked && !plate.lost;
     const toMeasure = (p) => rotateLandmarksNormalized([{ x: p.x, y: p.y }], rotationDegRef.current)[0];
     const wristBar = fr.fullBody ? barbellPoint(lms) : null;
+    const cmPerRatio = scaleFnRef.current?.() ?? null;
+    // [2026-12-12] 종목별 렙 보호 규칙(랙에서 빼는 동작·쉬는 중 몸 흔들림·세트 뒤 걸어 나감을 렙으로 세지 않음) + 거리 스케일
+    accRef.current.configure({ cmPerRatio, ...repGuardFor(liftToEx(liftRef.current)) });
     const step = barSelRef.current.step(ts, {
       plateLocked: tr.isLocked(),
       plateBar: usePlate ? toMeasure(plate) : null,
@@ -298,12 +326,22 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
       toMeasure,
       hasCandidates: tr.hasCandidates(),
       wristBar,
-      wristRaw: wristBar,
+      wristRaw: wristBar ? barbellPoint(rawLms) : null,
+      keepPlate: accRef.current.confirmedReps() > 0, // 원판으로 렙을 센 뒤에는 손목으로 되돌아가 숫자가 줄거나 가짜 렙이 붙지 않게
     });
+    const lastPtTs = step.points.length ? step.points[step.points.length - 1].ts : ts;
+    if (step.reset) resetTrail();
     if (step.waiting || step.lost) return;
     if (step.reset) accRef.current.reset();
-    step.points.forEach(({ bar, ts }) => accRef.current.push(bar, ts));
-    const cmPerRatio = scaleFnRef.current?.() ?? null;
+    step.points.forEach(({ bar, ts: pts, raw }) => {
+      accRef.current.push(bar, pts);
+      // 표시용 궤적(VBT 와 같은 규칙): 처리 fps 가 낮아도 빠른 정상 동작이 걸러지지 않게 이동 허용량을 시간에 비례시키고, 튐은 끊어서 시작
+      if (raw && lastPtTs - pts <= 1200 && pushTrailPoint(trailGateRef.current, trailStateRef.current, raw, pts, { keepMs: 1000, maxSpeed: TRAIL_MAX_SPEED, gapMs: TRAIL_GAP_MS })) {
+        if (trailStateRef.current.broke) euroRef.current.reset();
+        const sm = euroRef.current.filter(raw, pts);
+        if (sm) trailRef.current = repTrailRef.current.push(trailStateRef.current.broke ? { ...sm, brk: true } : sm, pts, accRef.current.confirmedReps());
+      }
+    });
     const lv = accRef.current.live(cmPerRatio);
     setLiveReps(prev => { if (lv.reps > prev) beepRep(); return prev !== lv.reps ? lv.reps : prev; });
     setLiveHud(prev => {
@@ -319,6 +357,7 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     if (!counting) {
       runStartCountdown(() => {
         accRef.current.reset();
+        resetTrail();
         barSelRef.current.begin(performance.now());
         setLiveReps(0);
         setLiveHud(null);
@@ -367,7 +406,15 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     }
   };
 
-  const { videoRef, start, stop, status, error } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true });
+  const { videoRef, start, stop, status, error, fps } = usePoseEngine({ onResult: handleResult, preferFps: 60, maxPoses: 1, modelTier: BARBELL_MODEL_TIER, light: true, minGapRef: poseGapRef });
+  // 녹화(카운트) 중에만 인식 간격 확보 + 실제 녹화 fps 를 1초마다 읽어 화면에 보여 준다(60fps 적용 여부 확인용)
+  useEffect(() => {
+    poseGapRef.current = counting ? RECORD_POSE_GAP_MS : 0;
+    if (!counting) { setRecFps(null); return undefined; }
+    recFpsMeterRef.current.reset();
+    const id = setInterval(() => setRecFps(recFpsMeterRef.current.fps()), 1000);
+    return () => clearInterval(id);
+  }, [counting]);
 
   const stopCompose = () => {
     if (composeRafRef.current) { cancelAnimationFrame(composeRafRef.current); composeRafRef.current = null; }
@@ -384,10 +431,17 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
     const frameGate = createFrameGate(MEASURE_RECORD_FPS); // [2026-12-11] 60fps 고정(120Hz 화면에서도 초당 60장)
     const draw = () => {
       if (!frameGate(performance.now())) { composeRafRef.current = requestAnimationFrame(draw); return; }
+      if (countingRef.current) recFpsMeterRef.current.tick(performance.now());
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       drawVideoCover(ctx, video, canvas.width, canvas.height, rotationDeg);
-      const live = accRef.current.live();
+      // [2026-12-12] 바 궤적(켜짐일 때) — 영상에 번인
+      if (trailOnRef.current && countingRef.current && trailRef.current.length > 1) {
+        const mapped = coverMapPath(trailRef.current, video, canvas.width, canvas.height, rotationDeg);
+        drawSolidBarTrail(ctx, mapped, canvas.width, canvas.height, { minWidthDivisor: 110 });
+      }
+      // [2026-12-12] 예전엔 거리 스케일 없이 live() 를 불러 녹화 영상의 '평균속도'가 항상 '--' 였다
+      const live = accRef.current.live(scaleFnRef.current?.() ?? null);
       const liveOneRM = live.reps > 0
         ? estimate1RM(snapWeight(computedWeight), live.reps).average
         : null;
@@ -397,6 +451,8 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
         recording: countingRef.current,
         elapsedSec: countingRef.current ? (performance.now() - recordStartRef.current) / 1000 : null,
         accent: '#f59e0b',
+        // [2026-12-12] 가운데 큰 숫자가 바·원판을 가려 궤적이 안 보였다 → 우상단 작게(VBT 와 동일)
+        gaugePlacement: 'corner',
         gauge: { label: '추정 1RM', value: liveOneRM, unit: 'kg' },
         stats: [
           { label: '입력 무게', value: snapWeight(computedWeight), unit: 'kg' },
@@ -627,6 +683,11 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${plateScale ? 'bg-emerald-500/85 text-slate-950' : 'bg-slate-200/90 dark:bg-slate-700/90 text-slate-700 dark:text-slate-200'}`}>
           {plateScale ? `원판 450mm 자동 보정 ✓ (신뢰도 ${plateScale.autoTag === 'track' ? 90 : plateScale.autoTag === 'black' ? 78 : 84}%)` : '원판 찾는 중… 바를 한 번 내렸다 올리면 자동 확정 (안 되면 키로 환산)'}
         </span>
+        {fps && (fps.stream || fps.proc) ? (
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${fpsLevel(fps.stream, fps.proc) === 'good' ? 'bg-emerald-500/85 text-slate-950' : fpsLevel(fps.stream, fps.proc) === 'warn' ? 'bg-amber-500/85 text-slate-950' : 'bg-red-500/85 text-white'}`}>
+            📷 카메라 {fps.stream ?? '?'}fps · 처리 {fps.proc ?? '…'}fps{counting ? ` · 녹화 ${recFps ?? '…'}fps` : ''}
+          </span>
+        ) : null}
         <div className="pointer-events-auto flex gap-0.5 rounded-full bg-black/55 backdrop-blur p-0.5 border border-white/10">
           {['3/4', '1/1'].map((r) => (
             <button key={r} onClick={() => !counting && setAspect(r)} disabled={counting}
@@ -647,6 +708,12 @@ export default function OneRMEstimate({ member, onSave, onBack, exerciseType, em
         <button onClick={scanColors}
           className="px-3.5 h-12 rounded-full text-xs font-black bg-slate-200 dark:bg-slate-700 text-white active:scale-95 shadow-lg">
           🎨 색 인식
+        </button>
+        {/* [2026-12-12] 바 궤적 켜기/끄기 — 화면과 녹화 영상 모두에 적용(VBT 와 동일) */}
+        <button onClick={() => { trailOnRef.current = !trailOnRef.current; setTrailOn(trailOnRef.current); }}
+          data-testid="onerm-trail-toggle"
+          className={`px-3.5 h-12 rounded-full text-xs font-black active:scale-95 shadow-lg ${trailOn ? 'bg-cyan-400 text-slate-950' : 'bg-white/[0.12] border border-white/20 text-white'}`}>
+          ✨ {trailOn ? '궤적 켜짐' : '궤적 꺼짐'}
         </button>
       </div>
     );
