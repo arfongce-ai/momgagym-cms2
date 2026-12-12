@@ -149,7 +149,12 @@ export class BarbellAccumulator {
         if (travel < med * G.consistencyFrac) return false;
       }
     }
-    if (G.requirePriorDescent && !(this._lastDownTravel >= travel * 0.5)) return false;
+    if (G.requirePriorDescent && !(this._lastDownTravel >= travel * 0.5)) {
+      // 첫 렙이 바닥·하단에서 시작하는 큰 상승(데드리프트 등 종목을 잘못 골랐을 때 포함)은 허용한다.
+      // 랙에서 바를 빼는 동작은 최소 ROM 의 2배에 못 미치는 작은 상승이라 계속 걸러진다.
+      const bigFirst = this.repsRaw.length === 0 && travel >= this._minRom() * 2;
+      if (!bigFirst) return false;
+    }
     return true;
   }
 

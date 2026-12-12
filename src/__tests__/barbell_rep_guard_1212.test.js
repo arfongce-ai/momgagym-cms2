@@ -77,6 +77,14 @@ describe('BarbellAccumulator 렙 보호 규칙 (2026-12-12)', () => {
     expect(legacy.confirmedReps()).toBeGreaterThan(3);
   });
 
+  it('종목 탭을 스쿼트로 둔 채 바닥에서 시작하는 데드리프트도 첫 렙을 놓치지 않는다(영상: 데드·벤치 탭이 스쿼트로 남아 있었음)', () => {
+    const acc = new BarbellAccumulator(); acc.configure(repGuardFor('squat'));
+    const legs = [];
+    for (let i = 0; i < 5; i++) legs.push({ to: 0.48, sec: 1.5 }, { to: 0.48, sec: 0.4 }, { to: 0.8, sec: 1.6 }, { to: 0.8, sec: 1.2 });
+    run(acc, series(0.8, legs)); acc.finish();
+    expect(acc.confirmedReps()).toBe(5);
+  });
+
   it('보호 규칙이 켜져 있어도 정상 렙은 놓치지 않는다(스쿼트 5회·벤치 5회·데드 5회)', () => {
     [['squat', 0.3, 0.62], ['bench_press', 0.35, 0.6], ['deadlift', 0.8, 0.48]].forEach(([ex, a, b]) => {
       const acc = new BarbellAccumulator(); acc.configure(repGuardFor(ex));
